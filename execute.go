@@ -25,6 +25,7 @@ var globalBitmagnetSlots = make(chan struct{}, 4)
 const gqlSearch = `query Search($input: TorrentContentSearchQueryInput!) { torrentContent { search(input: $input) { hasNextPage items { contentType title seeders leechers languages { id name } content { adult } torrent { infoHash name size } } } } }`
 
 type Observation struct {
+	MatchedConceptIDs   []string `json:"matched_concept_ids,omitempty"`
 	InfoHash            string   `json:"info_hash"`
 	Title               string   `json:"title"`
 	ContentType         string   `json:"content_type,omitempty"`
@@ -305,7 +306,7 @@ func execute(ctx context.Context, q Request) (Execution, error) {
 	out.Results, out.Groups = viewResults(out.Results, q)
 	out.AfterFilters = len(out.Results)
 	out.FilterScope = "bounded_returned_results_only"
-	out.Warnings = append(out.Warnings, "Content-type and language facets and peer-count sort are pushed to native Bitmagnet v0.10 when requested; numeric thresholds, adult metadata, some sorting and grouping still apply ONLY to fetched capped results and are not full-corpus counts or age/safety decisions")
+	out.Warnings = append(out.Warnings, "Content-type, language and genre facets and peer-count sort are pushed to native Bitmagnet v0.10 when requested; numeric thresholds, adult metadata, some sorting and grouping still apply ONLY to fetched capped results and are not full-corpus counts or age/safety decisions")
 	if len(out.Failures) > 0 {
 		out.State = "partial"
 		expected := len(jobs)

@@ -46,3 +46,26 @@ Build the container from this directory with `Containerfile`. The builder image 
 The source package is under `ix-dev/community/bitmagnet-concept-explorer/`. It is a candidate for Foundry lifecycle qualification and official catalog review; it is not represented as accepted or listed in the official catalog.
 
 The latest published GitHub release is [v0.0.2](https://github.com/mark-e-deyoung/bitmagnet-concept-explorer/releases/tag/v0.0.2) (November 1, 2026). See [CHANGELOG.md](CHANGELOG.md) for recorded release boundaries. Release publication does not establish physical TrueNAS installation, official catalog acceptance or normative CPE promotion.
+
+## Concept sweep file lists and metadata
+
+The HTTP sweep endpoints accept the same JSON as `bce -operation sweep-plan -input request.json` and `bce -operation sweep -input request.json`. Use `file_inspection` to look up the paginated Bitmagnet file list for up to eight of the returned torrents. Each inspected file reports its path, size, descriptor kind when recognized, and the indexes of matched sweep or metadata terms. Recognized sidecars include release notes such as `.nfo` and `.diz`, named documentation, checksums, manifests, track listings, and subtitles. BCE reads file-list metadata and leaves payload acquisition to a separate workflow.
+
+```json
+{
+  "query": "public film archive",
+  "languages": ["en", "de", "th"],
+  "metadata_terms": [{"kind": "director", "term": "Example Name"}],
+  "sort": "seeders_desc",
+  "group_by": "concept",
+  "filters": {"min_seeders": 1},
+  "file_inspection": {"max_torrents": 4, "max_files_per_torrent": 40},
+  "concept_view": {"include": ["example.film"], "exclude": ["example.trailer"]}
+}
+```
+
+Replace example IDs with IDs from the loaded graph. `concept_ids` adds graph terms to retrieval. `concept_view` operates on observed matches among the returned results. Include keeps any selected concept match. Exclude removes an observed match and preserves an unmatched or unknown result unless inclusion was also required. `group_by: "concept"` groups by matched concepts in titles and inspected paths and uses an unknown group for unmatched evidence. A result can appear in more than one group. SearXNG hits use their returned title and have separate concept groups. File inspection runs after metadata sorting and filtering, so a file-based concept match outside the inspection budget can remain unknown.
+
+Sort by `seeders_desc` to prioritize observed availability, or use `group_by: "availability"` to distinguish observed seeders, zero observed seeders, and unknown counts. `filters.min_seeders: 1` selects results with at least one recorded seeder among the bounded returned pages. Availability is an observation of the index and can change.
+
+Authors, producers, actors, actresses, directors, musicians, artists, and aesthetics are local indexed-text constraints. They can also match inspected filenames. Search hits do not verify a credit or aesthetic. `filters.genres` takes exact Bitmagnet genre facet values from the native facet response. Name and aesthetic constraints are not automatically sent to SearXNG. These are user-selected retrieval views. Policy and enforcement are owned outside BCE and CPE.

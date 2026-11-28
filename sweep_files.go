@@ -1,0 +1,263 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"path"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+)
+
+const (
+	maxInspectedTorrents = 8
+	maxInspectedFiles    = 60
+	filePageSize         = 20
+	fileInspectionLimit  = 5 * time.Second
+)
+
+const fileListQuery = `query TorrentFiles($input: TorrentFilesQueryInput!) {
+	torrent { files(input: $input) { hasNextPage items { infoHash index path extension fileType size } } }
+}`
+
+type SweepFileOptions struct {
+	MaxTorrents        int `json:"max_torrents,omitempty"`
+	MaxFilesPerTorrent int `json:"max_files_per_torrent,omitempty"`
+}
+
+type SweepFile struct {
+	MatchedConceptIDs   []string `json:"matched_concept_ids,omitempty"`
+	Index               int      `json:"index"`
+	Path                string   `json:"path"`
+	Extension           string   `json:"extension,omitempty"`
+	FileType            string   `json:"file_type,omitempty"`
+	Size                int64    `json:"size"`
+	DescriptorKind      string   `json:"descriptor_kind,omitempty"`
+	MatchedQueryIndexes []int    `json:"matched_query_indexes,omitempty"`
+	MatchedTextIndexes  []int    `json:"matched_text_indexes,omitempty"`
+}
+
+type TorrentFileInspection struct {
+	InfoHash     string      `json:"info_hash"`
+	Availability string      `json:"availability"`
+	Seeders      *int        `json:"seeders"`
+	State        string      `json:"state"`
+	HasMore      *bool       `json:"has_more"`
+	Files        []SweepFile `json:"files"`
+}
+
+type SweepFileInspection struct {
+	State           string                  `json:"state"`
+	OmittedTorrents int                     `json:"omitted_torrents"`
+	Torrents        []TorrentFileInspection `json:"torrents"`
+}
+
+func fileOptions(options *SweepFileOptions) (*SweepFileOptions, error) {
+	if options == nil {
+		return nil, nil
+	}
+	resolved := *options
+	if resolved.MaxTorrents < 0 || resolved.MaxTorrents > maxInspectedTorrents ||
+		resolved.MaxFilesPerTorrent < 0 || resolved.MaxFilesPerTorrent > maxInspectedFiles {
+		return nil, errors.New("file inspection allows up to 8 torrents and 60 files per torrent")
+	}
+	if resolved.MaxTorrents == 0 {
+		resolved.MaxTorrents = 4
+	}
+	if resolved.MaxFilesPerTorrent == 0 {
+		resolved.MaxFilesPerTorrent = 40
+	}
+	return &resolved, nil
+}
+
+func descriptorKind(filePath, extension string) string {
+	switch extension {
+	case "nfo", "diz", "desc":
+		return "release_notes"
+	case "sfv", "md5", "sha1", "sha256", "sha512":
+		return "checksum"
+	case "cue", "m3u", "m3u8":
+		return "track_listing"
+	case "srt", "ass", "ssa", "vtt":
+		return "subtitle_sidecar"
+	case "srr", "srs":
+		return "release_manifest"
+	}
+	base := strings.ToLower(path.Base(strings.ReplaceAll(filePath, "\\", "/")))
+	name := strings.TrimSuffix(base, path.Ext(base))
+	if extension == "" || extension == "txt" || extension == "md" || extension == "json" || extension == "xml" {
+		switch name {
+		case "readme", "release", "description", "metadata", "info", "details":
+			return "documentation"
+		}
+	}
+	return ""
+}
+
+func normalizeFileText(text string) string {
+	return strings.Join(strings.FieldsFunc(strings.ToLower(text), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsMark(r) && !unicode.IsNumber(r)
+	}), " ")
+}
+
+func matchFileTerms(text string, terms []string) []int {
+	var matches []int
+	for i, term := range terms {
+		if term == "" {
+			continue
+		}
+		hasCJK := strings.ContainsFunc(term, func(r rune) bool {
+			return unicode.Is(unicode.Han, r) || unicode.Is(unicode.Hiragana, r) || unicode.Is(unicode.Katakana, r)
+		})
+		if (hasCJK && strings.Contains(text, term)) || strings.Contains(" "+text+" ", " "+term+" ") {
+			matches = append(matches, i)
+		}
+	}
+	return matches
+}
+
+func fetchTorrentFilePage(ctx context.Context, client *http.Client, target, infoHash string, offset, limit int) ([]SweepFile, *bool, error) {
+	payload, err := json.Marshal(map[string]any{"query": fileListQuery, "variables": map[string]any{
+		"input": map[string]any{"infoHashes": []string{infoHash}, "limit": limit, "offset": offset,
+			"hasNextPage": true, "totalCount": false, "orderBy": []map[string]any{{"field": "index", "descending": false}}},
+	}})
+	if err != nil {
+		return nil, nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(payload))
+	if err != nil {
+		return nil, nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	select {
+	case globalBitmagnetSlots <- struct{}{}:
+		defer func() { <-globalBitmagnetSlots }()
+	case <-ctx.Done():
+		return nil, nil, ctx.Err()
+	}
+	response, err := client.Do(req)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return nil, nil, errors.New("Bitmagnet file query returned an HTTP error")
+	}
+	var decoded struct {
+		Data struct {
+			Torrent struct {
+				Files struct {
+					Items []struct {
+						InfoHash  string `json:"infoHash"`
+						Index     *int   `json:"index"`
+						Path      string `json:"path"`
+						Extension string `json:"extension"`
+						FileType  string `json:"fileType"`
+						Size      *int64 `json:"size"`
+					} `json:"items"`
+					HasNextPage *bool `json:"hasNextPage"`
+				} `json:"files"`
+			} `json:"torrent"`
+		} `json:"data"`
+		Errors []json.RawMessage `json:"errors"`
+	}
+	if err := decodeBoundedJSON(response.Body, 128<<10, &decoded); err != nil {
+		return nil, nil, err
+	}
+	data := decoded.Data.Torrent.Files
+	if len(decoded.Errors) > 0 || data.Items == nil || data.HasNextPage == nil || len(data.Items) > limit ||
+		(len(data.Items) == 0 && *data.HasNextPage) {
+		return nil, nil, errors.New("invalid Bitmagnet file page")
+	}
+	files := make([]SweepFile, 0, len(data.Items))
+	for _, row := range data.Items {
+		if !strings.EqualFold(row.InfoHash, infoHash) || row.Index == nil || *row.Index < 0 || row.Size == nil || *row.Size < 0 ||
+			row.Path == "" || len(row.Path) > 1024 || !utf8.ValidString(row.Path) || strings.ContainsFunc(row.Path, unicode.IsControl) ||
+			len(row.Extension) > 32 || len(row.FileType) > 32 {
+			return nil, nil, errors.New("invalid Bitmagnet file observation")
+		}
+		extension := strings.TrimPrefix(strings.ToLower(row.Extension), ".")
+		if extension == "" {
+			extension = strings.TrimPrefix(strings.ToLower(path.Ext(strings.ReplaceAll(row.Path, "\\", "/"))), ".")
+		}
+		files = append(files, SweepFile{Index: *row.Index, Path: row.Path, Extension: extension, FileType: row.FileType,
+			Size: *row.Size, DescriptorKind: descriptorKind(row.Path, extension)})
+	}
+	return files, data.HasNextPage, nil
+}
+
+func inspectSweepFiles(ctx context.Context, plan SweepPlan, rows []Observation) *SweepFileInspection {
+	options := plan.FileInspection
+	count := min(options.MaxTorrents, len(rows))
+	out := &SweepFileInspection{State: "complete", OmittedTorrents: len(rows) - count,
+		Torrents: make([]TorrentFileInspection, 0, count)}
+	if count == 0 {
+		return out
+	}
+	ctx, cancel := context.WithTimeout(ctx, fileInspectionLimit)
+	defer cancel()
+	target, endpointErr := endpoint()
+	client := &http.Client{Transport: &http.Transport{}, CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}
+	defer client.CloseIdleConnections()
+	queryTerms := make([]string, 0, len(plan.Bitmagnet))
+	for _, query := range plan.Bitmagnet {
+		queryTerms = append(queryTerms, normalizeFileText(query.Term))
+	}
+	textTerms := make([]string, 0, len(plan.MetadataTerms))
+	for _, term := range plan.MetadataTerms {
+		textTerms = append(textTerms, normalizeFileText(term.Term))
+	}
+	for _, row := range rows[:count] {
+		torrent := TorrentFileInspection{InfoHash: row.InfoHash, Availability: observedAvailability(row.Seeders),
+			Seeders: row.Seeders, State: "complete", Files: []SweepFile{}}
+		hash, err := hex.DecodeString(row.InfoHash)
+		if endpointErr != nil || err != nil || len(hash) != 20 || ctx.Err() != nil {
+			torrent.State = "unavailable"
+		} else {
+			lastIndex := -1
+			for len(torrent.Files) < options.MaxFilesPerTorrent {
+				limit := min(filePageSize, options.MaxFilesPerTorrent-len(torrent.Files))
+				page, more, err := fetchTorrentFilePage(ctx, client, target, row.InfoHash, len(torrent.Files), limit)
+				if err != nil {
+					torrent.State = "unavailable"
+					if len(torrent.Files) > 0 {
+						torrent.State = "partial"
+					}
+					torrent.HasMore = nil
+					break
+				}
+				for i := range page {
+					if page[i].Index <= lastIndex {
+						torrent.State = "partial"
+						torrent.HasMore = nil
+						break
+					}
+					lastIndex = page[i].Index
+					text := normalizeFileText(page[i].Path)
+					page[i].MatchedQueryIndexes = matchFileTerms(text, queryTerms)
+					page[i].MatchedTextIndexes = matchFileTerms(text, textTerms)
+				}
+				if torrent.State != "complete" {
+					break
+				}
+				torrent.Files = append(torrent.Files, page...)
+				torrent.HasMore = more
+				if !*more {
+					break
+				}
+			}
+		}
+		if torrent.State != "complete" {
+			out.State = "partial"
+		}
+		out.Torrents = append(out.Torrents, torrent)
+	}
+	return out
+}

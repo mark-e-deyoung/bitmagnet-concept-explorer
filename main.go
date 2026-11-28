@@ -29,13 +29,14 @@ type Expansion struct {
 	Provenance string `json:"provenance"`
 }
 type Request struct {
-	Query      string       `json:"query"`
-	Expansions []Expansion  `json:"expansions,omitempty"`
-	ConceptIDs []string     `json:"concept_ids,omitempty"`
-	Filters    QueryFilters `json:"filters,omitempty"`
-	Sort       string       `json:"sort,omitempty"`
-	GroupBy    string       `json:"group_by,omitempty"`
-	IncludeWeb bool         `json:"include_web,omitempty"`
+	localTextPhrases []string
+	Query            string       `json:"query"`
+	Expansions       []Expansion  `json:"expansions,omitempty"`
+	ConceptIDs       []string     `json:"concept_ids,omitempty"`
+	Filters          QueryFilters `json:"filters,omitempty"`
+	Sort             string       `json:"sort,omitempty"`
+	GroupBy          string       `json:"group_by,omitempty"`
+	IncludeWeb       bool         `json:"include_web,omitempty"`
 }
 type Track struct {
 	Name  string   `json:"name"`

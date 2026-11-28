@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -41,15 +42,25 @@ var activeSweepSlots = make(chan struct{}, maxConcurrentSweeps)
 // Sweep requests are one-shot and bounded. There is no daemon, crawler,
 // scheduler, provider account integration, autonomous model invocation, or CPE
 // authority mutation. The graph input is a digest-pinned RESEARCH preview.
+type SweepMetadataTerm struct {
+	Kind string `json:"kind"`
+	Term string `json:"term"`
+}
+
 type SweepRequest struct {
-	Query               string       `json:"query"`
-	ConceptIDs          []string     `json:"concept_ids,omitempty"`
-	Languages           []string     `json:"languages,omitempty"`
-	IncludeSearxng      bool         `json:"include_searxng,omitempty"`
-	ExternalConsent     bool         `json:"external_consent,omitempty"`
-	MaxBitmagnetQueries int          `json:"max_bitmagnet_queries,omitempty"`
-	MaxSearxngQueries   int          `json:"max_searxng_queries,omitempty"`
-	Filters             QueryFilters `json:"filters,omitempty"`
+	ConceptView         *SweepConceptView   `json:"concept_view,omitempty"`
+	FileInspection      *SweepFileOptions   `json:"file_inspection,omitempty"`
+	MetadataTerms       []SweepMetadataTerm `json:"metadata_terms,omitempty"`
+	Sort                string              `json:"sort,omitempty"`
+	GroupBy             string              `json:"group_by,omitempty"`
+	Query               string              `json:"query"`
+	ConceptIDs          []string            `json:"concept_ids,omitempty"`
+	Languages           []string            `json:"languages,omitempty"`
+	IncludeSearxng      bool                `json:"include_searxng,omitempty"`
+	ExternalConsent     bool                `json:"external_consent,omitempty"`
+	MaxBitmagnetQueries int                 `json:"max_bitmagnet_queries,omitempty"`
+	MaxSearxngQueries   int                 `json:"max_searxng_queries,omitempty"`
+	Filters             QueryFilters        `json:"filters,omitempty"`
 }
 type SweepQuery struct {
 	Term       string `json:"term"`
@@ -58,15 +69,21 @@ type SweepQuery struct {
 	Provenance string `json:"provenance"`
 }
 type SweepPlan struct {
-	Version          string       `json:"version"`
-	Authority        string       `json:"authority"`
-	ProjectionDigest string       `json:"projection_digest,omitempty"`
-	ReadOnly         bool         `json:"read_only"`
-	Bitmagnet        []SweepQuery `json:"bitmagnet_queries"`
-	Searxng          []SweepQuery `json:"searxng_queries"`
-	ExternalAdmitted bool         `json:"external_admitted"`
-	Omitted          []string     `json:"omitted"`
-	Warnings         []string     `json:"warnings"`
+	ConceptView      *SweepConceptView `json:"concept_view,omitempty"`
+	conceptRules     []sweepConceptRule
+	FileInspection   *SweepFileOptions   `json:"file_inspection,omitempty"`
+	MetadataTerms    []SweepMetadataTerm `json:"metadata_terms,omitempty"`
+	Sort             string              `json:"sort,omitempty"`
+	GroupBy          string              `json:"group_by,omitempty"`
+	Version          string              `json:"version"`
+	Authority        string              `json:"authority"`
+	ProjectionDigest string              `json:"projection_digest,omitempty"`
+	ReadOnly         bool                `json:"read_only"`
+	Bitmagnet        []SweepQuery        `json:"bitmagnet_queries"`
+	Searxng          []SweepQuery        `json:"searxng_queries"`
+	ExternalAdmitted bool                `json:"external_admitted"`
+	Omitted          []string            `json:"omitted"`
+	Warnings         []string            `json:"warnings"`
 }
 type SweepExternalObservation struct {
 	Term        string                `json:"term"`
@@ -75,16 +92,18 @@ type SweepExternalObservation struct {
 	Suggestions []string              `json:"suggestions,omitempty"`
 }
 type SweepResult struct {
-	State             string                     `json:"state"`
-	DeadlineSeconds   int                        `json:"deadline_seconds"`
-	Plan              SweepPlan                  `json:"plan"`
-	Bitmagnet         *Execution                 `json:"bitmagnet,omitempty"`
-	External          []SweepExternalObservation `json:"external"`
-	Failures          []string                   `json:"failures"`
-	Evidence          []SweepDiscoveryEvidence   `json:"evidence_refs"`
-	ResearchProposals []SweepDiscoveryDraft      `json:"research_proposals"`
-	CPEWrite          bool                       `json:"cpe_write"`
-	Warning           string                     `json:"warning"`
+	ExternalConceptGroups []ResultGroup              `json:"external_concept_groups,omitempty"`
+	FileInspection        *SweepFileInspection       `json:"file_inspection,omitempty"`
+	State                 string                     `json:"state"`
+	DeadlineSeconds       int                        `json:"deadline_seconds"`
+	Plan                  SweepPlan                  `json:"plan"`
+	Bitmagnet             *Execution                 `json:"bitmagnet,omitempty"`
+	External              []SweepExternalObservation `json:"external"`
+	Failures              []string                   `json:"failures"`
+	Evidence              []SweepDiscoveryEvidence   `json:"evidence_refs"`
+	ResearchProposals     []SweepDiscoveryDraft      `json:"research_proposals"`
+	CPEWrite              bool                       `json:"cpe_write"`
+	Warning               string                     `json:"warning"`
 }
 
 func sweepLanguage(v string) bool {
@@ -135,8 +154,44 @@ func privateSearxngSweepAllowed() bool {
 	ip := net.ParseIP(u.Hostname())
 	return ip != nil && (ip.IsPrivate() || ip.IsLoopback())
 }
+func validateSweepMetadataTerms(terms []SweepMetadataTerm) error {
+	if len(terms) > 4 {
+		return errors.New("choose up to four metadata text terms")
+	}
+	for _, term := range terms {
+		switch term.Kind {
+		case "author", "producer", "actor", "actress", "director", "musician", "artist", "aesthetic":
+		default:
+			return errors.New("unsupported metadata text kind")
+		}
+		if normalized := normalizeFileText(term.Term); normalized == "" ||
+			!utf8.ValidString(term.Term) || len([]rune(term.Term)) > 120 ||
+			strings.ContainsFunc(term.Term, unicode.IsControl) {
+			return errors.New("metadata text must contain a name or description of up to 120 characters")
+		}
+	}
+	return nil
+}
+
 func makeSweepPlan(r SweepRequest) (SweepPlan, error) {
+	files, err := fileOptions(r.FileInspection)
+	if err != nil {
+		return SweepPlan{}, err
+	}
+	if err := validateSweepMetadataTerms(r.MetadataTerms); err != nil {
+		return SweepPlan{}, err
+	}
+	viewIDs, err := sweepConceptIDs(r)
+	if err != nil {
+		return SweepPlan{}, err
+	}
 	base := strings.TrimSpace(r.Query)
+	if base == "" && len(r.MetadataTerms) > 0 && !r.IncludeSearxng {
+		base = normalizeFileText(r.MetadataTerms[0].Term)
+	}
+	if r.Sort == "" && files != nil {
+		r.Sort = "seeders_desc"
+	}
 	if base == "" || utf8.RuneCountInString(base) > 512 {
 		return SweepPlan{}, errors.New("sweep query must contain 1-512 characters")
 	}
@@ -149,7 +204,11 @@ func makeSweepPlan(r SweepRequest) (SweepPlan, error) {
 	if r.MaxBitmagnetQueries < 0 || r.MaxBitmagnetQueries > 12 || r.MaxSearxngQueries < 0 || r.MaxSearxngQueries > 3 {
 		return SweepPlan{}, errors.New("sweep budgets outside maximum bounds")
 	}
-	if e := validateView(Request{Query: base, Filters: r.Filters}); e != nil {
+	groupBy := r.GroupBy
+	if groupBy == "concept" {
+		groupBy = ""
+	}
+	if e := validateView(Request{Query: base, Filters: r.Filters, Sort: r.Sort, GroupBy: groupBy}); e != nil {
 		return SweepPlan{}, e
 	}
 	maxLocal := r.MaxBitmagnetQueries
@@ -168,17 +227,29 @@ func makeSweepPlan(r SweepRequest) (SweepPlan, error) {
 		}
 		wanted[lang] = true
 	}
-	plan := SweepPlan{Version: "sweep-research-v0", Authority: "digest-pinned-preview-not-cpe-accepted", ReadOnly: true,
+	plan := SweepPlan{ConceptView: r.ConceptView, FileInspection: files, MetadataTerms: r.MetadataTerms, Sort: r.Sort, GroupBy: r.GroupBy, Version: "sweep-research-v0", Authority: "digest-pinned-preview-not-cpe-accepted", ReadOnly: true,
 		Bitmagnet: []SweepQuery{}, Searxng: []SweepQuery{}, Omitted: []string{},
 		Warnings: []string{"Lexicalizations are search candidates, not equivalent concept assertions", "No-hit, failed source and omitted query never establish semantic absence", "SearXNG may forward terms to third-party search engines; obey its configured limits and provider policies; never submit local corpus data"},
 	}
+	if files != nil {
+		plan.Warnings = append(plan.Warnings, "File lists are bounded metadata for selected Bitmagnet hits; filename matches and descriptor types are unverified, and no file content is fetched")
+	}
+	if len(r.MetadataTerms) > 0 {
+		plan.Warnings = append(plan.Warnings, "Metadata names and aesthetics are local Bitmagnet text constraints; search hits do not verify a person's credit or aesthetic")
+	}
 	forms := []SweepQuery{{Term: base, Language: "und", Provenance: "user-direct-literal"}}
-	if len(r.ConceptIDs) > 0 {
+	if len(r.ConceptIDs) > 0 || len(viewIDs) > 0 {
 		cat, e := readConceptCatalog()
 		if e != nil {
 			return SweepPlan{}, e
 		}
 		plan.ProjectionDigest = cat.Digest
+		if len(viewIDs) > 0 {
+			if err := addSweepConceptRules(&plan, viewIDs, cat); err != nil {
+				return SweepPlan{}, err
+			}
+			plan.Warnings = append(plan.Warnings, "Concept inclusion keeps any observed match, exclusion removes observed matches only, and grouping uses observed titles and inspected paths. Unmatched evidence is unknown.")
+		}
 		ids := map[string]bool{}
 		for _, id := range r.ConceptIDs {
 			if ids[id] {
@@ -301,7 +372,13 @@ func runSweep(ctx context.Context, req SweepRequest) (SweepResult, error) {
 	result := SweepResult{State: "complete", DeadlineSeconds: int(sweepExecutionDeadline / time.Second), Plan: plan, External: []SweepExternalObservation{}, Failures: []string{}, Evidence: []SweepDiscoveryEvidence{}, ResearchProposals: []SweepDiscoveryDraft{}, CPEWrite: false,
 		Warning: "Research/metadata retrieval only. External results are independent neutral observations; enrichment requires CPE #202 review, grounding, counterexamples and promotion authority."}
 	if len(plan.Bitmagnet) > 0 {
-		q := Request{Query: plan.Bitmagnet[0].Term, Filters: req.Filters, Expansions: []Expansion{}}
+		q := Request{Query: plan.Bitmagnet[0].Term, Filters: req.Filters, Sort: plan.Sort, GroupBy: plan.GroupBy, Expansions: []Expansion{}}
+		if q.GroupBy == "concept" {
+			q.GroupBy = ""
+		}
+		for _, term := range plan.MetadataTerms {
+			q.localTextPhrases = append(q.localTextPhrases, strconv.Quote(normalizeFileText(term.Term)))
+		}
 		for _, v := range plan.Bitmagnet[1:] {
 			q.Expansions = append(q.Expansions, Expansion{Term: v.Term, Language: v.Language, ConceptID: v.ConceptID, Provenance: v.Provenance})
 		}
@@ -365,6 +442,17 @@ func runSweep(ctx context.Context, req SweepRequest) (SweepResult, error) {
 			}
 		}
 	}
+	if plan.FileInspection != nil {
+		var rows []Observation
+		if result.Bitmagnet != nil {
+			rows = result.Bitmagnet.Results
+		}
+		result.FileInspection = inspectSweepFiles(ctx, plan, rows)
+		if result.Bitmagnet == nil || result.Bitmagnet.State == "failed" {
+			result.FileInspection.State = "unavailable"
+		}
+	}
+	applySweepConceptView(&result, req)
 	addSweepEvidence(&result)
 	if len(result.Failures) > 0 {
 		result.State = "partial"

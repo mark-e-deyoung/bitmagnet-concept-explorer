@@ -264,17 +264,43 @@ test('multilingual sweep planning, bounded execution, budget limits, and consent
  await expect(page.locator('#sweep-status')).toContainText('SearXNG JSON budget');
  await expect(page.locator('#sweep-details')).toContainText('max_searxng_json_requests_per_hour');
 
+ // The sweep reuses availability controls and exposes optional evidence views.
+ await page.locator('#sweep-include-concepts').fill('public:creative');
+ await page.locator('#sweep-exclude-concepts').fill('public:edition');
+ await page.locator('#sweep-genre').fill('documentary');
+ await page.locator('#sweep-metadata-kind').selectOption('actor');
+ await page.locator('#sweep-metadata-term').fill('Fictional Actor');
+ await page.locator('#sweep-inspect-files').check();
+ await page.locator('#sweep-file-limit').fill('2');
+ await page.locator('#sort').selectOption('seeders_desc');
+ await page.locator('#group').selectOption('concept');
+ await page.locator('#minseeders').fill('1');
+ const planned=page.waitForRequest(request=>request.url().endsWith('/api/v1/sweeps/plan'));
  // Plan preview without external search
  await page.locator('#sweep-plan').click();
+ expect((await planned).postDataJSON()).toMatchObject({
+  sort:'seeders_desc',group_by:'concept',filters:{min_seeders:1,genres:['documentary']},
+  file_inspection:{max_torrents:2},metadata_terms:[{kind:'actor',term:'Fictional Actor'}],
+  concept_view:{include:['public:creative'],exclude:['public:edition']}
+ });
  await expect(page.locator('#sweep-status')).toContainText('Plan ready');
  await expect(page.locator('#sweep-details')).toContainText('bitmagnet_queries');
 
  // Execution with external search and consent
+ await page.route('**/api/v1/sweeps/execute',route=>route.fulfill({json:{
+  state:'complete',bitmagnet:{results:[{info_hash:'fixture',title:'Fictional film'}]},
+  file_inspection:{state:'complete',omitted_torrents:0,torrents:[
+   {info_hash:'fixture',seeders:5,state:'complete',has_more:false,
+    files:[{path:'Fictional/DETAILS.NFO',size:64,descriptor_kind:'release_notes'}]}
+  ]}
+ }}));
  await page.locator('#sweep-web').check();
  await page.locator('#sweep-consent').check();
  await page.locator('#sweep-run').click();
  await expect(page.locator('#sweep-status')).toContainText('Sweep state: complete');
  await expect(page.locator('#sweep-status')).toContainText(/[1-9]\d*\/[1-9]\d* Bitmagnet queries completed/);
+ await expect(page.locator('#sweep-file-evidence')).toContainText('DETAILS.NFO');
+ await expect(page.locator('#sweep-file-evidence')).toContainText('5 observed seeders');
 });
 
 test('secondary diagnostics disclosure, raw evidence inspection, and WCAG axe compliance on populated state [diagnostics-disclosure-and-wcag-axe]',async({page})=>{
