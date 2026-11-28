@@ -228,6 +228,7 @@ echo ">>> [Stage F2] Building and verifying local OCI container image"
 
 echo "Building ${CONTAINER_IMAGE} locally via Containerfile..."
 python3 "${REPO_ROOT}/scripts/release/build_image.py" --image "${CONTAINER_IMAGE}" \
+  --platform linux/amd64 \
   --evidence "${WORK_DIR}/artifact-identity.json"
 
 echo "Verifying local OCI container image metadata..."
@@ -246,6 +247,11 @@ fi
 
 if [[ "${IMAGE_EXPOSE}" != *"3086/tcp"* ]]; then
   echo "::error::OCI Image ExposedPorts missing 3086/tcp"
+  exit 1
+fi
+
+if [[ "${IMAGE_ENTRYPOINT}" != "/bce " ]]; then
+  echo "::error::OCI Image Entrypoint must be exactly /bce"
   exit 1
 fi
 
@@ -290,6 +296,43 @@ if [[ "${HEALTHY}" -ne 1 ]]; then
   docker compose -p "${PROJECT_NAME}" -f "${RENDERED_COMPOSE}" logs
   exit 1
 fi
+
+python3 "${REPO_ROOT}/scripts/foundry/verify_container_health.py" \
+  --container "${CONTAINER_ID}" --evidence "${WORK_DIR}/docker-health.json"
+
+# A real HTTP 200 must not satisfy Docker-health qualification on its own.
+# Keep the exact native probe, but move only the server to port 3087. The probe
+# still checks its default 3086, while the independent HTTP request uses 3087.
+NEGATIVE_CONTAINER="${PROJECT_NAME}-health-negative"
+docker run -d --name "${NEGATIVE_CONTAINER}" --read-only --cap-drop ALL \
+  --security-opt no-new-privileges --network bridge \
+  -p 127.0.0.1::3087 \
+  -e "BCE_AUTH_USER=${FIXTURE_USER}" -e "BCE_AUTH_PASSWORD=${FIXTURE_PASS}" \
+  --health-interval 1s --health-timeout 1s --health-start-period 0s --health-retries 1 \
+  "${CONTAINER_IMAGE}" -listen 0.0.0.0:3087 >/dev/null
+NEGATIVE_ADDRESS="$(docker port "${NEGATIVE_CONTAINER}" 3087/tcp)"
+NEGATIVE_OBSERVED=0
+for attempt in $(seq 1 30); do
+  NEGATIVE_HTTP="$(curl --max-time 2 -s -o /dev/null -w '%{http_code}' "http://${NEGATIVE_ADDRESS}/healthz" || true)"
+  NEGATIVE_HEALTH="$(docker inspect --format '{{.State.Health.Status}}' "${NEGATIVE_CONTAINER}")"
+  if [[ "${NEGATIVE_HTTP}" == "200" && "${NEGATIVE_HEALTH}" == "unhealthy" ]]; then
+    NEGATIVE_OBSERVED=1
+    break
+  fi
+  sleep 1
+done
+if [[ "${NEGATIVE_OBSERVED}" != "1" ]]; then
+  echo "::error::Negative control did not realize simultaneous HTTP 200 and Docker unhealthy"
+  exit 1
+fi
+if python3 "${REPO_ROOT}/scripts/foundry/verify_container_health.py" \
+    --container "${NEGATIVE_CONTAINER}" --evidence "${WORK_DIR}/docker-health-negative.json" \
+    >"${WORK_DIR}/docker-health-negative-rejection.log" 2>&1; then
+  echo "::error::Health verifier accepted the unhealthy HTTP-200 negative control"
+  exit 1
+fi
+docker rm -f "${NEGATIVE_CONTAINER}" >/dev/null
+echo "Docker unhealthy + HTTP 200 negative control correctly rejected."
 
 echo "--- Runtime Constraint Enforcement Verification ---"
 
@@ -420,8 +463,8 @@ if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
     echo "| :--- | :--- | :--- |"
     echo "| **F0: Source Render** | Pinned upstream \`truenas/apps\` catalog validator (\`${PINNED_APPS_COMMIT}\`) | **PASS** |"
     echo "| **F1: Target Profile** | Resource limits (2 CPU, 1024M RAM), loopback port \`127.0.0.1:3086\`, read-only root, non-root user \`65532:65532\` | **PASS** |"
-    echo "| **F2: Ephemeral Guest** | Local OCI build of \`${CONTAINER_IMAGE}\`, security context & healthcheck qualification | **PASS** |"
-    echo "| **F3: Runtime Realization** | Docker Compose deployment, HTTP auth matrix (401 on unauthorized), 200 OK on \`/healthz\`, \`/api/v1/capabilities\`, \`/api/v1/query/plan\`, Web UI | **PASS** |"
+    echo "| **F2: Ephemeral Guest** | Frozen Git-tree OCI build of \`${CONTAINER_IMAGE}\`, exact linux/amd64, entrypoint and native healthcheck configuration | **PASS** |"
+    echo "| **F3: Runtime Realization** | Docker Compose deployment, Docker healthy, separate HTTP liveness/auth/query/UI checks | **PASS** |"
     echo "| **Teardown & Rollback** | Zero orphan containers, networks, or volumes | **PASS** |"
     echo ""
     echo "### Verification Metadata"

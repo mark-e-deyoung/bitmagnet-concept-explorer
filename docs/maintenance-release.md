@@ -17,3 +17,24 @@ The existing public Actions jobs run Go unit/vet/race, amd64/arm64 builds, brows
 - Publication/tagging, registry push and actual deployment remain separate owner decisions.
 
 The catalog fixture describes an untagged candidate image. No image with that tag is claimed to exist in a registry. Public qualification builds it only in the disposable runner and removes its containers/networks afterward.
+
+## Frozen build source and runtime-health evidence
+
+The qualification helper builds from a deterministic tar stream containing only
+regular blobs from the selected immutable Git tree. It does not send the working
+directory to Docker. Local/global ignored files, Git replacement objects,
+working-tree edits after capture, and export attributes cannot substitute build
+bytes. Symlinks and submodules are refused by the explicit
+`exact-regular-git-blobs-v1` export policy until a compatible policy is reviewed.
+The receipt records the commit, tree, per-file blob/SHA-256 manifest, manifest
+digest, context digest, pinned builder, requested platform and resulting image
+identity. This is source binding; it does not establish semantic acceptance.
+
+`build_image.py --platform linux/amd64` is the default; `linux/arm64` may be
+selected explicitly. Qualification refuses a mismatched image platform,
+entrypoint or native healthcheck configuration. The disposable lifecycle waits
+for Docker's actual `healthy` state and checks HTTP liveness separately. It also
+runs a disposable sibling with a deliberately failing probe: simultaneous HTTP
+200 and Docker `unhealthy` must be observed and rejected. Health probe output and
+negative-control evidence are retained with the lifecycle receipt. These are
+ephemeral Docker checks, not native TrueNAS or production acceptance.
