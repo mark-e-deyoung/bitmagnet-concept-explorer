@@ -3,12 +3,7 @@ name: Public real Bitmagnet ephemeral system rep
 on:
   pull_request:
     types: [opened, synchronize, reopened]
-    # This 25-minute authentic publisher/Gutenberg lane is currently gated:
-    # a pinned v0.10.0 public run imported its first 5 rows and then hit
-    # an external HTTP 503 / hard cap. Do not re-launch it on every unrelated
-    # Go/CLI/UI PR. The shorter actual Bitmagnet feedback lane qualifies the
-    # product seam independently; this lane is for corpus fixture/harness
-    # changes or explicit operators, plus main's scheduled deep rep.
+    # PRs validate harness changes without contacting publishers.
     paths:
       - ".github/scripts/real-bitmagnet-ephemeral-rep.sh"
       - ".github/scripts/sample-public-gutenberg-catalog.py"
@@ -24,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: public-real-bitmagnet-${{ github.ref }}
+  group: public-real-bitmagnet-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -35,7 +30,25 @@ env:
   BCE_LOCAL_BITMAGNET_HIL: "0"
 
 jobs:
+  harness-validation:
+    name: Validate authentic-source harness
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Checkout immutable PR head without credentials
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Validate shell, sampler and synthetic seed
+        run: |
+          bash -n .github/scripts/real-bitmagnet-ephemeral-rep.sh
+          python3 -m py_compile .github/scripts/sample-public-gutenberg-catalog.py
+          jq -es 'length == 5 and all(.[]; type == "object")' fixtures/public-bitmagnet-rep.ndjson
+
   live-real-stack:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     name: Real PostgreSQL + Bitmagnet v0.10.0 + Explorer + CLI
     runs-on: ubuntu-24.04
     timeout-minutes: 25
