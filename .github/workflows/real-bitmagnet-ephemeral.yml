@@ -3,6 +3,12 @@ name: Public real Bitmagnet ephemeral system rep
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+    # PRs validate harness changes without contacting publishers.
+    paths:
+      - ".github/scripts/real-bitmagnet-ephemeral-rep.sh"
+      - ".github/scripts/sample-public-gutenberg-catalog.py"
+      - ".github/workflows/real-bitmagnet-ephemeral.yml"
+      - "fixtures/public-bitmagnet-rep.ndjson"
   workflow_dispatch:
   # Scheduled only AFTER this draft is independently accepted onto main.
   # A schedule in an open PR branch is not active on GitHub.
@@ -13,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: public-real-bitmagnet-${{ github.ref }}
+  group: public-real-bitmagnet-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -24,7 +30,25 @@ env:
   BCE_LOCAL_BITMAGNET_HIL: "0"
 
 jobs:
+  harness-validation:
+    name: Validate authentic-source harness
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Checkout immutable PR head without credentials
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Validate shell, sampler and synthetic seed
+        run: |
+          bash -n .github/scripts/real-bitmagnet-ephemeral-rep.sh
+          python3 -m py_compile .github/scripts/sample-public-gutenberg-catalog.py
+          jq -es 'length == 5 and all(.[]; type == "object")' fixtures/public-bitmagnet-rep.ndjson
+
   live-real-stack:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     name: Real PostgreSQL + Bitmagnet v0.10.0 + Explorer + CLI
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -39,6 +63,8 @@ jobs:
         with:
           go-version: "1.27.1"
           cache: false
+      - name: Validate bounded original-source acquisition harness
+        run: bash -n .github/scripts/real-bitmagnet-ephemeral-rep.sh
       - name: Real upstream Bitmagnet and Explorer live isolated integration
         shell: bash
         run: bash .github/scripts/real-bitmagnet-ephemeral-rep.sh
@@ -47,7 +73,9 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: real-public-torrent-metadata-${{ github.run_id }}
-          path: ${{ runner.temp }}/bce-real-bitmagnet-rep/rdte-real-metainfo/
+          path: |
+            ${{ runner.temp }}/bce-real-bitmagnet-rep/rdte-real-metainfo/
+            ${{ runner.temp }}/bce-real-bitmagnet-rep/public-catalog-transport-receipt.json
           if-no-files-found: ignore
           retention-days: 14
           compression-level: 6

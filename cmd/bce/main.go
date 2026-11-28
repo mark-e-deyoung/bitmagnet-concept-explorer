@@ -23,21 +23,21 @@ const maxCLIResponseBytes = 4 << 20
 // allowance so callers receive the final full/partial response when available.
 func main() {
 	service := flag.String("server", "http://127.0.0.1:3086", "Concept Explorer origin")
-	query := flag.String("query", "", "Literal query for plan/execute")
-	expansions := flag.String("expand", "", "Comma-separated exploratory terms")
-	operation := flag.String("operation", "capabilities", "capabilities, limits, concepts, concept, plan, execute, facets, observed-graph, cpe-preflight, infer, sweep-plan, sweep or discovery-preview")
+	query := flag.String("query", "", "Query for concepts, plan, execute or facets; JSON-input operations read their query from -input")
+	expansions := flag.String("expand", "", "Comma-separated exploratory terms for plan/execute")
+	operation := flag.String("operation", "capabilities", "capabilities, limits, concepts, concept, plan, execute, facets, observed-graph, cpe-preflight, infer, sweep-plan, sweep, discovery-preview, feedback-preview, media-lookup or metadata-compare")
 	languages := flag.String("languages", "", "Comma-separated observed language IDs")
 	media := flag.String("media", "", "Native Bitmagnet media type")
 	minSeeders := flag.Int("min-seeders", -1, "Minimum observed seeders (-1 unset)")
 	minLeechers := flag.Int("min-leechers", -1, "Minimum observed leechers (-1 unset)")
 	adult := flag.String("adult-metadata", "any", "any, yes, no or unknown (not a policy verdict)")
-	sortBy := flag.String("sort", "info_hash", "seeders_desc, leechers_desc, title_asc etc")
+	sortBy := flag.String("sort", "info_hash", "info_hash, seeders_desc, seeders_asc, leechers_desc, leechers_asc, title_asc or title_desc")
 	groupBy := flag.String("group", "none", "none, media_type, language, adult_metadata or track")
-	useWeb := flag.Bool("web", false, "Explicitly send literal query to configured SearXNG")
-	conceptID := flag.String("concept-id", "", "Exact concept ID for inspect operation")
+	useWeb := flag.Bool("web", false, "Explicitly include configured SearXNG for plan/execute; JSON-input operations use consent fields in -input")
+	conceptID := flag.String("concept-id", "", "Exact concept ID for -operation concept")
 	selectedConcepts := flag.String("concept-ids", "", "Comma-separated exact IDs from pinned provisional graph, opt-in")
 	facetGroups := flag.String("facet-groups", "contentType,language,genre", "Comma-separated native groups for -operation facets (1-4)")
-	inputJSON := flag.String("input", "-", "JSON input file or - for stdin for observed-graph, cpe-preflight, infer, sweep-plan, sweep and discovery-preview")
+	inputJSON := flag.String("input", "-", "JSON input file or - for stdin for observed-graph, cpe-preflight, infer, sweep-plan, sweep, discovery-preview, feedback-preview, media-lookup and metadata-compare")
 	flag.Parse()
 	serviceURL, urlErr := validateServiceOrigin(*service)
 	if urlErr != nil {
@@ -70,7 +70,7 @@ func main() {
 			os.Exit(2)
 		}
 		req, err = http.NewRequest("GET", serviceOrigin+"/api/v1/concepts/"+*conceptID, nil)
-	case "observed-graph", "cpe-preflight", "infer", "sweep-plan", "sweep", "discovery-preview":
+	case "observed-graph", "cpe-preflight", "infer", "sweep-plan", "sweep", "discovery-preview", "feedback-preview", "media-lookup", "metadata-compare":
 		var body []byte
 		var r io.Reader = os.Stdin
 		if *inputJSON != "-" {
@@ -87,7 +87,7 @@ func main() {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(2)
 		}
-		route := map[string]string{"observed-graph": "/api/v1/query/observed-graph", "cpe-preflight": "/api/v1/cpe/adapter-plan/preflight", "infer": "/api/v1/inference/propose", "sweep-plan": "/api/v1/sweeps/plan", "sweep": "/api/v1/sweeps/execute", "discovery-preview": "/api/v1/sweeps/discovery/preview"}[*operation]
+		route := map[string]string{"observed-graph": "/api/v1/query/observed-graph", "cpe-preflight": "/api/v1/cpe/adapter-plan/preflight", "infer": "/api/v1/inference/propose", "sweep-plan": "/api/v1/sweeps/plan", "sweep": "/api/v1/sweeps/execute", "discovery-preview": "/api/v1/sweeps/discovery/preview", "feedback-preview": "/api/v1/discovery/feedback/preview", "media-lookup": "/api/v1/media/lookup", "metadata-compare": "/api/v1/metadata/compare"}[*operation]
 		req, err = http.NewRequest("POST", serviceOrigin+route, bytes.NewReader(body))
 		if err == nil {
 			req.Header.Set("Content-Type", "application/json")
@@ -177,7 +177,9 @@ func main() {
 		os.Exit(3)
 	}
 	fmt.Println(string(output))
-	if resp.StatusCode >= 400 {
+	// Redirects are intentionally not followed; they are not successful API
+	// responses and must not look successful to a shell or agent caller.
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		os.Exit(4)
 	}
 }
@@ -202,7 +204,14 @@ func isLoopbackHost(host string) bool {
 }
 
 func operationInputLimit(operation string) (int64, bool) {
-	return contracts.CLIInputLimit(operation)
+	switch operation {
+	case "feedback-preview":
+		return contracts.CLIInputLimit("discovery-preview")
+	case "media-lookup":
+		return contracts.CLIInputLimit("sweep")
+	default:
+		return contracts.CLIInputLimit(operation)
+	}
 }
 
 func readOperationInput(r io.Reader, operation string) ([]byte, error) {
