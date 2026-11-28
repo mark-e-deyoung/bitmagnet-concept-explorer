@@ -31,7 +31,7 @@ NVDA, TalkBack and Orca task checks needed for those support claims.
 
 ## Security and network behavior
 
-- Network-facing routes require Basic Auth. Set `BCE_AUTH_USER` and `BCE_AUTH_PASSWORD` together; the password must contain at least 16 bytes.
+- Network-facing routes require Basic Auth. Set `BCE_AUTH_USER` with either `BCE_AUTH_PASSWORD` or `BCE_AUTH_PASSWORD_FILE`. The server reads a mounted password file at startup and accepts one optional trailing LF or CRLF. The password must contain 16–1024 bytes and no embedded line breaks. Mount the file read-only and make it readable by the server user. Restart the server after rotating the file.
 - Basic Auth does not encrypt traffic. Keep the app unexposed or access it through a TLS-terminating reverse proxy. The candidate TrueNAS app defaults to container-only exposure but offers explicit host-port publishing, defaulting to loopback 127.0.0.1. Remote access requires deliberate operator configuration and TLS termination; this source option is not proof of qualified ingress.
 - The optional Bitmagnet GraphQL endpoint must use a literal private or loopback IP address or localhost. The app performs read-only queries.
 - SearXNG is an explicit opt-in; selected query terms may be forwarded by its configured engines to third parties.
