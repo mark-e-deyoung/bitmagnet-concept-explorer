@@ -51,5 +51,6 @@ jobs:
             ${{ runner.temp }}/bce-foundry-lifecycle/rendered-docker-compose.yaml
             ${{ runner.temp }}/bce-foundry-lifecycle/*.html
             ${{ runner.temp }}/bce-foundry-lifecycle/*.json
+            ${{ runner.temp }}/bce-foundry-lifecycle/*.log
           if-no-files-found: ignore
           retention-days: 14
