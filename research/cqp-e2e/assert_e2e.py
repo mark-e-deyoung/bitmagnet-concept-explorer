@@ -23,7 +23,14 @@ def bce(q, auth=True):
         with urllib.request.urlopen(req,timeout=12) as resp:
             return resp.status,json.load(resp)
     except urllib.error.HTTPError as exc:
-        return exc.code,json.load(exc)
+        # The BCE authentication middleware deliberately emits plain text for
+        # HTTP 401, while application errors use JSON. Preserve status for both.
+        raw = exc.read(65536)
+        try:
+            payload = json.loads(raw)
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            payload = {"status": "http_error_without_json"}
+        return exc.code, payload
 
 def check(pred,description):
     if not pred:raise AssertionError(description)

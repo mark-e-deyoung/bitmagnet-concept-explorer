@@ -18,6 +18,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Small source-only regression before costly Docker image builds.
+python3 -m unittest discover -s research/cqp-e2e -p "test_*.py" -v
+
 docker pull "$SEARX"
 # The actual BCE app container is assembled from the immutable checked-out PR head.
 docker build --file Containerfile --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" -t "$BCE" .
