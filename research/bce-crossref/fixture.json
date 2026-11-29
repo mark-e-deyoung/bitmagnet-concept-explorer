@@ -1,0 +1,11 @@
+{
+  "schema": "bce-crossref-observations-v1",
+  "provenance": "synthetic-no-source-claims",
+  "observations": [
+    {"id":"dht-01","observed_at":"2026-11-29T05:00:00Z","channel":"dht","hash":{"scheme":"btih-v1","value":"1111111111111111111111111111111111111111"}},
+    {"id":"rss-01","observed_at":"2026-11-29T05:00:01Z","channel":"rss","hash":{"scheme":"btih-v1","value":"2222222222222222222222222222222222222222"},"feed_url":"https://publisher.example.org/rss?key=synthetic","entry_guid":"urn:synthetic:1","listing_url":"https://publisher.example.org/entry/1","exact_hash_in_entry":true,"identifiers":[{"namespace":"isbn","entity":"edition","value":"0-306-40615-2","basis":"typed_attribute"}]},
+    {"id":"torznab-01","observed_at":"2026-11-29T05:00:03Z","channel":"torznab","hash":{"scheme":"btih-v1","value":"2222222222222222222222222222222222222222"},"feed_url":"https://index.example.org/api?apikey=synthetic","entry_guid":"urn:synthetic:seen-1","exact_hash_in_entry":true,"identifiers":[{"namespace":"doi","entity":"work","value":"https://doi.org/10.1234/synthetic.1","basis":"free_text"}]},
+    {"id":"magnet-01","observed_at":"2026-11-29T05:00:04Z","channel":"magnet_hint","hash":{"scheme":"btmh-v2","value":"1220aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"source_hint_url":"https://example.org/fallback?token=synthetic"},
+    {"id":"tmdb-01","observed_at":"2026-11-29T05:00:05Z","channel":"site","hash":{"scheme":"btih-v1","value":"3333333333333333333333333333333333333333"},"listing_url":"https://example.org/movie","exact_hash_in_entry":true,"identifiers":[{"namespace":"tmdb","entity":"movie","value":"42","basis":"typed_attribute"},{"namespace":"imdb","entity":"title","value":"tt1234567","basis":"typed_attribute"}]}
+  ]
+}
