@@ -155,10 +155,16 @@ func validate(f Fixture) error {
 		if c.SourceFamily == "" || c.SourceRevision == "" || c.License != "synthetic" || c.ClaimDigest != claimHash(c) {
 			return fmt.Errorf("unverified registry snapshot for %s", c.Work)
 		}
+		seenRegistryIDs := map[string]bool{}
 		for _, id := range c.IDs {
-			if _, err := normalizeID(id); err != nil {
+			key, err := normalizeID(id)
+			if err != nil {
 				return err
 			}
+			if seenRegistryIDs[key] {
+				return fmt.Errorf("duplicate catalog identifier within %s", c.Work)
+			}
+			seenRegistryIDs[key] = true
 		}
 	}
 	observed := map[string]bool{}
@@ -195,10 +201,15 @@ func validateGold(f Fixture, g Gold) error {
 			return errors.New("unknown or duplicate gold row")
 		}
 		seen[t.ID] = true
+		seenWorks := map[string]bool{}
 		for _, w := range t.Works {
 			if !available[w] {
 				return errors.New("gold work absent from fixture registry")
 			}
+			if seenWorks[w] {
+				return errors.New("duplicate gold work link")
+			}
+			seenWorks[w] = true
 		}
 	}
 	return nil
@@ -287,11 +298,16 @@ func titleScore(r Row, c Catalog) int {
 	}
 	s := 0
 	n := normalizeText(r.Title)
-	if n == normalizeText(c.Title) {
+	if n == "" {
+		return 0
+	}
+	canonical := normalizeText(c.Title)
+	if canonical != "" && n == canonical {
 		s = 8
 	} else {
 		for _, a := range c.Also {
-			if n == normalizeText(a) {
+			alias := normalizeText(a)
+			if alias != "" && n == alias {
 				s = 7
 				break
 			}
