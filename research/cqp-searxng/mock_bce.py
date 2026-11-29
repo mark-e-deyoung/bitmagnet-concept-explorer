@@ -25,6 +25,9 @@ class Handler(BaseHTTPRequestHandler):
         if term == "fixture-no-result":
             self.send_payload(200, {"results": []})
             return
+        if term == "fixture-malformed-200":
+            self.send_payload(200, {"unexpected": []})
+            return
         self.send_payload(200, {"results": [{
             "url": "http://mock-bce:8090/detail/synthetic-item-1",
             "title": "CQP SYNTHETIC LOCAL: " + term,
