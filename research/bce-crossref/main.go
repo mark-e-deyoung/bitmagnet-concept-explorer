@@ -227,8 +227,15 @@ func locator(v string) (string, error) {
 	if (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
 		return "", errors.New("source locator must be HTTP(S) with hostname")
 	}
-	// Do not emit private query parameters, credentials, paths or the original URL.
-	digest := sha256.Sum256([]byte(v))
+	// Hash only the stable public endpoint. Query parameters, credentials and fragments
+	// may contain API keys and private user queries, so never retain them in the report.
+	u.User = nil
+	u.RawQuery = ""
+	u.ForceQuery = false
+	u.Fragment = ""
+	u.RawFragment = ""
+	u.Host = strings.ToLower(u.Host)
+	digest := sha256.Sum256([]byte(u.String()))
 	return "url-sha256:" + hex.EncodeToString(digest[:]), nil
 }
 func Evaluate(in Input) (Report, error) {
