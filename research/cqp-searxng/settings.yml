@@ -1,0 +1,37 @@
+# PUBLIC-SYNTHETIC-RDTE ONLY. Never reuse as production settings.
+use_default_settings:
+  engines:
+    keep_only:
+      - cqp bitmagnet
+
+general:
+  debug: false
+  instance_name: CQP RDTE offline
+
+server:
+  secret_key: "FIXTURE-ONLY-INSECURE-NEVER-USE-IN-PRODUCTION-20261129"
+  bind_address: "0.0.0.0"
+  port: 8080
+  limiter: false
+  public_instance: false
+  image_proxy: false
+
+search:
+  formats:
+    - html
+    - json
+
+engines:
+  - name: cqp bitmagnet
+    engine: json_engine
+    shortcut: bm
+    categories:
+      - general
+    disabled: false
+    paging: false
+    timeout: 5.0
+    search_url: http://mock-bce:8090/search?q={query}
+    results_query: results
+    url_query: url
+    title_query: title
+    content_query: content
