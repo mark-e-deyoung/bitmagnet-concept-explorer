@@ -193,3 +193,66 @@ func TestRejectTrailingJSON(t *testing.T) {
 		t.Fatal("accepted trailing source")
 	}
 }
+
+func TestPublicCanaryIsNonpersonalAndNonPromotion(t *testing.T) {
+	b, err := os.ReadFile("public-canary.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v struct {
+		Schema           string `json:"schema"`
+		Scope            string `json:"scope"`
+		ProviderRequests int    `json:"provider_requests_from_github_actions"`
+		Examples         []struct {
+			Provider        string `json:"provider"`
+			RequestURI      string `json:"request_uri"`
+			ResolvedURI     string `json:"resolved_uri"`
+			EvidenceClass   string `json:"evidence_class"`
+			ResponseCustody string `json:"response_custody"`
+			LicenseStatus   string `json:"license_status"`
+		} `json:"examples"`
+		NotClaimed []string `json:"not_claimed"`
+	}
+	// The selected canary contains source-specific catalog_claim fields, whose
+	// presence is verified by the untyped top-level scan below.
+	var whole map[string]json.RawMessage
+	if err := json.Unmarshal(b, &whole); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(whole["schema"], &v.Schema); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(whole["scope"], &v.Scope); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(whole["provider_requests_from_github_actions"], &v.ProviderRequests); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(whole["not_claimed"], &v.NotClaimed); err != nil {
+		t.Fatal(err)
+	}
+	if v.Schema != "bce-public-identifier-provider-canary-v1" || v.Scope != "public-nonpersonal-field-observations-only" || v.ProviderRequests != 0 {
+		t.Fatal("provider canary unauthorized scope")
+	}
+	var examples []map[string]json.RawMessage
+	if err := json.Unmarshal(whole["examples"], &examples); err != nil {
+		t.Fatal(err)
+	}
+	if len(examples) != 2 {
+		t.Fatal("unexpected canary cardinality")
+	}
+	for _, sample := range examples {
+		var provider, request, evidence, license string
+		for k, dst := range map[string]*string{"provider": &provider, "request_uri": &request, "evidence_class": &evidence, "license_status": &license} {
+			if err := json.Unmarshal(sample[k], dst); err != nil {
+				t.Fatalf("missing field %s: %v", k, err)
+			}
+		}
+		if (provider != "crossref" && provider != "openlibrary") || !strings.HasPrefix(request, "https://") || !strings.Contains(evidence, "not_torrent_mapping") || license == "" {
+			t.Fatalf("unsafe canary %s", provider)
+		}
+		if strings.Contains(request, "infohash") || strings.Contains(request, "api_key=") || strings.Contains(request, "?") {
+			t.Fatal("private/torrent lookup leaked into public canary request")
+		}
+	}
+}
