@@ -25,6 +25,7 @@ func TestSearXNGInvalidInputsDoNotReserveQuotaOrMakeRequests(t *testing.T) {
 	defer server.Close()
 	endpoint := server.URL + "/search"
 	t.Setenv("BCE_SEARXNG_URL", endpoint)
+	isolateSyntheticSearXNGPace(t, endpoint)
 
 	cases := []struct {
 		name, query, language string
@@ -62,6 +63,7 @@ func TestSearXNGCanceledCallsDoNotReserveQuotaOrMakeRequests(t *testing.T) {
 	defer server.Close()
 	endpoint := server.URL + "/search"
 	t.Setenv("BCE_SEARXNG_URL", endpoint)
+	isolateSyntheticSearXNGPace(t, endpoint)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -85,6 +87,7 @@ func TestSearXNGCanceledWhilePacingDoesNotReserveQuotaOrMakeRequest(t *testing.T
 	defer server.Close()
 	endpoint := server.URL + "/search"
 	t.Setenv("BCE_SEARXNG_URL", endpoint)
+	isolateSyntheticSearXNGPace(t, endpoint)
 	if _, err := searchSearXNGScoped(context.Background(), "fictional", "en"); err != nil {
 		t.Fatalf("first request failed: %v", err)
 	}
