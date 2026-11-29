@@ -1,0 +1,38 @@
+name: Direct source bake-off R0
+on:
+  pull_request:
+    paths:
+      - 'research/direct-source-bakeoff/**'
+      - '.github/workflows/direct-source-bakeoff.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Prepare pinned extraction package
+        run: |
+          python3 -m venv /tmp/bakeoff
+          /tmp/bakeoff/bin/pip install 'trafilatura==2.4.0'
+          mkdir -p /tmp/evidence
+          /tmp/bakeoff/bin/pip freeze > /tmp/evidence/dependencies.txt
+          git rev-parse HEAD > /tmp/evidence/source.txt
+          uname -a > /tmp/evidence/runner.txt
+          lscpu >> /tmp/evidence/runner.txt
+          free -m >> /tmp/evidence/runner.txt
+      - name: Execute synthetic benchmark
+        run: |
+          set -o pipefail
+          /usr/bin/time -v /tmp/bakeoff/bin/python research/direct-source-bakeoff/r0.py | tee /tmp/evidence/report.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: direct-source-r0
+          path: /tmp/evidence
+          retention-days: 14
