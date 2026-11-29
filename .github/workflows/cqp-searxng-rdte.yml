@@ -1,0 +1,47 @@
+name: CQP public hermetic SearXNG JSON-engine RDTE
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "research/cqp-searxng/**"
+      - ".github/workflows/cqp-searxng-rdte.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cqp-searxng-rdte-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  searxng-json-engine:
+    name: Pinned SearXNG + private synthetic BCE fixture
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Checkout exact immutable PR head without credentials
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Identify immutable source and Docker runtime
+        run: |
+          git rev-parse HEAD
+          git status --short
+          docker version
+          docker network ls
+      - name: Boot isolated local-only engine and run actual SearXNG JSON search
+        shell: bash
+        run: bash research/cqp-searxng/run-rdte.sh
+      - name: Retain actual first failure or passing SearXNG engine evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cqp-public-searxng-smoke-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/cqp-searxng.log
+            ${{ runner.temp }}/cqp-mock-bce.log
+          if-no-files-found: ignore
+          retention-days: 7
