@@ -245,3 +245,36 @@ func TestDuplicateInfohashUnknownDoesNotEraseKnownMetadata(t *testing.T) {
 func intPtr(v int) *int { return &v }
 
 func boolPtr(v bool) *bool { return &v }
+
+func TestExecuteKeepsFailedTermsSeparateFromEmptyCoverage(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var payload struct {
+			Variables struct {
+				Input struct {
+					QueryString string `json:"queryString"`
+				} `json:"input"`
+			} `json:"variables"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			t.Errorf("decode request: %v", err)
+			return
+		}
+		if payload.Variables.Input.QueryString == "error fixture" {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		fmt.Fprint(w, `{"data":{"torrentContent":{"search":{"items":[],"hasNextPage":false}}}}`)
+	}))
+	defer upstream.Close()
+	t.Setenv("BCE_BITMAGNET_GRAPHQL", upstream.URL+"/graphql")
+	out, err := execute(context.Background(), Request{Query: "empty fixture", Expansions: []Expansion{{Term: "error fixture", Provenance: "synthetic"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.State != "partial" || len(out.Coverage) != 1 || out.Coverage[0].Term != "empty fixture" || out.Coverage[0].Returned != 0 {
+		t.Fatalf("expected genuine empty coverage, got %+v", out)
+	}
+	if len(out.TermFailures) != 1 || out.TermFailures[0].Term != "error fixture" || out.TermFailures[0].Reason != "upstream_error" {
+		t.Fatalf("expected a distinct failed term, got %+v", out.TermFailures)
+	}
+}
