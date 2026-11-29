@@ -3,6 +3,8 @@ groups:
     description: Credentials for access to the read-only app. Basic Auth requires TLS for remote access; use a trusted reverse proxy and do not expose plaintext credentials.
   - name: Bitmagnet Integration
     description: Optional read-only Bitmagnet endpoint.
+  - name: Local CQP Search
+    description: Optional private SearXNG to BCE read-only search. Disabled by default; credentials stay with the private operator.
   - name: Network Configuration
     description: Container-only exposure is the default. Host publishing is opt-in and defaults to 127.0.0.1; remote Basic Auth requires TLS termination.
   - name: Resources Configuration
@@ -40,6 +42,26 @@ questions:
         - variable: graphql_url
           label: Bitmagnet GraphQL URL
           description: Optional private or loopback IP or localhost URL ending in /graphql. Other DNS names and public addresses are rejected by the app.
+          schema:
+            type: string
+            default: ""
+            required: false
+
+  - variable: cqp
+    label: Private CQP Search
+    group: Local CQP Search
+    schema:
+      type: dict
+      attrs:
+        - variable: enabled
+          label: Enable local SearXNG/Bitmagnet search
+          description: Off by default. Requires a private Bitmagnet GraphQL endpoint and private HTTPS workbench URL. Only exposed container networking is admitted; SearXNG credentials must be managed separately.
+          schema:
+            type: boolean
+            default: false
+        - variable: private_ui_base_url
+          label: Private BCE Workbench HTTPS URL
+          description: Private browser-facing HTTPS URL, such as https://bce.local/. Never a public hostname or a credential-bearing URL. Ignored when disabled; validated by BCE at runtime.
           schema:
             type: string
             default: ""
