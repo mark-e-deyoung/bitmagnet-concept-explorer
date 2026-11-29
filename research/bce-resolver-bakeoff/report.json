@@ -1,0 +1,1054 @@
+{
+  "schema": "bce-resolver-bakeoff-report-v1",
+  "provenance": "synthetic-no-source-claims",
+  "fixture_sha256": "sha256:0f9337887ba72f68e57f97b1132a18353342c5e6ae37d0733157a6289a30f70d",
+  "gold_sha256": "sha256:cd7f82dbbc3b7ecb892cfa041dbb94029f98e1f86b19d565628b83633a881570",
+  "registry_entries": 12,
+  "frozen_rows": 35,
+  "evaluation_scope": "synthetic diagnostics only, no real provider claims or canonical CPE mutation",
+  "arms": [
+    {
+      "arm": "native",
+      "rows": 35,
+      "truth_links": 32,
+      "true_candidates": 9,
+      "false_candidates": 1,
+      "candidate_recall": 0.28125,
+      "precision_among_returned": 0.9,
+      "abstentions": 25,
+      "held_rows": 0,
+      "exact_evidence_supported": 0,
+      "conflicted_rows": 0,
+      "automatic_promotions": 0,
+      "provider_requests": 0,
+      "row_details": [
+        {
+          "id": "native-film",
+          "candidates": [
+            {
+              "work": "imdb:title:tt0000101",
+              "state": "candidate",
+              "basis": "bitmagnet_primary_identifier",
+              "evidence": "native:typed-field"
+            }
+          ],
+          "state": "candidate"
+        },
+        {
+          "id": "native-tv",
+          "candidates": [
+            {
+              "work": "tmdb:tv:202",
+              "state": "candidate",
+              "basis": "bitmagnet_primary_identifier",
+              "evidence": "native:typed-field"
+            }
+          ],
+          "state": "candidate"
+        },
+        {
+          "id": "native-book",
+          "candidates": [
+            {
+              "work": "isbn:edition:9791234567896",
+              "state": "candidate",
+              "basis": "bitmagnet_primary_identifier",
+              "evidence": "native:typed-field"
+            }
+          ],
+          "state": "candidate"
+        },
+        {
+          "id": "native-paper",
+          "candidates": [
+            {
+              "work": "doi:work:10.5555/example.paper.one",
+              "state": "candidate",
+              "basis": "bitmagnet_primary_identifier",
+              "evidence": "native:typed-field"
+            }
+          ],
+          "state": "candidate"
+        },
+        {
+          "id": "native-music",
+          "candidates": [
+            {
+              "work": "musicbrainz:recording:11111111-1111-4111-8111-111111111111",
+              "state": "candidate",
+              "basis": "bitmagnet_primary_identifier",
+              "evidence": "native:typed-field"
+            }
+          ],
+          "state": "candidate"
+        },
+        {
+          "id": "native-software",
+          "candidates": [
+            {
+              "work": "github:release:example-org/research-tool@v1.2.0",
+              "state": "candidate",
+              "basis": "bitmagnet_primary_identifier",
+              "evidence": "native:typed-field"
+            }
+          ],
+          "state": "candidate"
+        },
+        {
+          "id": "native-game",
+          "candidates": [
+            {
+              "work": "igdb:game:701",
+              "state": "candidate",
+              "basis": "bitmagnet_primary_identifier",
+              "evidence": "native:typed-field"
+            }
+          ],
+          "state": "candidate"
+        },
+        {
+          "id": "attr-film",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "attr-tv",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "attr-book",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "attr-paper",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "attr-dataset",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "attr-game",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "heuristic-film-01",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "heuristic-film-02",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "heuristic-paper",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "heuristic-book",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "heuristic-music",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "heuristic-software",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "heuristic-game",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "heuristic-tv",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "heuristic-th-tv",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "heuristic-ja-tv",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "heuristic-th-book",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "same-name-wrong-year",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "ambiguous-book-edition",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "conflicting-source-ids",
+          "candidates": [
+            {
+              "work": "imdb:title:tt0000101",
+              "state": "candidate",
+              "basis": "bitmagnet_primary_identifier",
+              "evidence": "native:typed-field"
+            }
+          ],
+          "state": "candidate"
+        },
+        {
+          "id": "multiwork-bundle",
+          "candidates": [
+            {
+              "work": "imdb:title:tt0000101",
+              "state": "candidate",
+              "basis": "bitmagnet_primary_identifier",
+              "evidence": "native:typed-field"
+            }
+          ],
+          "state": "candidate"
+        },
+        {
+          "id": "dht-no-identity",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "false-typed-id",
+          "candidates": [
+            {
+              "work": "imdb:title:tt0000102",
+              "state": "candidate",
+              "basis": "bitmagnet_primary_identifier",
+              "evidence": "native:typed-field"
+            }
+          ],
+          "state": "candidate"
+        },
+        {
+          "id": "unknown-filetree",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "unresolved-version",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "edition-ambiguous-de",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "heuristic-dataset",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "release-no-id",
+          "candidates": [],
+          "state": "abstained"
+        }
+      ]
+    },
+    {
+      "arm": "crosswalk",
+      "rows": 35,
+      "truth_links": 32,
+      "true_candidates": 16,
+      "false_candidates": 2,
+      "candidate_recall": 0.5,
+      "precision_among_returned": 0.8888888888888888,
+      "abstentions": 19,
+      "held_rows": 3,
+      "exact_evidence_supported": 13,
+      "conflicted_rows": 1,
+      "automatic_promotions": 0,
+      "provider_requests": 0,
+      "row_details": [
+        {
+          "id": "native-film",
+          "candidates": [
+            {
+              "work": "work:film-01",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:movie-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "native-tv",
+          "candidates": [
+            {
+              "work": "work:tv-01",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:tv-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "native-book",
+          "candidates": [
+            {
+              "work": "work:book-01",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:book-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "native-paper",
+          "candidates": [
+            {
+              "work": "work:paper-01",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:article-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "native-music",
+          "candidates": [
+            {
+              "work": "work:music-01",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:recording-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "native-software",
+          "candidates": [
+            {
+              "work": "work:software-01",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:software-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "native-game",
+          "candidates": [
+            {
+              "work": "work:game-01",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:game-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "attr-film",
+          "candidates": [
+            {
+              "work": "work:film-01",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:movie-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "attr-tv",
+          "candidates": [
+            {
+              "work": "work:tv-01",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:tv-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "attr-book",
+          "candidates": [
+            {
+              "work": "work:book-02",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:book-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "attr-paper",
+          "candidates": [
+            {
+              "work": "work:paper-01",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:article-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "attr-dataset",
+          "candidates": [
+            {
+              "work": "work:data-01",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:dataset-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "attr-game",
+          "candidates": [
+            {
+              "work": "work:game-02",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:game-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "heuristic-film-01",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "heuristic-film-02",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "heuristic-paper",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "heuristic-book",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "heuristic-music",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "heuristic-software",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "heuristic-game",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "heuristic-tv",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "heuristic-th-tv",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "heuristic-ja-tv",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "heuristic-th-book",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "same-name-wrong-year",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "ambiguous-book-edition",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "conflicting-source-ids",
+          "candidates": [
+            {
+              "work": "work:film-01",
+              "state": "held",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:movie-registry@synthetic-snapshot-2026-11-29"
+            },
+            {
+              "work": "work:film-02",
+              "state": "held",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:movie-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "conflict_hold"
+        },
+        {
+          "id": "multiwork-bundle",
+          "candidates": [
+            {
+              "work": "work:film-01",
+              "state": "held",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:movie-registry@synthetic-snapshot-2026-11-29"
+            },
+            {
+              "work": "work:film-02",
+              "state": "held",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:movie-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "bundle_hold"
+        },
+        {
+          "id": "dht-no-identity",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "false-typed-id",
+          "candidates": [
+            {
+              "work": "work:film-02",
+              "state": "held",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:movie-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "metadata_disagreement_hold"
+        },
+        {
+          "id": "unknown-filetree",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "unresolved-version",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "edition-ambiguous-de",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "heuristic-dataset",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "release-no-id",
+          "candidates": [],
+          "state": "abstained"
+        }
+      ]
+    },
+    {
+      "arm": "hybrid",
+      "rows": 35,
+      "truth_links": 32,
+      "true_candidates": 31,
+      "false_candidates": 6,
+      "candidate_recall": 0.96875,
+      "precision_among_returned": 0.8378378378378378,
+      "abstentions": 3,
+      "held_rows": 19,
+      "exact_evidence_supported": 13,
+      "conflicted_rows": 1,
+      "automatic_promotions": 0,
+      "provider_requests": 0,
+      "row_details": [
+        {
+          "id": "native-film",
+          "candidates": [
+            {
+              "work": "work:film-01",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:movie-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "native-tv",
+          "candidates": [
+            {
+              "work": "work:tv-01",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:tv-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "native-book",
+          "candidates": [
+            {
+              "work": "work:book-01",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:book-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "native-paper",
+          "candidates": [
+            {
+              "work": "work:paper-01",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:article-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "native-music",
+          "candidates": [
+            {
+              "work": "work:music-01",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:recording-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "native-software",
+          "candidates": [
+            {
+              "work": "work:software-01",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:software-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "native-game",
+          "candidates": [
+            {
+              "work": "work:game-01",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:game-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "attr-film",
+          "candidates": [
+            {
+              "work": "work:film-01",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:movie-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "attr-tv",
+          "candidates": [
+            {
+              "work": "work:tv-01",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:tv-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "attr-book",
+          "candidates": [
+            {
+              "work": "work:book-02",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:book-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "attr-paper",
+          "candidates": [
+            {
+              "work": "work:paper-01",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:article-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "attr-dataset",
+          "candidates": [
+            {
+              "work": "work:data-01",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:dataset-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "attr-game",
+          "candidates": [
+            {
+              "work": "work:game-02",
+              "state": "evidence_supported_candidate",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:game-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "exact_source_candidate"
+        },
+        {
+          "id": "heuristic-film-01",
+          "candidates": [
+            {
+              "work": "work:film-01",
+              "state": "held",
+              "basis": "title_year_language_fileshape",
+              "evidence": "synthetic:movie-registry@synthetic-snapshot-2026-11-29",
+              "score": 14
+            }
+          ],
+          "state": "heuristic_hold"
+        },
+        {
+          "id": "heuristic-film-02",
+          "candidates": [
+            {
+              "work": "work:film-02",
+              "state": "held",
+              "basis": "title_year_language_fileshape",
+              "evidence": "synthetic:movie-registry@synthetic-snapshot-2026-11-29",
+              "score": 14
+            }
+          ],
+          "state": "heuristic_hold"
+        },
+        {
+          "id": "heuristic-paper",
+          "candidates": [
+            {
+              "work": "work:paper-01",
+              "state": "held",
+              "basis": "title_year_language_fileshape",
+              "evidence": "synthetic:article-registry@synthetic-snapshot-2026-11-29",
+              "score": 12
+            }
+          ],
+          "state": "heuristic_hold"
+        },
+        {
+          "id": "heuristic-book",
+          "candidates": [
+            {
+              "work": "work:book-01",
+              "state": "held",
+              "basis": "title_year_language_fileshape",
+              "evidence": "synthetic:book-registry@synthetic-snapshot-2026-11-29",
+              "score": 14
+            },
+            {
+              "work": "work:book-02",
+              "state": "held",
+              "basis": "title_year_language_fileshape",
+              "evidence": "synthetic:book-registry@synthetic-snapshot-2026-11-29",
+              "score": 11
+            }
+          ],
+          "state": "heuristic_hold"
+        },
+        {
+          "id": "heuristic-music",
+          "candidates": [
+            {
+              "work": "work:music-01",
+              "state": "held",
+              "basis": "title_year_language_fileshape",
+              "evidence": "synthetic:recording-registry@synthetic-snapshot-2026-11-29",
+              "score": 14
+            }
+          ],
+          "state": "heuristic_hold"
+        },
+        {
+          "id": "heuristic-software",
+          "candidates": [
+            {
+              "work": "work:software-01",
+              "state": "held",
+              "basis": "title_year_language_fileshape",
+              "evidence": "synthetic:software-registry@synthetic-snapshot-2026-11-29",
+              "score": 14
+            }
+          ],
+          "state": "heuristic_hold"
+        },
+        {
+          "id": "heuristic-game",
+          "candidates": [
+            {
+              "work": "work:game-02",
+              "state": "held",
+              "basis": "title_year_language_fileshape",
+              "evidence": "synthetic:game-registry@synthetic-snapshot-2026-11-29",
+              "score": 14
+            }
+          ],
+          "state": "heuristic_hold"
+        },
+        {
+          "id": "heuristic-tv",
+          "candidates": [
+            {
+              "work": "work:tv-01",
+              "state": "held",
+              "basis": "title_year_language_fileshape",
+              "evidence": "synthetic:tv-registry@synthetic-snapshot-2026-11-29",
+              "score": 12
+            }
+          ],
+          "state": "heuristic_hold"
+        },
+        {
+          "id": "heuristic-th-tv",
+          "candidates": [
+            {
+              "work": "work:tv-01",
+              "state": "held",
+              "basis": "title_year_language_fileshape",
+              "evidence": "synthetic:tv-registry@synthetic-snapshot-2026-11-29",
+              "score": 12
+            }
+          ],
+          "state": "heuristic_hold"
+        },
+        {
+          "id": "heuristic-ja-tv",
+          "candidates": [
+            {
+              "work": "work:tv-01",
+              "state": "held",
+              "basis": "title_year_language_fileshape",
+              "evidence": "synthetic:tv-registry@synthetic-snapshot-2026-11-29",
+              "score": 12
+            }
+          ],
+          "state": "heuristic_hold"
+        },
+        {
+          "id": "heuristic-th-book",
+          "candidates": [
+            {
+              "work": "work:book-01",
+              "state": "held",
+              "basis": "title_year_language_fileshape",
+              "evidence": "synthetic:book-registry@synthetic-snapshot-2026-11-29",
+              "score": 12
+            }
+          ],
+          "state": "heuristic_hold"
+        },
+        {
+          "id": "same-name-wrong-year",
+          "candidates": [
+            {
+              "work": "work:film-02",
+              "state": "held",
+              "basis": "title_year_language_fileshape",
+              "evidence": "synthetic:movie-registry@synthetic-snapshot-2026-11-29",
+              "score": 12
+            }
+          ],
+          "state": "heuristic_hold"
+        },
+        {
+          "id": "ambiguous-book-edition",
+          "candidates": [
+            {
+              "work": "work:book-01",
+              "state": "held",
+              "basis": "title_year_language_fileshape",
+              "evidence": "synthetic:book-registry@synthetic-snapshot-2026-11-29",
+              "score": 11
+            },
+            {
+              "work": "work:book-02",
+              "state": "held",
+              "basis": "title_year_language_fileshape",
+              "evidence": "synthetic:book-registry@synthetic-snapshot-2026-11-29",
+              "score": 11
+            }
+          ],
+          "state": "heuristic_hold"
+        },
+        {
+          "id": "conflicting-source-ids",
+          "candidates": [
+            {
+              "work": "work:film-01",
+              "state": "held",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:movie-registry@synthetic-snapshot-2026-11-29"
+            },
+            {
+              "work": "work:film-02",
+              "state": "held",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:movie-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "conflict_hold"
+        },
+        {
+          "id": "multiwork-bundle",
+          "candidates": [
+            {
+              "work": "work:film-01",
+              "state": "held",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:movie-registry@synthetic-snapshot-2026-11-29"
+            },
+            {
+              "work": "work:film-02",
+              "state": "held",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:movie-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "bundle_hold"
+        },
+        {
+          "id": "dht-no-identity",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "false-typed-id",
+          "candidates": [
+            {
+              "work": "work:film-02",
+              "state": "held",
+              "basis": "source_stamped_exact_crosswalk",
+              "evidence": "synthetic:movie-registry@synthetic-snapshot-2026-11-29"
+            }
+          ],
+          "state": "metadata_disagreement_hold"
+        },
+        {
+          "id": "unknown-filetree",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "unresolved-version",
+          "candidates": [],
+          "state": "abstained"
+        },
+        {
+          "id": "edition-ambiguous-de",
+          "candidates": [
+            {
+              "work": "work:book-02",
+              "state": "held",
+              "basis": "title_year_language_fileshape",
+              "evidence": "synthetic:book-registry@synthetic-snapshot-2026-11-29",
+              "score": 11
+            },
+            {
+              "work": "work:book-01",
+              "state": "held",
+              "basis": "title_year_language_fileshape",
+              "evidence": "synthetic:book-registry@synthetic-snapshot-2026-11-29",
+              "score": 10
+            }
+          ],
+          "state": "heuristic_hold"
+        },
+        {
+          "id": "heuristic-dataset",
+          "candidates": [
+            {
+              "work": "work:data-01",
+              "state": "held",
+              "basis": "title_year_language_fileshape",
+              "evidence": "synthetic:dataset-registry@synthetic-snapshot-2026-11-29",
+              "score": 14
+            }
+          ],
+          "state": "heuristic_hold"
+        },
+        {
+          "id": "release-no-id",
+          "candidates": [
+            {
+              "work": "work:music-02",
+              "state": "held",
+              "basis": "title_year_language_fileshape",
+              "evidence": "synthetic:release-registry@synthetic-snapshot-2026-11-29",
+              "score": 14
+            }
+          ],
+          "state": "heuristic_hold"
+        }
+      ]
+    }
+  ]
+}
