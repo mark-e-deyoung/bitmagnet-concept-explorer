@@ -5,6 +5,8 @@ This app provides a read-only interface to Bitmagnet indexed metadata. It does n
 <b>Network and credentials</b><br>
 The UI and API require Basic Auth credentials. Basic Auth does not encrypt traffic. Keep the service unexposed or access it through a TLS-terminating reverse proxy. The default **exposed** setting only exposes container TCP port 3086 to reachable container networks: the upstream TrueNAS 2.3.18 source renderer emits `expose: [3086/tcp]` and no host `ports` mapping. The separately selectable **published** mode binds a NAS host port only to explicitly selected host IPs; the default is 127.0.0.1, and remote exposure requires deliberate operator configuration and TLS termination. An exposed container port is not a promise that a reverse proxy in another network can reach the service; that path needs an independent topology and TLS test. The Bitmagnet integration accepts a private or loopback IP or localhost URL ending in /graphql; other DNS names and public addresses are rejected by the application. Inside the container, localhost refers to the Explorer container itself and NOT the TrueNAS host or Bitmagnet app. Use an explicitly configured reachable private endpoint.
 
+Configure one login password source. To keep the password out of the container environment, use an existing host file under `/mnt` readable by UID 65532. The renderer mounts it read-only without creating missing host paths. Restrict host permissions and restart BCE after file rotation.
+
 <b>Release status</b><br>
 Version 0.0.1 is a public source preview. Foundry lifecycle qualification and official TrueNAS catalog review remain outstanding.
 
