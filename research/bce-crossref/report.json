@@ -35,14 +35,14 @@
     {
       "hash": "btih-v1:2222222222222222222222222222222222222222",
       "relation": "observed_in_rss",
-      "target": "url-sha256:4f669ce9c9254d0a10d2a7ede794b74427984e4f74588ee6285bc32e793ac880:guid-sha256:a6e911c7b64b2b5327a4617b6751e09c76e836c3328ad8cd35ce522f99a26715",
+      "target": "url-sha256:a17b9cb4069b55ae0a8e5fd5bc0f67faa1934f68fdc17d5e2eb9c085f6057f54:guid-sha256:a6e911c7b64b2b5327a4617b6751e09c76e836c3328ad8cd35ce522f99a26715",
       "evidence_id": "rss-01",
       "status": "observed"
     },
     {
       "hash": "btih-v1:2222222222222222222222222222222222222222",
       "relation": "observed_in_torznab",
-      "target": "url-sha256:147e6a2374aa8eb4af9f547f65e7826f955107ca58d6a55960af859817485225:guid-sha256:9efc72d62d8254d68d7514076c6adb3b104401000694bcb9f7472be0742bbb33",
+      "target": "url-sha256:7e028064e3fdaa4e2f7a2570d429322cb51e553262449ae93161c491a4147eb0:guid-sha256:9efc72d62d8254d68d7514076c6adb3b104401000694bcb9f7472be0742bbb33",
       "evidence_id": "torznab-01",
       "status": "observed"
     },
@@ -70,7 +70,7 @@
     {
       "hash": "btmh-v2:1220aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "relation": "claimed_source_hint",
-      "target": "url-sha256:c4e19644cdf82a93261b0f706a0a52228d7ac5506f1b2c00c1d23b7fae3cb68c",
+      "target": "url-sha256:8bdabeb7aed9f12d167c68a2c1c944a4ce535fe6378875005b024346b1215214",
       "evidence_id": "magnet-01",
       "status": "unverified"
     }
