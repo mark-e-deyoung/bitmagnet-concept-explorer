@@ -1,0 +1,524 @@
+{
+  "schema": "bce-resolver-bakeoff-fixture-v1",
+  "provenance": "synthetic-no-source-claims",
+  "rows": [
+    {
+      "id": "native-film",
+      "kind": "movie",
+      "title": "Lake Voices",
+      "year": 2021,
+      "language": "en",
+      "file_shape": "video:1:1080p",
+      "primary_id": "imdb:title:tt0000101"
+    },
+    {
+      "id": "native-tv",
+      "kind": "tv",
+      "title": "Forest Signals",
+      "year": 2020,
+      "language": "en",
+      "file_shape": "video:8:1080p",
+      "primary_id": "tmdb:tv:202"
+    },
+    {
+      "id": "native-book",
+      "kind": "book",
+      "title": "Open Foundations",
+      "year": 2018,
+      "language": "en",
+      "file_shape": "ebook:3:epub",
+      "primary_id": "isbn:edition:9791234567896"
+    },
+    {
+      "id": "native-paper",
+      "kind": "article",
+      "title": "Open Algorithms",
+      "year": 2024,
+      "language": "en",
+      "file_shape": "pdf:1:article",
+      "primary_id": "doi:work:10.5555/example.paper.one"
+    },
+    {
+      "id": "native-music",
+      "kind": "recording",
+      "title": "Free Harmonics",
+      "year": 2016,
+      "language": "en",
+      "file_shape": "audio:1:flac",
+      "primary_id": "musicbrainz:recording:11111111-1111-4111-8111-111111111111"
+    },
+    {
+      "id": "native-software",
+      "kind": "software",
+      "title": "Example Research Tool",
+      "year": 2025,
+      "language": "en",
+      "file_shape": "exe:2:binary",
+      "primary_id": "github:release:example-org/research-tool@v1.2.0"
+    },
+    {
+      "id": "native-game",
+      "kind": "game",
+      "title": "The Open Planet",
+      "year": 2020,
+      "language": "en",
+      "file_shape": "assets:15:game",
+      "primary_id": "igdb:game:701"
+    },
+    {
+      "id": "attr-film",
+      "kind": "movie",
+      "title": "Lake Voices",
+      "year": 2021,
+      "language": "en",
+      "file_shape": "video:1:1080p",
+      "attribute_ids": [
+        "tmdb:movie:101"
+      ]
+    },
+    {
+      "id": "attr-tv",
+      "kind": "tv",
+      "title": "Forest Signals",
+      "year": 2020,
+      "language": "en",
+      "file_shape": "video:8:1080p",
+      "attribute_ids": [
+        "imdb:title:tt0000202"
+      ]
+    },
+    {
+      "id": "attr-book",
+      "kind": "book",
+      "title": "Open Foundations",
+      "year": 2018,
+      "language": "de",
+      "file_shape": "ebook:3:pdf",
+      "attribute_ids": [
+        "isbn:edition:9791234567889"
+      ]
+    },
+    {
+      "id": "attr-paper",
+      "kind": "article",
+      "title": "Open Algorithms",
+      "year": 2024,
+      "language": "en",
+      "file_shape": "pdf:1:article",
+      "attribute_ids": [
+        "doi:work:10.5555/example.paper.one"
+      ]
+    },
+    {
+      "id": "attr-dataset",
+      "kind": "dataset",
+      "title": "Climate Tables",
+      "year": 2023,
+      "language": "en",
+      "file_shape": "csv:12:dataset",
+      "attribute_ids": [
+        "doi:dataset:10.5555/example.dataset.one"
+      ]
+    },
+    {
+      "id": "attr-game",
+      "kind": "game",
+      "title": "The Open Planet",
+      "year": 2022,
+      "language": "en",
+      "file_shape": "assets:22:game",
+      "attribute_ids": [
+        "igdb:game:702"
+      ]
+    },
+    {
+      "id": "heuristic-film-01",
+      "kind": "movie",
+      "title": "Lake Voices",
+      "year": 2021,
+      "language": "en",
+      "file_shape": "video:1:1080p"
+    },
+    {
+      "id": "heuristic-film-02",
+      "kind": "movie",
+      "title": "Lake Voices",
+      "year": 2022,
+      "language": "en",
+      "file_shape": "video:1:720p"
+    },
+    {
+      "id": "heuristic-paper",
+      "kind": "article",
+      "title": "Offene Algorithmen",
+      "year": 2024,
+      "language": "de",
+      "file_shape": "pdf:1:article"
+    },
+    {
+      "id": "heuristic-book",
+      "kind": "book",
+      "title": "Open Foundations",
+      "year": 2018,
+      "language": "en",
+      "file_shape": "ebook:3:epub"
+    },
+    {
+      "id": "heuristic-music",
+      "kind": "recording",
+      "title": "Free Harmonics",
+      "year": 2016,
+      "language": "en",
+      "file_shape": "audio:1:flac"
+    },
+    {
+      "id": "heuristic-software",
+      "kind": "software",
+      "title": "Example Research Tool",
+      "year": 2025,
+      "language": "en",
+      "file_shape": "exe:2:binary"
+    },
+    {
+      "id": "heuristic-game",
+      "kind": "game",
+      "title": "The Open Planet",
+      "year": 2022,
+      "language": "en",
+      "file_shape": "assets:22:game"
+    },
+    {
+      "id": "heuristic-tv",
+      "kind": "tv",
+      "title": "Waldsignale",
+      "year": 2020,
+      "language": "de",
+      "file_shape": "video:8:1080p"
+    },
+    {
+      "id": "heuristic-th-tv",
+      "kind": "tv",
+      "title": "สัญญาณแห่งป่า",
+      "year": 2020,
+      "language": "th",
+      "file_shape": "video:8:1080p"
+    },
+    {
+      "id": "heuristic-ja-tv",
+      "kind": "tv",
+      "title": "森の信号",
+      "year": 2020,
+      "language": "ja",
+      "file_shape": "video:8:1080p"
+    },
+    {
+      "id": "heuristic-th-book",
+      "kind": "book",
+      "title": "พื้นฐานเปิด",
+      "year": 2018,
+      "language": "th",
+      "file_shape": "ebook:3:epub"
+    },
+    {
+      "id": "same-name-wrong-year",
+      "kind": "movie",
+      "title": "Lake Voices",
+      "year": 2022,
+      "language": "en",
+      "file_shape": "video:1:1080p"
+    },
+    {
+      "id": "ambiguous-book-edition",
+      "kind": "book",
+      "title": "Open Foundations",
+      "year": 2018,
+      "language": "",
+      "file_shape": ""
+    },
+    {
+      "id": "conflicting-source-ids",
+      "kind": "movie",
+      "title": "Lake Voices",
+      "year": 2021,
+      "language": "en",
+      "file_shape": "video:1:1080p",
+      "primary_id": "imdb:title:tt0000101",
+      "attribute_ids": [
+        "tmdb:movie:102"
+      ]
+    },
+    {
+      "id": "multiwork-bundle",
+      "kind": "movie",
+      "title": "Lake Voices",
+      "year": 0,
+      "language": "en",
+      "file_shape": "video:2:bundle",
+      "primary_id": "imdb:title:tt0000101",
+      "attribute_ids": [
+        "imdb:title:tt0000102"
+      ],
+      "bundle": true
+    },
+    {
+      "id": "dht-no-identity",
+      "kind": "movie",
+      "title": "Unknown Publisher",
+      "year": 0,
+      "language": "en",
+      "file_shape": ""
+    },
+    {
+      "id": "false-typed-id",
+      "kind": "movie",
+      "title": "Lake Voices",
+      "year": 2021,
+      "language": "en",
+      "file_shape": "video:1:1080p",
+      "primary_id": "imdb:title:tt0000102"
+    },
+    {
+      "id": "unknown-filetree",
+      "kind": "software",
+      "title": "Unknown Example",
+      "year": 2025,
+      "language": "en",
+      "file_shape": "exe:1:binary"
+    },
+    {
+      "id": "unresolved-version",
+      "kind": "software",
+      "title": "Example Research Tool",
+      "year": 2024,
+      "language": "en",
+      "file_shape": "exe:2:binary"
+    },
+    {
+      "id": "edition-ambiguous-de",
+      "kind": "book",
+      "title": "Offene Grundlagen",
+      "year": 2018,
+      "language": "de",
+      "file_shape": ""
+    },
+    {
+      "id": "heuristic-dataset",
+      "kind": "dataset",
+      "title": "Climate Tables",
+      "year": 2023,
+      "language": "en",
+      "file_shape": "csv:12:dataset"
+    },
+    {
+      "id": "release-no-id",
+      "kind": "release",
+      "title": "Free Harmonics",
+      "year": 2016,
+      "language": "en",
+      "file_shape": "audio:10:flac"
+    }
+  ],
+  "catalog": [
+    {
+      "work": "work:film-01",
+      "kind": "movie",
+      "title": "Lake Voices",
+      "year": 2021,
+      "language": "en",
+      "file_shape": "video:1:1080p",
+      "ids": [
+        "imdb:title:tt0000101",
+        "tmdb:movie:101"
+      ],
+      "source_family": "synthetic:movie-registry",
+      "source_revision": "synthetic-snapshot-2026-11-29",
+      "license": "synthetic",
+      "alternate_titles": [
+        "Stimmen des Sees"
+      ],
+      "claim_sha256": "sha256:7cdc4d8812b23d1a30c1fdda7eeb64885c9c430c1a219ffd2ab723847f5bd652"
+    },
+    {
+      "work": "work:film-02",
+      "kind": "movie",
+      "title": "Lake Voices",
+      "year": 2022,
+      "language": "en",
+      "file_shape": "video:1:720p",
+      "ids": [
+        "imdb:title:tt0000102",
+        "tmdb:movie:102"
+      ],
+      "source_family": "synthetic:movie-registry",
+      "source_revision": "synthetic-snapshot-2026-11-29",
+      "license": "synthetic",
+      "claim_sha256": "sha256:19678d4f8c48b0946c62bc7e5f4d50b580e28fcc5f37cf5191291bf846775fbc"
+    },
+    {
+      "work": "work:tv-01",
+      "kind": "tv",
+      "title": "Forest Signals",
+      "year": 2020,
+      "language": "en",
+      "file_shape": "video:8:1080p",
+      "ids": [
+        "tmdb:tv:202",
+        "imdb:title:tt0000202"
+      ],
+      "source_family": "synthetic:tv-registry",
+      "source_revision": "synthetic-snapshot-2026-11-29",
+      "license": "synthetic",
+      "alternate_titles": [
+        "Waldsignale",
+        "สัญญาณแห่งป่า",
+        "森の信号"
+      ],
+      "claim_sha256": "sha256:31b5cba420be095757b6a265268d3181e9f6d4dcbc8a236c27e35ae571b739e4"
+    },
+    {
+      "work": "work:book-01",
+      "kind": "book",
+      "title": "Open Foundations",
+      "year": 2018,
+      "language": "en",
+      "file_shape": "ebook:3:epub",
+      "ids": [
+        "isbn:edition:9791234567896"
+      ],
+      "source_family": "synthetic:book-registry",
+      "source_revision": "synthetic-snapshot-2026-11-29",
+      "license": "synthetic",
+      "alternate_titles": [
+        "Offene Grundlagen",
+        "พื้นฐานเปิด"
+      ],
+      "claim_sha256": "sha256:69bed7899ab57945da69ccacaf3c893a0742977438584847bfded9668e383c6b"
+    },
+    {
+      "work": "work:book-02",
+      "kind": "book",
+      "title": "Open Foundations",
+      "year": 2018,
+      "language": "de",
+      "file_shape": "ebook:3:pdf",
+      "ids": [
+        "isbn:edition:9791234567889"
+      ],
+      "source_family": "synthetic:book-registry",
+      "source_revision": "synthetic-snapshot-2026-11-29",
+      "license": "synthetic",
+      "alternate_titles": [
+        "Offene Grundlagen"
+      ],
+      "claim_sha256": "sha256:d8a59820a6eb9feb9f9b690fc67972d9a9650ef88ed5c50d32132aea9ca78776"
+    },
+    {
+      "work": "work:paper-01",
+      "kind": "article",
+      "title": "Open Algorithms",
+      "year": 2024,
+      "language": "en",
+      "file_shape": "pdf:1:article",
+      "ids": [
+        "doi:work:10.5555/example.paper.one"
+      ],
+      "source_family": "synthetic:article-registry",
+      "source_revision": "synthetic-snapshot-2026-11-29",
+      "license": "synthetic",
+      "alternate_titles": [
+        "Offene Algorithmen"
+      ],
+      "claim_sha256": "sha256:8d24e7a7643e40edb2256c040d70efa31333335dda6ca0ed24c8ea5798a98c2f"
+    },
+    {
+      "work": "work:data-01",
+      "kind": "dataset",
+      "title": "Climate Tables",
+      "year": 2023,
+      "language": "en",
+      "file_shape": "csv:12:dataset",
+      "ids": [
+        "doi:dataset:10.5555/example.dataset.one"
+      ],
+      "source_family": "synthetic:dataset-registry",
+      "source_revision": "synthetic-snapshot-2026-11-29",
+      "license": "synthetic",
+      "claim_sha256": "sha256:79c599beb692082c76904fbf42db32cab309e6102248905d30284e51683fe489"
+    },
+    {
+      "work": "work:music-01",
+      "kind": "recording",
+      "title": "Free Harmonics",
+      "year": 2016,
+      "language": "en",
+      "file_shape": "audio:1:flac",
+      "ids": [
+        "musicbrainz:recording:11111111-1111-4111-8111-111111111111"
+      ],
+      "source_family": "synthetic:recording-registry",
+      "source_revision": "synthetic-snapshot-2026-11-29",
+      "license": "synthetic",
+      "claim_sha256": "sha256:2bf51de6a0f61f159fe8f2bf37aa04fac611b107875ef3dae60243a87c2a9b58"
+    },
+    {
+      "work": "work:music-02",
+      "kind": "release",
+      "title": "Free Harmonics",
+      "year": 2016,
+      "language": "en",
+      "file_shape": "audio:10:flac",
+      "ids": [
+        "musicbrainz:release:22222222-2222-4222-8222-222222222222"
+      ],
+      "source_family": "synthetic:release-registry",
+      "source_revision": "synthetic-snapshot-2026-11-29",
+      "license": "synthetic",
+      "claim_sha256": "sha256:9ddc5732acae9b89b82992c0cc69d338c478c5db829072b96610a4adfdb11ce2"
+    },
+    {
+      "work": "work:software-01",
+      "kind": "software",
+      "title": "Example Research Tool",
+      "year": 2025,
+      "language": "en",
+      "file_shape": "exe:2:binary",
+      "ids": [
+        "github:release:example-org/research-tool@v1.2.0"
+      ],
+      "source_family": "synthetic:software-registry",
+      "source_revision": "synthetic-snapshot-2026-11-29",
+      "license": "synthetic",
+      "claim_sha256": "sha256:e193aa67a9c1d8fb3a3f39f9a0208a76f7e820c2c63956f73e19b392865985f8"
+    },
+    {
+      "work": "work:game-01",
+      "kind": "game",
+      "title": "The Open Planet",
+      "year": 2020,
+      "language": "en",
+      "file_shape": "assets:15:game",
+      "ids": [
+        "igdb:game:701"
+      ],
+      "source_family": "synthetic:game-registry",
+      "source_revision": "synthetic-snapshot-2026-11-29",
+      "license": "synthetic",
+      "claim_sha256": "sha256:ff50ccf03f679e3311fa5b2b0432ebcce4451a05f34165a3ece36b418a2674a5"
+    },
+    {
+      "work": "work:game-02",
+      "kind": "game",
+      "title": "The Open Planet",
+      "year": 2022,
+      "language": "en",
+      "file_shape": "assets:22:game",
+      "ids": [
+        "igdb:game:702"
+      ],
+      "source_family": "synthetic:game-registry",
+      "source_revision": "synthetic-snapshot-2026-11-29",
+      "license": "synthetic",
+      "claim_sha256": "sha256:0c29fc3aa409d846d87012fd6ed34abc89bee8e3ada6063d4407a10e704bb834"
+    }
+  ]
+}
