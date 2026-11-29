@@ -1,0 +1,38 @@
+# PUBLIC SYNTHETIC R4 ONLY. Fixed example auth is not deployable.
+use_default_settings:
+  engines:
+    keep_only:
+      - cqp bitmagnet
+
+general:
+  debug: false
+  instance_name: CQP actual BCE integration fixture
+
+server:
+  secret_key: "INSECURE-SYNTHETIC-RDTE-DO-NOT-DEPLOY-20261129"
+  bind_address: "0.0.0.0"
+  port: 8080
+  limiter: false
+  public_instance: false
+  image_proxy: false
+
+search:
+  formats: [html, json]
+
+engines:
+  - name: cqp bitmagnet
+    engine: json_engine
+    shortcut: bm
+    categories: [general]
+    disabled: false
+    paging: false
+    timeout: 5.0
+    # HTTP is allowed only on this isolated Docker internal network.
+    enable_http: true
+    search_url: http://cqp-bce:3086/api/v1/cqp/bitmagnet/search?q={query}
+    headers:
+      Authorization: "Basic Zml4dHVyZS11c2VyOmZpeHR1cmUtcGFzc3dvcmQtbG9uZy0yMDI2"
+    results_query: results
+    url_query: url
+    title_query: title
+    content_query: content
