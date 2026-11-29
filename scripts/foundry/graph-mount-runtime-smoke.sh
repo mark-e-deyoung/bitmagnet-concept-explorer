@@ -14,7 +14,8 @@ PROJECT="bce-graph-mount-$TOKEN"
 # TrueNAS ix-lib host-path validator admits /mnt/... only, not $RUNNER_TEMP.
 GRAPH_DIR="/mnt/bce-graph-fixture-$TOKEN"
 GRAPH_FILE="$GRAPH_DIR/graph.json"
-export GRAPH_FILE
+AUTH_FILE="$GRAPH_DIR/password"
+export GRAPH_FILE AUTH_FILE
 COMPOSE="$WORK/rendered.yaml"
 BASE_URL="http://127.0.0.1:3086"
 export WORK APP
@@ -35,27 +36,49 @@ sudo mkdir -p "$GRAPH_DIR"
 sudo cp "$ROOT/fixtures/concept-graph.synthetic.json" "$GRAPH_FILE"
 sudo chmod 755 "$GRAPH_DIR"
 sudo chmod 644 "$GRAPH_FILE"
+printf '%s\n' 'fixture-password-not-for-deployment' | sudo tee "$AUTH_FILE" >/dev/null
+sudo chmod 440 "$AUTH_FILE"
+sudo chown 65532:65532 "$AUTH_FILE"
 export GRAPH_HASH="$(sha256sum "$GRAPH_FILE" | cut -d' ' -f1)"
 python3 -m venv "$WORK/venv"
 "$WORK/venv/bin/python" -m pip install --disable-pip-version-check --quiet pyyaml
 "$WORK/venv/bin/python" - <<'PY'
 import os
 from pathlib import Path
+import yaml
 base = Path(os.environ["APP"]) / "templates/test_values/loopback-published-values.yaml"
 out = base.with_name("runtime-graph-values.yaml")
 src = base.read_text(encoding="utf-8")
 if "research_data:" in src:
     raise SystemExit("Unexpected research_data in immutable loopback fixture")
-out.write_text(src + "\nresearch_data:\n"
-  + "  graph_file: " + os.environ["GRAPH_FILE"] + "\n"
-  + "  graph_sha256: " + os.environ["GRAPH_HASH"] + "\n"
-  + "  evidence_file: ''\n  evidence_sha256: ''\n", encoding="utf-8")
+values = yaml.safe_load(src)
+values["research_data"] = {
+    "graph_file": os.environ["GRAPH_FILE"],
+    "graph_sha256": os.environ["GRAPH_HASH"],
+    "evidence_file": "",
+    "evidence_sha256": "",
+}
+auth = values["explorer"]
+legacy_password = auth.pop("auth_password")
+base.with_name("runtime-no-auth-values.yaml").write_text(yaml.safe_dump(values))
+auth["auth_password_file"] = os.environ["AUTH_FILE"]
+out.write_text(yaml.safe_dump(values))
+auth["auth_password"] = legacy_password
+base.with_name("runtime-dual-auth-values.yaml").write_text(yaml.safe_dump(values))
 PY
-(
+render() (
  cd "$APPS"
  "$WORK/venv/bin/python" .github/scripts/ci.py --app bitmagnet-concept-explorer \
-   --train community --test-file runtime-graph-values.yaml --render-only=True --skip-metadata
+   --train community --test-file "$1" --render-only=True --skip-metadata
 )
+for fixture in runtime-no-auth-values.yaml runtime-dual-auth-values.yaml; do
+  if render "$fixture" >"$WORK/rejected.log" 2>&1; then
+    echo "Ambiguous or absent authentication source unexpectedly rendered" >&2
+    exit 1
+  fi
+  grep -q "Configure exactly one Explorer login password source" "$WORK/rejected.log"
+done
+render runtime-graph-values.yaml
 cp "$APP/templates/rendered/docker-compose.yaml" "$COMPOSE"
 "$WORK/venv/bin/python" - <<'PY'
 import os
@@ -66,6 +89,12 @@ svc = compose["services"]["bitmagnet-concept-explorer"]
 env = svc["environment"]
 if isinstance(env, list):
     env = dict(item.split("=", 1) for item in env)
+assert "BCE_AUTH_PASSWORD" not in env
+assert env["BCE_AUTH_PASSWORD_FILE"] == "/run/secrets/bce-auth-password"
+auth_mounts = [v for v in svc.get("volumes", []) if v.get("target") == env["BCE_AUTH_PASSWORD_FILE"]]
+assert len(auth_mounts) == 1 and auth_mounts[0]["source"] == os.environ["AUTH_FILE"]
+assert auth_mounts[0]["type"] == "bind" and auth_mounts[0]["read_only"] is True
+assert auth_mounts[0].get("bind", {}).get("create_host_path") is False
 assert env["BCE_CPE_GRAPH_FILE"] == "/opt/bce/research/graph-preview.json"
 assert env["BCE_CPE_GRAPH_SHA256"] == os.environ["GRAPH_HASH"]
 assert svc.get("read_only") is True and str(svc["user"]) in ("65532", "65532:65532")
@@ -87,6 +116,9 @@ import json, sys
 c = json.load(sys.stdin)[0]
 m = [v for v in c["Mounts"] if v["Destination"] == "/opt/bce/research/graph-preview.json"]
 assert len(m) == 1 and m[0]["RW"] is False
+auth = [v for v in c["Mounts"] if v["Destination"] == "/run/secrets/bce-auth-password"]
+assert len(auth) == 1 and auth[0]["RW"] is False
+assert not any(item.startswith("BCE_AUTH_PASSWORD=") for item in c["Config"]["Env"])
 assert c["HostConfig"]["ReadonlyRootfs"] is True
 print("RUNTIME_READONLY_GRAPH_MOUNT_PASS")
 '
@@ -98,6 +130,8 @@ done
 test "$ready" = 1 || { docker compose -p "$PROJECT" -f "$COMPOSE" logs --tail=80; exit 1; }
 status="$(curl --noproxy '*' -s -o /dev/null -w '%{http_code}' "$BASE_URL/api/v1/concepts")"
 test "$status" = 401 || { echo "Expected 401 for unauthenticated concept API, got $status" >&2; exit 1; }
+status="$(curl --noproxy '*' -sS --max-time 5 -u 'fixture-user:wrong-password' -o /dev/null -w '%{http_code}' "$BASE_URL/api/v1/concepts")"
+test "$status" = 401 || { echo "Expected 401 for incorrect file-backed password, got $status" >&2; exit 1; }
 curl --noproxy '*' -fsS --max-time 10 -u 'fixture-user:fixture-password-not-for-deployment' \
   "$BASE_URL/api/v1/concepts" > "$WORK/concepts.json"
 "$WORK/venv/bin/python" - <<'PY'
