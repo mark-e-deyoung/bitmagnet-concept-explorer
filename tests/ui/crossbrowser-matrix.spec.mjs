@@ -274,6 +274,7 @@ test('multilingual sweep planning, bounded execution, budget limits, and consent
  await page.locator('#sweep-consent').check();
  await page.locator('#sweep-run').click();
  await expect(page.locator('#sweep-status')).toContainText('Sweep state: complete');
+ await expect(page.locator('#sweep-status')).toContainText(/[1-9]\d*\/[1-9]\d* Bitmagnet queries completed/);
 });
 
 test('secondary diagnostics disclosure, raw evidence inspection, and WCAG axe compliance on populated state [diagnostics-disclosure-and-wcag-axe]',async({page})=>{
