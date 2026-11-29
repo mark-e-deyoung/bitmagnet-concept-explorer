@@ -53,5 +53,9 @@ if __name__ == "__main__":
     except urllib.error.HTTPError as exc:
         status, failure = exc.code, {}
     must(status != 200 or not failure.get("results"), "upstream failure manufactured result")
-    print("PASS: backend HTTP 503 not converted into a successful candidate")
+    must(status != 200 or bool(failure.get("unresponsive_engines")), "upstream HTTP 503 falsely presented as genuine empty result")
+    print("PASS: backend HTTP 503 is visibly unresponsive, not a clean no-result")
+    malformed_status, malformed = get("fixture-malformed-200")
+    must(malformed_status != 200 or bool(malformed.get("unresponsive_engines")), "malformed HTTP200 payload silently passed as a clean no-result")
+    print("PASS: malformed HTTP200 source did not masquerade as genuine empty result")
     print("RDTE_COMPLETE=1 EXTERNAL_PROVIDER_REQUESTS=0 LIVE_BITMAGNET_REQUESTS=0")
