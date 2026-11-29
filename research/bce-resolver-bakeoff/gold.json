@@ -1,0 +1,209 @@
+{
+  "schema": "bce-resolver-bakeoff-gold-v1",
+  "provenance": "synthetic-no-source-claims",
+  "truth": [
+    {
+      "id": "native-film",
+      "works": [
+        "work:film-01"
+      ]
+    },
+    {
+      "id": "native-tv",
+      "works": [
+        "work:tv-01"
+      ]
+    },
+    {
+      "id": "native-book",
+      "works": [
+        "work:book-01"
+      ]
+    },
+    {
+      "id": "native-paper",
+      "works": [
+        "work:paper-01"
+      ]
+    },
+    {
+      "id": "native-music",
+      "works": [
+        "work:music-01"
+      ]
+    },
+    {
+      "id": "native-software",
+      "works": [
+        "work:software-01"
+      ]
+    },
+    {
+      "id": "native-game",
+      "works": [
+        "work:game-01"
+      ]
+    },
+    {
+      "id": "attr-film",
+      "works": [
+        "work:film-01"
+      ]
+    },
+    {
+      "id": "attr-tv",
+      "works": [
+        "work:tv-01"
+      ]
+    },
+    {
+      "id": "attr-book",
+      "works": [
+        "work:book-02"
+      ]
+    },
+    {
+      "id": "attr-paper",
+      "works": [
+        "work:paper-01"
+      ]
+    },
+    {
+      "id": "attr-dataset",
+      "works": [
+        "work:data-01"
+      ]
+    },
+    {
+      "id": "attr-game",
+      "works": [
+        "work:game-02"
+      ]
+    },
+    {
+      "id": "heuristic-film-01",
+      "works": [
+        "work:film-01"
+      ]
+    },
+    {
+      "id": "heuristic-film-02",
+      "works": [
+        "work:film-02"
+      ]
+    },
+    {
+      "id": "heuristic-paper",
+      "works": [
+        "work:paper-01"
+      ]
+    },
+    {
+      "id": "heuristic-book",
+      "works": [
+        "work:book-01"
+      ]
+    },
+    {
+      "id": "heuristic-music",
+      "works": [
+        "work:music-01"
+      ]
+    },
+    {
+      "id": "heuristic-software",
+      "works": [
+        "work:software-01"
+      ]
+    },
+    {
+      "id": "heuristic-game",
+      "works": [
+        "work:game-02"
+      ]
+    },
+    {
+      "id": "heuristic-tv",
+      "works": [
+        "work:tv-01"
+      ]
+    },
+    {
+      "id": "heuristic-th-tv",
+      "works": [
+        "work:tv-01"
+      ]
+    },
+    {
+      "id": "heuristic-ja-tv",
+      "works": [
+        "work:tv-01"
+      ]
+    },
+    {
+      "id": "heuristic-th-book",
+      "works": [
+        "work:book-01"
+      ]
+    },
+    {
+      "id": "same-name-wrong-year",
+      "works": [
+        "work:film-02"
+      ]
+    },
+    {
+      "id": "ambiguous-book-edition",
+      "works": []
+    },
+    {
+      "id": "conflicting-source-ids",
+      "works": [
+        "work:film-01"
+      ]
+    },
+    {
+      "id": "multiwork-bundle",
+      "works": [
+        "work:film-01",
+        "work:film-02"
+      ]
+    },
+    {
+      "id": "dht-no-identity",
+      "works": []
+    },
+    {
+      "id": "false-typed-id",
+      "works": [
+        "work:film-01"
+      ]
+    },
+    {
+      "id": "unknown-filetree",
+      "works": []
+    },
+    {
+      "id": "unresolved-version",
+      "works": []
+    },
+    {
+      "id": "edition-ambiguous-de",
+      "works": [
+        "work:book-02"
+      ]
+    },
+    {
+      "id": "heuristic-dataset",
+      "works": [
+        "work:data-01"
+      ]
+    },
+    {
+      "id": "release-no-id",
+      "works": [
+        "work:music-02"
+      ]
+    }
+  ]
+}
