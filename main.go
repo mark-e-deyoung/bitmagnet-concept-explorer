@@ -129,6 +129,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 func handler() http.Handler {
 	mux := http.NewServeMux()
 	registerExecution(mux)
+	registerCQPLocalSearch(mux)
 	registerSovereign(mux)
 	registerNativeFacets(mux)
 	registerObservedGraph(mux)
