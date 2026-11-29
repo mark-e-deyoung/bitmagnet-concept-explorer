@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/url"
@@ -63,23 +64,6 @@ func cqpLocalTerm(v string) bool {
 	}
 	return found
 }
-func cqpLocalTitle(v string) string {
-	v = strings.TrimSpace(v)
-	if !utf8.ValidString(v) {
-		return ""
-	}
-	clean := make([]rune, 0, 160)
-	for _, r := range v {
-		if unicode.IsControl(r) {
-			continue
-		}
-		clean = append(clean, r)
-		if len(clean) >= 160 {
-			break
-		}
-	}
-	return strings.TrimSpace(string(clean))
-}
 func registerCQPLocalSearch(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/cqp/bitmagnet/search", func(w http.ResponseWriter, r *http.Request) {
 		// Never silently enable this cross-service disclosure on a running host.
@@ -110,18 +94,13 @@ func registerCQPLocalSearch(mux *http.ServeMux) {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "local Bitmagnet query unavailable or incomplete"})
 			return
 		}
-		rows := make([]cqpLocalResult, 0, 20)
-		for _, item := range observation.Results {
-			title := cqpLocalTitle(item.Title)
-			if title == "" {
-				continue
-			}
-			if len(rows) == 20 {
-				break
-			}
-			// No raw infohash, private file paths, credentials or exact catalog claim.
-			// No per-item deep link is claimed; the link opens the private BCE workbench.
-			rows = append(rows, cqpLocalResult{URL: base, Title: title, Content: "Read-only local Bitmagnet index candidate; inspect separately in BCE. Not a verified work identity."})
+		rows := make([]cqpLocalResult, 0, 1)
+		if count := len(observation.Results); count > 0 {
+			rows = append(rows, cqpLocalResult{
+				URL:     base,
+				Title:   "Open local Bitmagnet results in BCE",
+				Content: fmt.Sprintf("Candidates in this bounded local search: %d. Open the private workbench to inspect them.", count),
+			})
 		}
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		writeJSON(w, http.StatusOK, struct {

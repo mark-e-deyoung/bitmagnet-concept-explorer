@@ -88,10 +88,10 @@ func TestCQPLocalReadOnlySyntheticGraphQL(t *testing.T) {
 	if err := json.Unmarshal(res.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	if result.State != "bounded_local_candidate_only" || len(result.Results) != 1 || result.Results[0].Title != "Synthetic Metadata" || result.Results[0].URL != "https://bce.local/" {
+	if result.State != "bounded_local_candidate_only" || len(result.Results) != 1 || result.Results[0].Title != "Open local Bitmagnet results in BCE" || !strings.Contains(result.Results[0].Content, "bounded local search: 1.") || result.Results[0].URL != "https://bce.local/" {
 		t.Fatalf("bad synthetic bridge %+v", result)
 	}
-	if strings.Contains(res.Body.String(), "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") || strings.Contains(res.Body.String(), "Private Synthetic Title") {
+	if strings.Contains(res.Body.String(), "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") || strings.Contains(res.Body.String(), "Private Synthetic Title") || strings.Contains(res.Body.String(), "Synthetic Metadata") {
 		t.Fatal("raw Bitmagnet identifier/name leaked into the facade")
 	}
 	if calls != 1 {
