@@ -1,6 +1,6 @@
 # SearXNG `json_engine` to a synthetic BCE RDTE
 
-**Public-safe hermetic fixture**, not a production authentication configuration. It pins the official SearXNG container image and configures a single optional `cqp bitmagnet` engine with `!bm` shortcut. The engine points only to a synthetic, read-only BCE-shaped JSON GET endpoint on a disposable Docker `--internal` network. It does not contact Bitmagnet, DHT, outside web engines or catalogs. Published port 8888 is loopback-only.
+**Public-safe hermetic fixture**, not a production authentication configuration. It pins the official SearXNG container image and configures a single optional `cqp bitmagnet` engine with `!bm` shortcut. The engine points only to a synthetic, read-only BCE-shaped JSON GET endpoint on a disposable Docker `--internal` network. It does not contact Bitmagnet, DHT, outside web engines or catalogs. No SearXNG port is published to the runner host; assertions execute inside its own container.
 
 The black-box test checks JSON engine result mapping, empty hits, Thai Unicode, fullwidth identifiers, leading zeros, and HTTP 503 error behavior. It never asserts that these prove a true production BCE route, authentication, VPN, global privacy isolation, or the complete CPE/CSA semantics. The fixture secret key is deliberately unsafe for production.
 
