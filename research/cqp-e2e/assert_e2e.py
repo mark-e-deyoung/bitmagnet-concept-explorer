@@ -15,6 +15,20 @@ def get_searx(q):
     with urllib.request.urlopen(BASE+"?"+params, timeout=12) as resp:
         return resp.status,json.load(resp)
 
+def wait_searx_ready(attempts=30):
+    # Startup probes are explicitly separate from search requests: never retry
+    # a provider query to disguise a timeout, partial result or refusal.
+    for attempt in range(attempts):
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:8080/", timeout=2) as res:
+                if res.status == 200:
+                    return
+        except (urllib.error.URLError, TimeoutError):
+            pass
+        if attempt + 1 < attempts:
+            time.sleep(1)
+    raise RuntimeError("SearXNG container homepage not ready")
+
 def bce(q, auth=True):
     uri=BCE+"?"+urllib.parse.urlencode({"q":q})
     headers={"Authorization":BASIC} if auth else {}
@@ -51,6 +65,8 @@ if __name__=="__main__":
     unauth, _=bce("fixture-source-one",auth=False)
     check(unauth==401,"BCE Basic Auth bypass")
     print("PASS: actual BCE endpoint requires inherited Basic Auth")
+    wait_searx_ready()
+    print("PASS: SearXNG readiness checked before first synthetic search")
     for term in ("fixture-source-one","ตารางแฮชแบบกระจาย","ＭＩＤＶ-００７"):
         state,got=get_searx(term)
         check(state==200 and len(got.get("results",[]))==1,"SearXNG lost real BCE hit: "+term)

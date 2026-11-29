@@ -22,5 +22,24 @@ class TestBCEErrorResponse(unittest.TestCase):
         self.assertEqual(status, 503)
         self.assertEqual(result['error'], 'fixture refusal')
 
+    def test_waits_for_searxng_before_search(self):
+        class Ready:
+            status = 200
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+        responses = [urllib.error.URLError('connection refused'), Ready()]
+        with mock.patch.object(assert_e2e.urllib.request, 'urlopen', side_effect=responses) as get, \
+             mock.patch.object(assert_e2e.time, 'sleep') as sleep:
+            assert_e2e.wait_searx_ready(attempts=2)
+        self.assertEqual(get.call_count, 2)
+        sleep.assert_called_once()
+
+    def test_searxng_startup_refusal_is_bounded(self):
+        with mock.patch.object(assert_e2e.urllib.request, 'urlopen', side_effect=urllib.error.URLError('not up')) as get, \
+             mock.patch.object(assert_e2e.time, 'sleep'):
+            with self.assertRaisesRegex(RuntimeError, 'not ready'):
+                assert_e2e.wait_searx_ready(attempts=2)
+        self.assertEqual(get.call_count, 2)
+
 if __name__ == '__main__':
     unittest.main()
