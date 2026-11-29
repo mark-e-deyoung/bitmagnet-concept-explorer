@@ -1,0 +1,83 @@
+{
+  "schema": "bce-crossref-candidates-v1",
+  "provenance": "synthetic-no-source-claims",
+  "input_observations": 5,
+  "unique_observations": 5,
+  "edges": [
+    {
+      "hash": "btih-v1:1111111111111111111111111111111111111111",
+      "relation": "discovered_via",
+      "target": "dht",
+      "evidence_id": "dht-01",
+      "status": "observed"
+    },
+    {
+      "hash": "btih-v1:2222222222222222222222222222222222222222",
+      "relation": "candidate_catalog_identifier",
+      "target": "doi:work:10.1234/synthetic.1",
+      "evidence_id": "torznab-01",
+      "status": "held"
+    },
+    {
+      "hash": "btih-v1:2222222222222222222222222222222222222222",
+      "relation": "candidate_catalog_identifier",
+      "target": "isbn:edition:9780306406157",
+      "evidence_id": "rss-01",
+      "status": "candidate"
+    },
+    {
+      "hash": "btih-v1:2222222222222222222222222222222222222222",
+      "relation": "listed_at",
+      "target": "url-sha256:68743170cb4f14c01e4d39f41a2fa01fd961157df20242467541f53136dd95d9",
+      "evidence_id": "rss-01",
+      "status": "observed"
+    },
+    {
+      "hash": "btih-v1:2222222222222222222222222222222222222222",
+      "relation": "observed_in_rss",
+      "target": "url-sha256:4f669ce9c9254d0a10d2a7ede794b74427984e4f74588ee6285bc32e793ac880:guid-sha256:a6e911c7b64b2b5327a4617b6751e09c76e836c3328ad8cd35ce522f99a26715",
+      "evidence_id": "rss-01",
+      "status": "observed"
+    },
+    {
+      "hash": "btih-v1:2222222222222222222222222222222222222222",
+      "relation": "observed_in_torznab",
+      "target": "url-sha256:147e6a2374aa8eb4af9f547f65e7826f955107ca58d6a55960af859817485225:guid-sha256:9efc72d62d8254d68d7514076c6adb3b104401000694bcb9f7472be0742bbb33",
+      "evidence_id": "torznab-01",
+      "status": "observed"
+    },
+    {
+      "hash": "btih-v1:3333333333333333333333333333333333333333",
+      "relation": "candidate_catalog_identifier",
+      "target": "imdb:title:tt1234567",
+      "evidence_id": "tmdb-01",
+      "status": "candidate"
+    },
+    {
+      "hash": "btih-v1:3333333333333333333333333333333333333333",
+      "relation": "candidate_catalog_identifier",
+      "target": "tmdb:movie:42",
+      "evidence_id": "tmdb-01",
+      "status": "candidate"
+    },
+    {
+      "hash": "btih-v1:3333333333333333333333333333333333333333",
+      "relation": "listed_at",
+      "target": "url-sha256:75254dbaa0b9924491867c511469591bb4178468e4fec7d5694e1b22e55466e6",
+      "evidence_id": "tmdb-01",
+      "status": "observed"
+    },
+    {
+      "hash": "btmh-v2:1220aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "relation": "claimed_source_hint",
+      "target": "url-sha256:c4e19644cdf82a93261b0f706a0a52228d7ac5506f1b2c00c1d23b7fae3cb68c",
+      "evidence_id": "magnet-01",
+      "status": "unverified"
+    }
+  ],
+  "held_reasons": [
+    "torznab-01:text-only-id"
+  ],
+  "accepted_identity_links": 0,
+  "verified_original_publishers": 0
+}
