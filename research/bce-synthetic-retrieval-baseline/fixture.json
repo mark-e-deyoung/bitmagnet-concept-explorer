@@ -1,0 +1,17 @@
+{"schema":"bce-synthetic-retrieval-v1","provenance":"synthetic-no-source-claims",
+"concepts":[
+{"id":"dht","description":"distributed hash table","labels":{"en":["distributed hash table","dht"],"de":["verteilte hashtabelle","dht"],"th":["ตารางแฮชแบบกระจาย","dht"],"zh":["分布式哈希表","dht"],"ja":["分散ハッシュテーブル","dht"]}},
+{"id":"peer","description":"torrent swarm participant","labels":{"en":["peer","torrent participant"],"de":["peer","torrent teilnehmer"],"th":["เพียร์","ผู้เข้าร่วมทอร์เรนต์"],"zh":["对等节点","peer"],"ja":["ピア","peer"]}},
+{"id":"node","description":"DHT node, distinct from torrent peer","labels":{"en":["node","dht node"],"de":["knoten","dht knoten"],"th":["โหนด","โหนด dht"],"zh":["节点","dht 节点"],"ja":["ノード","dht ノード"]}},
+{"id":"magnet","description":"magnet URI","labels":{"en":["magnet uri","magnet link"],"de":["magnet uri","magnet link"],"th":["แมกเน็ต uri","แมกเน็ตลิงก์"],"zh":["磁力链接","magnet uri"],"ja":["マグネット uri","マグネットリンク"]}},
+{"id":"metadata","description":"metadata exchange","labels":{"en":["metadata exchange","bep 9"],"de":["metadatenaustausch","bep 9"],"th":["แลกเปลี่ยนข้อมูลเมตา","bep 9"],"zh":["元数据交换","bep 9"],"ja":["メタデータ交換","bep 9"]}}
+],
+"cases":[
+{"id":"en-dht","language":"en","query":"dht","expected":["dht"],"forbidden":["peer","node"]},
+{"id":"de-metadata","language":"de","query":"bep 9","expected":["metadata"],"forbidden":["magnet"]},
+{"id":"th-magnet","language":"th","query":"แมกเน็ตลิงก์","expected":["magnet"],"forbidden":["metadata"]},
+{"id":"zh-magnet","language":"zh","query":"磁力链接","expected":["magnet"],"forbidden":["metadata"]},
+{"id":"ja-magnet","language":"ja","query":"マグネットリンク","expected":["magnet"],"forbidden":["metadata"]},
+{"id":"en-peer-node","language":"en","query":"dht node","expected":["node"],"forbidden":["peer"]},
+{"id":"en-empty","language":"en","query":"unrelatedzzzz","expected":["dht"],"forbidden":["peer","node","magnet","metadata"]}
+]}
