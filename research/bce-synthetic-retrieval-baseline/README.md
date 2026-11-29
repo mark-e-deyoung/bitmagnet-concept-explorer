@@ -77,8 +77,9 @@ checkout/toolchain setup. For example:
 ```
 
 Retain that JSON through the existing admitted artifact mechanism and record the
-exact source head. The snippet documents the required coverage; this source
-change does not install or dispatch a workflow, and existing root-module green
+exact source head. The existing source-only workflow now includes this explicit step and retains
+its report through a pinned artifact action. It runs through the existing public
+pull-request trigger; no manual dispatch is added. Existing root-module green
 jobs do not substitute for this module's execution.
 
 Future comparisons need independently source-bound, held-out native-language

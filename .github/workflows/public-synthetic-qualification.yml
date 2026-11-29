@@ -39,6 +39,20 @@ jobs:
           git rev-parse HEAD
       - name: Offline Go unit and race-independent tests
         run: go test -count=1 ./...
+      - name: Qualify synthetic retrieval module
+        working-directory: research/bce-synthetic-retrieval-baseline
+        run: |
+          go test -count=1 ./...
+          go vet ./...
+          go run . -fixture fixture.json > "$RUNNER_TEMP/bce-synthetic-retrieval.json"
+      - name: Retain synthetic retrieval diagnostic
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: synthetic-retrieval-diagnostic-${{ github.run_id }}
+          path: ${{ runner.temp }}/bce-synthetic-retrieval.json
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Vet and source-format contract
         run: |
           go vet ./...
