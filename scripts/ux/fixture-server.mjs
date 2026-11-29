@@ -62,7 +62,12 @@ const fixtures={
  '/api/v1/inference/propose':{status:'provisional_hypotheses',
   hypotheses:[{concept_id:'public:creative',confidence:'low',rationale:'Synthetic local model hypothesis only'}]},
  '/api/v1/sweeps/plan':{state:'planned',bitmagnet_queries:['creative work'],searxng_queries:[]},
- '/api/v1/sweeps/execute':{state:'complete',bitmagnet_queries:['creative work'],searxng_queries:[]}
+ '/api/v1/sweeps/execute':{
+  state:'complete',
+  plan:{bitmagnet_queries:[{term:'creative work'}],searxng_queries:[]},
+  bitmagnet:{coverage:[{track:'direct',term:'creative work',returned:0,has_next_page:false}]},
+  failures:[]
+ }
 };
 const posts=new Set(['/api/v1/query/execute','/api/v1/query/plan',
  '/api/v1/query/observed-graph','/api/v1/query/facets','/api/v1/inference/propose',
