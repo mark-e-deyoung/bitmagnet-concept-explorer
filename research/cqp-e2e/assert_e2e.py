@@ -70,7 +70,7 @@ if __name__=="__main__":
     for term in ("fixture-source-one","ตารางแฮชแบบกระจาย","ＭＩＤＶ-００７"):
         state,got=get_searx(term)
         check(state==200 and len(got.get("results",[]))==1,"SearXNG lost real BCE hit: "+term)
-        check("CQP SYNTHETIC METADATA: "+term==got["results"][0]["title"],"SearXNG altered term")
+        check(got["results"][0]["title"]=="Open local Bitmagnet results in BCE" and "bounded local search: 1." in got["results"][0]["content"],"SearXNG lost the workbench summary")
     print("PASS: official SearXNG engine retrieves real BCE JSON for EN/TH/fullwidth")
     state,empty=get_searx("fixture-no-result")
     check(state==200 and empty.get("results")==[],"genuine no-result became success hit")
