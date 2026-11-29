@@ -1,0 +1,44 @@
+name: CQP real upstream Bitmagnet v0.10.1 hermetic compatibility
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'research/cqp-real-v0101/**'
+      - '.github/workflows/cqp-real-v0101-rdte.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cqp-real-upstream-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  v0101:
+    name: Actual v0.10.1 + PostgreSQL + BCE Go + SearXNG
+    runs-on: ubuntu-24.04
+    timeout-minutes: 17
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Confirm exact source identity and pinned fixtures
+        shell: bash
+        run: |
+          git rev-parse HEAD
+          python3 -m py_compile research/cqp-real-v0101/verify.py
+          bash -n research/cqp-real-v0101/run-real.sh
+      - name: Qualify genuine Bitmagnet v0.10.1 with synthetic data
+        shell: bash
+        run: bash research/cqp-real-v0101/run-real.sh
+      - name: Preserve only diagnostic logs, no private data
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cqp-real-upstream-v0101-${{ github.run_id }}
+          path: ${{ runner.temp }}/cqp-real-0101-*.log
+          if-no-files-found: ignore
+          retention-days: 7
