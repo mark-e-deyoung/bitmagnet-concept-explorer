@@ -245,3 +245,21 @@ func TestNoSourceLeakToOutput(t *testing.T) {
 		}
 	}
 }
+
+func TestPrivateQueryTokensNotHashedIntoPublicLocator(t *testing.T) {
+	a, e := locator("https://index.example.org/api?apikey=secret-one")
+	if e != nil {
+		t.Fatal(e)
+	}
+	b, e := locator("https://index.example.org/api?apikey=secret-two")
+	if e != nil {
+		t.Fatal(e)
+	}
+	if a != b {
+		t.Fatal("public locator digest depends on secret credential")
+	}
+	c, e := locator("https://index.example.org/elsewhere?apikey=secret-two")
+	if e != nil || c == a {
+		t.Fatal("distinct safe paths collapsed")
+	}
+}
