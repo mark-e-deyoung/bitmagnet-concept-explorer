@@ -38,14 +38,10 @@ for image in "$POSTGRES_IMAGE" "$BM_IMAGE" "$SEARX_IMAGE"; do
   docker pull --quiet "$image" >/dev/null
   printf 'CQP_IMAGE_PIN=%s\n' "$(docker image inspect "$image" --format '{{index .RepoDigests 0}}')"
 done
-# Build exactly the checked-out PR head, including root unit tests/vet.
-docker build -f Containerfile --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" -t "$BCE_IMAGE" .
-printf 'CQP_BCE_IMAGE_ID=%s\n' "$(docker image inspect "$BCE_IMAGE" --format '{{.Id}}')"
-
 docker network create --internal "$NETWORK" >/dev/null
 # Nothing publishes an address or host port; the only inbound test client is
 # a Python probe running inside SearXNG's own container network namespace.
-docker run -d --name "$PG" --network "$NETWORK" --cap-drop ALL \
+docker run -d --name "$PG" --network "$NETWORK" \
   --security-opt no-new-privileges --shm-size 512m \
   -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=synthetic-fixture-password \
   -e POSTGRES_DB=bitmagnet "$POSTGRES_IMAGE" >/dev/null
@@ -63,6 +59,10 @@ docker run -d --name "$BM" --network "$NETWORK" --cap-drop ALL \
   "$BM_IMAGE" worker run --keys=http_server --keys=queue_server >/dev/null
 BM_IP="$(docker inspect "$BM" --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')"
 case "$BM_IP" in 172.*|10.*|192.168.*) ;; *) echo 'Bitmagnet has no private address' >&2; exit 1;; esac
+
+# Build exactly the checked-out PR head, including root unit tests/vet.
+docker build -f Containerfile --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" -t "$BCE_IMAGE" .
+printf 'CQP_BCE_IMAGE_ID=%s\n' "$(docker image inspect "$BCE_IMAGE" --format '{{.Id}}')"
 
 docker run -d --name "$BCE" --network "$NETWORK" --read-only \
   --cap-drop ALL --security-opt no-new-privileges \
