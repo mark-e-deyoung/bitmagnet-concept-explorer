@@ -1,0 +1,53 @@
+{
+  "schema": "bce-public-identifier-provider-canary-v1",
+  "scope": "public-nonpersonal-field-observations-only",
+  "observation_date": "2026-11-29",
+  "provider_requests_from_github_actions": 0,
+  "examples": [
+    {
+      "provider": "openlibrary",
+      "input_namespace": "isbn:edition",
+      "input_id": "9780140328721",
+      "request_uri": "https://openlibrary.org/isbn/9780140328721.json",
+      "resolved_uri": "https://openlibrary.org/books/OL7353617M.json",
+      "reported_result": "record_returned",
+      "provider_catalog_claims": {
+        "edition_id": "OL7353617M",
+        "work_id": "OL45804W",
+        "title": "Fantastic Mr. Fox",
+        "publisher_name": "Puffin",
+        "isbn_13": "9780140328721",
+        "author_authority_id": "OL34184A"
+      },
+      "evidence_class": "source_catalog_claim_not_torrent_mapping",
+      "response_custody": "field-summary-only-no-native-response-bytes-hash",
+      "license_status": "provider_terms_review_required"
+    },
+    {
+      "provider": "crossref",
+      "input_namespace": "doi:work",
+      "input_id": "10.1038/nphys1170",
+      "request_uri": "https://api.crossref.org/works/10.1038/nphys1170",
+      "resolved_uri": "https://doi.org/10.1038/nphys1170",
+      "reported_result": "record_returned",
+      "provider_catalog_claims": {
+        "doi": "10.1038/nphys1170",
+        "title": "Measured measurement",
+        "publisher_name": "Springer Science and Business Media LLC",
+        "year": "2009",
+        "record_type": "journal-article"
+      },
+      "evidence_class": "depositor_catalog_claim_not_torrent_mapping",
+      "response_custody": "field-summary-only-no-native-response-bytes-hash",
+      "license_status": "metadata_general_use_except_abstracts_need_review"
+    }
+  ],
+  "not_claimed": [
+    "no_bitmagnet_lookup",
+    "no_infohash_to_work_match",
+    "no_original_distribution_source",
+    "no_canonical_cpe_concept_promotion",
+    "no_independent_data_source_corroboration",
+    "no_live_public_ci_provider_requests"
+  ]
+}
