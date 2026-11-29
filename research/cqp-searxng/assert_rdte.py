@@ -5,7 +5,7 @@ import urllib.parse
 import urllib.request
 import urllib.error
 
-BASE = "http://127.0.0.1:8888/search"
+BASE = "http://127.0.0.1:8080/search"
 
 def get(term, explicit_engine=True):
     params_dict = {"q": term, "format": "json"}
