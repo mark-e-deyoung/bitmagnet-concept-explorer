@@ -13,13 +13,13 @@ type Case struct {
 }
 type Outcome struct {
 	ID, Status string
-	Steps int
+	Steps      int
 }
 type Report struct {
 	Cases, BaselineCorrect, CandidateCorrect, Gains, Regressions int
-	BaselineSteps, CandidateSteps int
-	Disposition string
-	RegressedIDs []string
+	BaselineSteps, CandidateSteps                                int
+	Disposition                                                  string
+	RegressedIDs                                                 []string
 }
 
 func validStatus(s string) bool {
