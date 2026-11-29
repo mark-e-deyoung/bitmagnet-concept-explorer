@@ -77,10 +77,11 @@ checkout/toolchain setup. For example:
 ```
 
 Retain that JSON through the existing admitted artifact mechanism and record the
-exact source head. The existing source-only workflow now includes this explicit step and retains
-its report through a pinned artifact action. It runs through the existing public
-pull-request trigger; no manual dispatch is added. Existing root-module green
-jobs do not substitute for this module's execution.
+exact source head. The existing source-only workflow runs this module in an independent job with no
+root-test dependency. Its artifact retains the exact source commit, toolchain,
+fixture hash and report through a pinned upload action. It uses the existing
+public pull-request trigger; no manual dispatch is added. Root-module green jobs
+do not substitute for this module's execution, and root failures do not skip it.
 
 Future comparisons need independently source-bound, held-out native-language
 cases, appropriate normalization/tokenization candidates, actual relevance
