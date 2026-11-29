@@ -21,12 +21,15 @@ func TestTrueNASPublicCandidateLoopbackDefault(t *testing.T) {
 	if !strings.Contains(source, "TLS-terminating reverse proxy") {
 		t.Fatal("no remote-access TLS warning in public source wizard")
 	}
-	if !strings.Contains(source, "private: true") || !strings.Contains(source, "min_length: 16") {
+	if !strings.Contains(source, "auth_password\n          label: Login Password\n          schema:\n            type: string\n            private: true") {
 		t.Fatal("Basic Auth secret field unexpectedly weakened")
 	}
 	template, err := os.ReadFile(filepath.Join(root, "templates", "docker-compose.yaml"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !strings.Contains(string(template), "auth_password | length < 16") {
+		t.Fatal("legacy Basic Auth password minimum removed from renderer")
 	}
 	if !strings.Contains(string(template), "app.add_port(values.network.web_port") ||
 		!strings.Contains(string(template), "app.set_user(65532, 65532)") ||
