@@ -595,7 +595,7 @@ async function sweepAction(execute){
   if(execute){
    const planned=data.plan?.bitmagnet_queries?.length||0;
    const completed=data.bitmagnet?.coverage?.length||0;
-   status.textContent='Sweep '+data.state+' · '+completed+'/'+planned+' Bitmagnet queries completed · candidate evidence only';
+   status.textContent='Sweep state: '+data.state+' · '+completed+'/'+planned+' Bitmagnet queries completed · candidate evidence only';
   }else{
    status.textContent='Plan ready; '+data.bitmagnet_queries.length+' Bitmagnet / '+data.searxng_queries.length+' SearXNG queries';
   }
