@@ -1,0 +1,90 @@
+name: Public BCE evaluation artifacts
+
+on:
+  push:
+    branches: [qualification/public-bce-evaluation-artifacts-20261129]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-bce-evaluation-artifacts
+  cancel-in-progress: true
+
+jobs:
+  product:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22.23.4"
+      - name: Build, export, reload, and render BCE
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/bce-evaluation"
+          mkdir -p "$out"
+          tag="bce-evaluation:public"
+          python3 scripts/release/build_image.py --image "$tag" --evidence "$out/image-identity.json" > "$out/build.log"
+          before="$(docker image inspect "$tag" --format '{{.Id}}')"
+          docker image save "$tag" -o "$out/bce-linux-amd64.tar"
+          docker image rm "$tag"
+          docker image load -i "$out/bce-linux-amd64.tar"
+          test "$(docker image inspect "$tag" --format '{{.Id}}')" = "$before"
+          printf '%s\n' "$before" > "$out/reloaded-image-id.txt"
+          (cd "$out"; sha256sum bce-linux-amd64.tar > bce-linux-amd64.tar.sha256)
+
+          fixture="$PWD/fixtures/concept-graph.synthetic.json"
+          fixture_sha="$(sha256sum "$fixture" | cut -d' ' -f1)"
+          docker run -d --name bce-evaluation -p 127.0.0.1:3086:3086 \
+            --mount "type=bind,src=$fixture,dst=/fixture/graph.json,readonly" \
+            -e BCE_LISTEN=0.0.0.0:3086 \
+            -e BCE_AUTH_USER=evaluation -e BCE_AUTH_PASSWORD=synthetic-runner-only-password \
+            -e BCE_CPE_GRAPH_FILE=/fixture/graph.json -e BCE_CPE_GRAPH_SHA256="$fixture_sha" "$tag"
+          trap 'docker logs bce-evaluation > "$out/runtime.log" 2>&1; docker rm -f bce-evaluation >/dev/null' EXIT
+          for attempt in {1..30}; do
+            status="$(docker inspect --format '{{.State.Health.Status}}' bce-evaluation)"
+            if [[ "$status" == healthy ]]; then break; fi
+            sleep 2
+          done
+          test "$status" = healthy
+          curl --fail --silent --show-error --max-time 5 -u evaluation:synthetic-runner-only-password \
+            http://127.0.0.1:3086/api/v1/concepts > "$out/concepts.json"
+          jq -e --arg digest "sha256:$fixture_sha" '.digest == $digest and (.concepts|length) > 0' "$out/concepts.json"
+
+          npm ci
+          npx --no-install playwright install --with-deps chromium
+          BCE_EVALUATION_OUTPUT="$out" node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import { chromium } from "playwright";
+          const browser = await chromium.launch();
+          try {
+            for (const [name, width, height] of [["desktop", 1440, 1000], ["mobile", 390, 844]]) {
+              const page = await browser.newPage({
+                viewport: { width, height },
+                httpCredentials: { username: "evaluation", password: "synthetic-runner-only-password" },
+              });
+              const response = await page.goto("http://127.0.0.1:3086", { waitUntil: "networkidle" });
+              assert.equal(response.status(), 200);
+              const search = page.getByLabel("Search phrase", { exact: true });
+              await search.fill("Animation");
+              assert.equal(await search.inputValue(), "Animation");
+              await page.screenshot({ path: `${process.env.BCE_EVALUATION_OUTPUT}/${name}.png`, fullPage: true });
+              await page.close();
+            }
+          } finally {
+            await browser.close();
+          }
+          JS
+      - name: Retain evaluation images, product archive, and receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bce-evaluation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/bce-evaluation/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 1
