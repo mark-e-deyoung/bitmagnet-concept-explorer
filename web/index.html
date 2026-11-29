@@ -398,7 +398,7 @@ $('q').addEventListener('submit',async event=>{
  await renderObservedGraph(rows);
  if(token!==queryToken)return;
  $('status').textContent='State: '+data.state+' · Unique observed: '+rows.length+' · Direct matches: '+(data.track_counts?.direct??0)+' · Concept matches: '+(data.track_counts?.concept??0);$('status').setAttribute?.('data-ui-state','ready');
- $('details').textContent=JSON.stringify({failures:data.failures,warnings:data.warnings,track_counts:data.track_counts,scope:data.filter_scope,before_filters:data.before_filters,after_filters:data.after_filters,groups:data.groups,coverage:data.coverage},null,2);
+ $('details').textContent=JSON.stringify({failures:data.failures,warnings:data.warnings,track_counts:data.track_counts,scope:data.filter_scope,before_filters:data.before_filters,after_filters:data.after_filters,groups:data.groups,coverage:data.coverage,term_failures:data.term_failures},null,2);
  $('native-facet-status').textContent='Counts not requested for this search.';$('native-facet-status').setAttribute?.('data-ui-state','idle');
  $('native-facet-data').textContent='';
  $('sweep-status').textContent='No sweep run for this search. External web search is off by default.';$('sweep-status').setAttribute?.('data-ui-state','idle');
@@ -592,7 +592,14 @@ async function sweepAction(execute){
   clientDeadline=setTimeout(()=>controller.abort(),80000);
   const res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(req),signal:controller.signal});
   const data=await res.json();if(token!==sweepToken||displayToken!==sweepDisplayToken)return;if(!res.ok)throw Error(data.error||'sweep request refused');
-  status.textContent=execute?'Sweep state: '+data.state+' · local read-only and candidate evidence only':'Plan ready; '+data.bitmagnet_queries.length+' Bitmagnet / '+data.searxng_queries.length+' SearXNG queries';status.setAttribute?.('data-ui-state','ready');
+  if(execute){
+   const planned=data.plan?.bitmagnet_queries?.length||0;
+   const completed=data.bitmagnet?.coverage?.length||0;
+   status.textContent='Sweep state: '+data.state+' · '+completed+'/'+planned+' Bitmagnet queries completed · candidate evidence only';
+  }else{
+   status.textContent='Plan ready; '+data.bitmagnet_queries.length+' Bitmagnet / '+data.searxng_queries.length+' SearXNG queries';
+  }
+  status.setAttribute?.('data-ui-state','ready');
   details.textContent=JSON.stringify(data,null,2);
  }catch(e){if(token===sweepToken&&displayToken===sweepDisplayToken){status.textContent='Sweep blocked, canceled, or failed: '+e.message+'; no absence conclusion or automatic retry.';status.setAttribute?.('data-ui-state','error');}}
  finally{clearTimeout(clientDeadline);if(token===sweepToken){btn.disabled=false;preview.disabled=false}}
