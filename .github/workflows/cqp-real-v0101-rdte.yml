@@ -5,6 +5,8 @@ on:
     types: [opened, synchronize, reopened]
     paths:
       - 'research/cqp-real-v0101/**'
+      # The combined release candidate must prove compatibility after chart changes.
+      - 'ix-dev/community/bitmagnet-concept-explorer/**'
       - '.github/workflows/cqp-real-v0101-rdte.yml'
   workflow_dispatch:
 

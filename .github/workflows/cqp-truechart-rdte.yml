@@ -1,0 +1,50 @@
+name: CQP private TrueNAS wizard render and default-off gates
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'ix-dev/community/bitmagnet-concept-explorer/**'
+      - 'research/cqp-truechart/**'
+      - '.github/workflows/cqp-truechart-rdte.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cqp-truechart-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: truenas/apps
+          ref: 77058ecb5b28199f35150912cacb13283a6fb244
+          persist-credentials: false
+          path: truenas-apps
+      - name: Render real pinned TrueNAS app wizard for CQP
+        shell: bash
+        run: |
+          bash -n research/cqp-truechart/run-chart-rdte.sh
+          python3 -m py_compile research/cqp-truechart/verify_compose.py
+          bash research/cqp-truechart/run-chart-rdte.sh
+      - name: Retain render evidence (synthetic only)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cqp-native-truechart-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/cqp-truechart-rdte/cqp-enabled.yaml
+            ${{ runner.temp }}/cqp-truechart-rdte/cqp-disabled.yaml
+            ${{ runner.temp }}/cqp-truechart-rdte/cqp-negative.log
+          if-no-files-found: ignore
+          retention-days: 7
