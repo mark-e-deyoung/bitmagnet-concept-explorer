@@ -287,7 +287,7 @@ code{font-family:ui-monospace,Consolas,monospace}
 <div><label for="minleechers">Minimum leechers</label><input id="minleechers" type="number" min="0" step="1" placeholder="Not set"></div>
 <div><label for="adult">Source adult metadata flag</label><select id="adult"><option value="any">Any / unknown retained</option><option value="yes">Explicit true</option><option value="no">Explicit false (not SFW proof)</option><option value="unknown">Unknown only</option></select></div>
 <div><label for="sort">Sort</label><select id="sort"><option value="info_hash">Stable identifier</option><option value="seeders_desc">Seeders high to low</option><option value="seeders_asc">Seeders low to high</option><option value="leechers_desc">Leechers high to low</option><option value="leechers_asc">Leechers low to high</option><option value="title_asc">Title A-Z</option><option value="title_desc">Title Z-A</option></select></div>
-<div><label for="group">Group by</label><select id="group"><option value="none">None</option><option value="media_type">Media type</option><option value="language">Language</option><option value="adult_metadata">Adult metadata flag</option><option value="track">Retrieval track</option></select></div></div>
+<div><label for="group">Group by</label><select id="group"><option value="none">None</option><option value="media_type">Media type</option><option value="language">Language</option><option value="adult_metadata">Adult metadata flag</option><option value="track">Retrieval track</option><option value="name_format">Torrent name format</option></select></div><div><label for="name-separator">Torrent name separator</label><select id="name-separator"><option value="">Any</option><option value="dot">Dot</option><option value="underscore">Underscore</option><option value="space">Space</option><option value="hyphen">Hyphen</option><option value="none">None of these</option><option value="unknown">Unknown</option></select></div></div>
 <p><label><input type="checkbox" id="web" style="width:auto"> Include SearXNG web search (explicit opt-in; only query text is sent)</label></p>
 <p><small>Filters, sorts and groups apply to a bounded page, not the entire corpus. Source adult flags are not age ratings, SFW verdicts, or CPE policy decisions. Genre, aesthetic, ROM status and audience suitability require qualified mappings/evidence.</small></p></fieldset>
 </details>
@@ -349,6 +349,7 @@ function displayItems(id,items){
   datum('Languages',(x.languages||[]).join(', ')||'Unknown');
   datum('Seeders',x.seeders??'Unknown');
   datum('Leechers',x.leechers??'Unknown');
+  datum('Torrent name format',x.name_format || 'Unknown');
   datum('Adult source flag',x.adult_metadata==null?'Unknown':String(x.adult_metadata)+' (not a suitability verdict)');
   article.append(details);
   const reason=document.createElement('p');reason.className='match-reason';
@@ -386,7 +387,7 @@ async function capabilities(){
 }
 $('q').addEventListener('submit',async event=>{
  event.preventDefault();const token=++queryToken;clearQueryEvidence('Current query in progress; previous evidence cleared.');const expansions=$('terms').value.split('\n').map(s=>s.trim()).filter(Boolean).map(term=>({term,provenance:'manual-unverified'}));
- const filters={languages:$('languages').value.split(',').map(x=>x.trim()).filter(Boolean),content_types:$('media').value?[$('media').value]:[],adult_metadata:$('adult').value};
+ const filters={languages:$('languages').value.split(',').map(x=>x.trim()).filter(Boolean),content_types:$('media').value?[$('media').value]:[],adult_metadata:$('adult').value,name_separator:$('name-separator').value};
  if($('minseeders').value!=='')filters.min_seeders=Number($('minseeders').value);
  if($('minleechers').value!=='')filters.min_leechers=Number($('minleechers').value);
  const body={query:$('query').value,expansions,filters,sort:$('sort').value,group_by:$('group').value,include_web:$('web').checked,concept_ids:$('use-concept').checked&&focusConcept?[focusConcept.id]:[]};$('submit').disabled=true;$('status').textContent='Processing bounded request…';$('status').setAttribute?.('data-ui-state','busy');

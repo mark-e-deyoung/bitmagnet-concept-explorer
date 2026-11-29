@@ -32,7 +32,8 @@ func main() {
 	minLeechers := flag.Int("min-leechers", -1, "Minimum observed leechers (-1 unset)")
 	adult := flag.String("adult-metadata", "any", "any, yes, no or unknown (not a policy verdict)")
 	sortBy := flag.String("sort", "info_hash", "seeders_desc, leechers_desc, title_asc etc")
-	groupBy := flag.String("group", "none", "none, media_type, language, adult_metadata or track")
+	nameSeparator := flag.String("name-separator", "", "Select torrent names containing dot, underscore, space, hyphen, none or unknown")
+	groupBy := flag.String("group", "none", "none, media_type, language, adult_metadata, track or name_format")
 	useWeb := flag.Bool("web", false, "Explicitly send literal query to configured SearXNG")
 	conceptID := flag.String("concept-id", "", "Exact concept ID for inspect operation")
 	selectedConcepts := flag.String("concept-ids", "", "Comma-separated exact IDs from pinned provisional graph, opt-in")
@@ -132,7 +133,7 @@ func main() {
 				terms = append(terms, map[string]string{"term": term, "provenance": "manual-unverified"})
 			}
 		}
-		filters := map[string]any{"adult_metadata": *adult}
+		filters := map[string]any{"adult_metadata": *adult, "name_separator": *nameSeparator}
 		if *languages != "" {
 			filters["languages"] = strings.Split(*languages, ",")
 		}
