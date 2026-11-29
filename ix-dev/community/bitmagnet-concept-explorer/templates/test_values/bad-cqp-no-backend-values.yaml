@@ -1,0 +1,18 @@
+# PUBLIC NEGATIVE: an absent Bitmagnet target cannot be a usable SearXNG engine.
+explorer:
+  auth_user: fixture-user
+  auth_password: fixture-password-not-for-deployment
+bitmagnet:
+  graphql_url: ""
+cqp:
+  enabled: true
+  private_ui_base_url: "https://bce.local/"
+network:
+  web_port:
+    bind_mode: exposed
+    port_number: 3086
+    host_ips: [127.0.0.1]
+resources:
+  limits:
+    cpus: 2
+    memory: 1024

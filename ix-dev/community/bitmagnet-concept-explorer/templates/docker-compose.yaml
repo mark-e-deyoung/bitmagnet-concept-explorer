@@ -38,4 +38,22 @@
   {% do app.environment.add_env("BCE_BITMAGNET_GRAPHQL", values.bitmagnet.graphql_url) %}
 {% endif %}
 
+{# The SearXNG-facing local endpoint is disabled by default, even on an authenticated BCE server.
+   Do not silently upgrade the chart's networking or expose the host to a public engine. #}
+{% set cqp = values.get("cqp", {}) %}
+{% if cqp.get("enabled", False) %}
+  {% if not values.bitmagnet.graphql_url %}
+    {% do tpl.funcs.fail("CQP local search requires a configured private Bitmagnet GraphQL endpoint") %}
+  {% endif %}
+  {% if values.network.web_port.bind_mode != "exposed" %}
+    {% do tpl.funcs.fail("CQP local search requires container-only exposed networking, without published host ports") %}
+  {% endif %}
+  {% set ui_base = cqp.get("private_ui_base_url", "") | trim %}
+  {% if not ui_base.startswith("https://") %}
+    {% do tpl.funcs.fail("CQP local search requires a private HTTPS workbench URL") %}
+  {% endif %}
+  {% do app.environment.add_env("BCE_CQP_LOCAL_SEARCH_ENABLED", "true") %}
+  {% do app.environment.add_env("BCE_CQP_PRIVATE_UI_BASE_URL", ui_base) %}
+{% endif %}
+
 {{ tpl.render() | tojson }}
