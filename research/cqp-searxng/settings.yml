@@ -30,6 +30,9 @@ engines:
     disabled: false
     paging: false
     timeout: 5.0
+    # SearXNG defaults to HTTPS-only engines. HTTP is permitted ONLY for this
+    # fixture within Docker --internal, never for public/private real providers.
+    enable_http: true
     search_url: http://mock-bce:8090/search?q={query}
     results_query: results
     url_query: url
