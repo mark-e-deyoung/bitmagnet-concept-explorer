@@ -1,0 +1,45 @@
+name: CQP public hermetic SearXNG outbound HTTP identity witness
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "research/cqp-wire/**"
+      - ".github/workflows/cqp-wire-witness-rdte.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cqp-wire-witness-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  actual-searxng-outbound:
+    name: Actual pinned SearXNG to synthetic HTTP witness
+    runs-on: ubuntu-24.04
+    timeout-minutes: 17
+    steps:
+      - name: Checkout exact PR source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify immutable source and runner
+        run: |
+          git rev-parse HEAD
+          docker version
+      - name: Exercise HTTP request identity in Docker internal network only
+        shell: bash
+        run: bash research/cqp-wire/run-wire.sh
+      - name: Retain full first-failure and source headers
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cqp-wire-http-evidence-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/cqp-wire-searxng.log
+            ${{ runner.temp }}/cqp-wire-echo.log
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,0 +1,39 @@
+# Public synthetic wire-identity witness only; never production config.
+use_default_settings:
+  engines:
+    keep_only:
+      - cqp wire witness
+
+general:
+  debug: false
+  instance_name: CQP Wire Evidence Fixture
+
+server:
+  secret_key: "FIXTURE-ONLY-NOT-FOR-PRODUCTION-20261130"
+  bind_address: "0.0.0.0"
+  port: 8080
+  limiter: false
+  public_instance: false
+  image_proxy: false
+
+search:
+  formats:
+    - html
+    - json
+
+engines:
+  - name: cqp wire witness
+    engine: json_engine
+    shortcut: ww
+    categories:
+      - general
+    disabled: false
+    paging: false
+    timeout: 5.0
+    # HTTP permitted strictly on an isolated Docker --internal fixture network.
+    enable_http: true
+    search_url: http://wire-echo:8093/search?q={query}
+    results_query: results
+    url_query: url
+    title_query: title
+    content_query: content
