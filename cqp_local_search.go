@@ -10,8 +10,6 @@ import (
 	"os"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 )
 
 // This is an explicitly opt-in *local SearXNG* read-only adapter. It has no
@@ -48,22 +46,6 @@ func cqpLocalClientIP(r *http.Request) bool {
 	ip := net.ParseIP(host)
 	return ip != nil && (ip.IsPrivate() || ip.IsLoopback())
 }
-func cqpLocalTerm(v string) bool {
-	v = strings.TrimSpace(v)
-	if !utf8.ValidString(v) || len([]rune(v)) == 0 || len([]rune(v)) > 160 {
-		return false
-	}
-	found := false
-	for _, r := range v {
-		if unicode.IsControl(r) {
-			return false
-		}
-		if unicode.IsLetter(r) || unicode.IsNumber(r) {
-			found = true
-		}
-	}
-	return found
-}
 func registerCQPLocalSearch(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/cqp/bitmagnet/search", func(w http.ResponseWriter, r *http.Request) {
 		// Never silently enable this cross-service disclosure on a running host.
@@ -80,9 +62,9 @@ func registerCQPLocalSearch(mux *http.ServeMux) {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "private CQP UI base not qualified"})
 			return
 		}
-		query := r.URL.Query()
+		query, parseErr := url.ParseQuery(r.URL.RawQuery)
 		terms, ok := query["q"]
-		if !ok || len(terms) != 1 || len(query) != 1 || !cqpLocalTerm(terms[0]) {
+		if parseErr != nil || !ok || len(terms) != 1 || len(query) != 1 || validateBitmagnetSafeLiteral(terms[0]) != nil {
 			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "invalid or nonliteral local query"})
 			return
 		}

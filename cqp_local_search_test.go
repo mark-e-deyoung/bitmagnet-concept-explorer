@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -56,6 +57,7 @@ func TestCQPLocalRejectsUnsafeQueries(t *testing.T) {
 	}
 }
 func TestCQPLocalReadOnlySyntheticGraphQL(t *testing.T) {
+	const phrase = "Bücher und คู่มือ"
 	t.Setenv("BCE_CQP_LOCAL_SEARCH_ENABLED", "true")
 	t.Setenv("BCE_CQP_PRIVATE_UI_BASE_URL", "https://bce.local/")
 	calls := 0
@@ -64,12 +66,22 @@ func TestCQPLocalReadOnlySyntheticGraphQL(t *testing.T) {
 		if r.Method != "POST" || r.URL.Path != "/graphql" {
 			t.Errorf("unexpected backend request %v", r)
 		}
+		var query struct {
+			Variables struct {
+				Input struct {
+					Query string `json:"queryString"`
+				} `json:"input"`
+			} `json:"variables"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&query); err != nil || query.Variables.Input.Query != phrase {
+			t.Errorf("upstream did not receive the original literal phrase: %v", err)
+		}
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, `{"data":{"torrentContent":{"search":{"hasNextPage":false,"items":[{"title":"Synthetic Metadata","contentType":"movie","seeders":4,"leechers":1,"languages":[],"torrent":{"infoHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","name":"Private Synthetic Title","size":400}}]}}}}`)
 	}))
 	defer api.Close()
 	t.Setenv("BCE_BITMAGNET_GRAPHQL", api.URL+"/graphql")
-	request := cqpRequest("fixture")
+	request := cqpRequest(url.QueryEscape(phrase))
 	res := httptest.NewRecorder()
 	authenticated(handler(), "user", "test-password-with-24-chars").ServeHTTP(res, request)
 	if res.Code != 401 {
