@@ -3,6 +3,10 @@ name: Public real Bitmagnet ephemeral system rep
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+    # A research-only PR has no application, native catalog, or integration change.
+    # Keep full system qualification on app/CI changes and explicit dispatch.
+    paths-ignore:
+      - "research/**"
   workflow_dispatch:
   # Scheduled only AFTER this draft is independently accepted onto main.
   # A schedule in an open PR branch is not active on GitHub.

@@ -3,6 +3,10 @@ name: Public TrueNAS ephemeral lifecycle ladder (F1-F3)
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+    # A research-only PR has no application, native catalog, or integration change.
+    # Keep full system qualification on app/CI changes and explicit dispatch.
+    paths-ignore:
+      - "research/**"
   workflow_dispatch:
 
 permissions:
