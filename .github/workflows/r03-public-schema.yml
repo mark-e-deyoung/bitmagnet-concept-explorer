@@ -1,0 +1,32 @@
+name: R03 public Bitmagnet schema witness
+
+on:
+  push:
+    branches: [research/r03-public-schema-7271878292]
+
+permissions:
+  contents: read
+
+jobs:
+  graphql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 17
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Run pinned disposable stack and read-only GraphQL witness
+        shell: bash
+        run: |
+          set -o pipefail
+          sha256sum fixtures/public-bitmagnet-rep.ndjson research/r03-schema/probe.py
+          bash research/cqp-real-v0101/run-real.sh "$PWD/research/r03-schema/probe.py" 2>&1 | tee "$RUNNER_TEMP/r03-schema.log"
+      - name: Retain synthetic receipts and first failures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r03-schema-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/r03-schema.log
+            ${{ runner.temp }}/cqp-real-0101-*.log
+          retention-days: 14

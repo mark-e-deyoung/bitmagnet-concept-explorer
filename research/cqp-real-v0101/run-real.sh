@@ -82,4 +82,8 @@ docker run -d --name "$SEARX" --network "$NETWORK" --security-opt no-new-privile
 # The first read-only probes check readiness. The one synthetic write is to the
 # disposable Bitmagnet /import API, never the real user database.
 docker exec "$SEARX" python3 /fixture/verify.py
+if [ "$#" -eq 1 ]; then
+  docker cp "$1" "$SEARX:/fixture/r03-probe.py"
+  docker exec "$SEARX" python3 /fixture/r03-probe.py
+fi
 printf 'CQP_REAL_BITMAGNET_V0101_PASS=1 DHT_WORKERS=0 EXTERNAL_SEARCH_ENGINES=0\n'
