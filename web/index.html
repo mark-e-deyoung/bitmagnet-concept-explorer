@@ -266,6 +266,16 @@ code{font-family:ui-monospace,Consolas,monospace}
  #mode{margin:.35rem 0 .5rem;padding:.55rem .65rem}
  #search .search-primary label{margin:.45rem 0 .25rem}
 }
+/* At narrow phone widths, disclose explanatory context without removing it.
+   Preserve keyboard order, native summary operation and existing 44px targets. */
+.hero-context > summary{display:none}
+@media(max-width:360px){
+ .primary-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0}
+ .primary-nav a{justify-content:center;padding-inline:.1rem;font-size:.81rem}
+ .hero-context > summary{display:list-item;cursor:pointer;min-height:44px;align-content:center;font-weight:730}
+ #search h2{font-size:1.13rem}
+ #search .section-intro{font-size:.9rem;line-height:1.35}
+}
 </style></head><body>
 <a class="skip-link" href="#main-content">Skip to main content</a>
 <header class="site-header">
@@ -288,8 +298,9 @@ code{font-family:ui-monospace,Consolas,monospace}
 <section class="hero" id="top" aria-labelledby="page-title">
   <div><div class="eyebrow">Explore · compare · inspect</div>
     <h1 id="page-title">Find what's in the index.</h1>
+    <details class="hero-context" id="hero-context" open><summary>About this workbench</summary>
     <p class="lead">Search Bitmagnet metadata directly, compare optional concept terms, and inspect why records appeared. Every result stays an observation—not a content recommendation or accepted policy fact.</p>
-    <div class="trust-strip"><span>Read-only queries</span><span>Explicit source boundaries</span><span>Evidence before inference</span></div>
+    <div class="trust-strip"><span>Read-only queries</span><span>Explicit source boundaries</span><span>Evidence before inference</span></div></details>
   </div>
   <div class="hero-signal" aria-hidden="true"><span class="route"></span><span class="route"></span><span class="route"></span><span class="junction"></span></div>
 </section>
@@ -661,6 +672,14 @@ document.querySelectorAll('.example-query').forEach(button=>{
   input.addEventListener('change',()=>{if(input.checked)apply(input.value,true);});
  });
  apply(saved,false);
+})();
+// Collapse explanatory context only at the narrow breakpoint; it remains
+// keyboard-operable and is fully expanded at all wider widths.
+(function initNarrowContext(){
+ if(typeof matchMedia!=='function')return;
+ const narrow=matchMedia('(max-width: 360px)'), context=$('hero-context');
+ const sync=()=>{context.open=!narrow.matches;};
+ sync();narrow.addEventListener('change',sync);
 })();
 capabilities();loadCatalog();
 </script></body></html>
