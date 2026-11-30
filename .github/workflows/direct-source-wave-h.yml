@@ -1,0 +1,71 @@
+name: Direct source Wave H
+on:
+  push:
+    branches: [qualification/direct-source-wave-h-20261130]
+    paths: ['.github/workflows/direct-source-wave-h.yml']
+permissions:
+  contents: read
+jobs:
+  icu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Actual ICU segmentation and controls
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p /tmp/waveh-evidence
+          git rev-parse HEAD > /tmp/waveh-evidence/source.txt
+          if ! pkg-config --exists icu-i18n; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libicu-dev
+          fi
+          pkg-config --modversion icu-i18n | tee /tmp/waveh-evidence/icu-version.txt
+          dpkg-query -W libicu-dev >> /tmp/waveh-evidence/icu-version.txt
+          g++ --version > /tmp/waveh-evidence/compiler.txt
+          cd research/direct-source-bakeoff/wave-h
+          sha256sum fixture.py segment.cpp segment.py > /tmp/waveh-evidence/hashes.txt
+          g++ -std=c++17 -O2 segment.cpp $(pkg-config --cflags --libs icu-i18n) -o /tmp/waveh-segment
+          /usr/bin/time -v -o /tmp/waveh-evidence/resources.txt timeout 90 python3 -B segment.py /tmp/waveh-segment | tee /tmp/waveh-evidence/results.jsonl
+          test -z "$(git status --porcelain)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: waveh-icu
+          path: /tmp/waveh-evidence
+          retention-days: 14
+  sqlite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: audit
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: donor
+          ref: 98e4980fc27f977cab22bf5f3002fd8748986148
+      - name: Actual SQLite NFC trigram and lifecycle
+        run: |
+          set -euo pipefail
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C donor rev-parse HEAD)" = 98e4980fc27f977cab22bf5f3002fd8748986148
+          mkdir -p /tmp/waveh-evidence
+          printf '%s\n' "$GITHUB_SHA" "$(git -C donor rev-parse HEAD)" > /tmp/waveh-evidence/source.txt
+          python3 -B donor/research/direct-source-bakeoff/r4/fixture.py /tmp/waveh-evidence/corpus.json
+          cd audit/research/direct-source-bakeoff/wave-h
+          sha256sum fixture.py sqlite_lifecycle.py /tmp/waveh-evidence/corpus.json > /tmp/waveh-evidence/hashes.txt
+          /usr/bin/time -v -o /tmp/waveh-evidence/resources.txt timeout 90 python3 -B sqlite_lifecycle.py /tmp/waveh-evidence/corpus.json | tee /tmp/waveh-evidence/results.jsonl
+          test -z "$(git -C "$GITHUB_WORKSPACE/audit" status --porcelain)"
+          test -z "$(git -C "$GITHUB_WORKSPACE/donor" status --porcelain)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: waveh-sqlite
+          path: /tmp/waveh-evidence
+          retention-days: 14
