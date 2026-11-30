@@ -7,7 +7,21 @@
 {% do app.add_port(values.network.web_port, {"container_port": values.consts.internal_web_port}) %}
 {% do app.environment.add_env("BCE_LISTEN", "0.0.0.0:3086") %}
 {% do app.environment.add_env("BCE_AUTH_USER", values.explorer.auth_user) %}
-{% do app.environment.add_env("BCE_AUTH_PASSWORD", values.explorer.auth_password) %}
+{% set auth_password = values.explorer.get("auth_password", "") %}
+{% set auth_password_file = values.explorer.get("auth_password_file", "") | trim %}
+{% if (auth_password and auth_password_file) or (not auth_password and not auth_password_file) %}
+  {% do tpl.funcs.fail("Configure exactly one Explorer login password source") %}
+{% endif %}
+{% if auth_password_file %}
+  {% set auth_target = "/run/secrets/bce-auth-password" %}
+  {% do app.add_storage(auth_target, {"type": "host_path", "read_only": True, "host_path_config": {"path": auth_password_file, "create_host_path": False}}) %}
+  {% do app.environment.add_env("BCE_AUTH_PASSWORD_FILE", auth_target) %}
+{% else %}
+  {% if auth_password | length < 16 %}
+    {% do tpl.funcs.fail("Explorer login password must contain at least 16 characters") %}
+  {% endif %}
+  {% do app.environment.add_env("BCE_AUTH_PASSWORD", auth_password) %}
+{% endif %}
 
 {# Optional data inputs are independently chosen and never accepted CPE authority. #}
 {% set research = values.get("research_data", {}) %}

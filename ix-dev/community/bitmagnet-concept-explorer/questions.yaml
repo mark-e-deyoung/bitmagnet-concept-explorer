@@ -30,8 +30,15 @@ questions:
           schema:
             type: string
             private: true
-            required: true
-            min_length: 16
+            required: false
+            default: ""
+        - variable: auth_password_file
+          label: Login Password File
+          description: Existing absolute host file under /mnt, readable by UID 65532. Set only one login password source. Restart the app after file rotation.
+          schema:
+            type: string
+            default: ""
+            required: false
 
   - variable: bitmagnet
     label: Bitmagnet Integration
