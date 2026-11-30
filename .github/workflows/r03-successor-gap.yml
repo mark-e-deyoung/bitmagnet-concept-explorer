@@ -1,0 +1,159 @@
+name: R03 successor packaging and audience evidence
+on:
+  push:
+    branches: [qualification/r03-successor-gap-7273738565]
+permissions:
+  contents: read
+env:
+  SOURCE: e23e87ffba033b5b8c2c033586b1338387eac512
+  SOURCE_TREE: e8daabcb0f76cc38c2b2de7f60d98c521ab10fa6
+jobs:
+  chart:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ env.SOURCE }}
+          path: candidate
+      - name: Verify admitted candidate
+        working-directory: candidate
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$SOURCE_TREE"
+          echo "SOURCE=$SOURCE TREE=$SOURCE_TREE"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: truenas/apps
+          ref: 77058ecb5b28199f35150912cacb13283a6fb244
+          persist-credentials: false
+          path: candidate/truenas-apps
+      - name: Real TrueNAS render and refusal controls
+        working-directory: candidate
+        run: |
+          set -o pipefail
+          bash research/cqp-truechart/run-chart-rdte.sh 2>&1 | tee "$RUNNER_TEMP/r03-chart.log"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r03-chart-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/r03-chart.log
+            ${{ runner.temp }}/cqp-truechart-rdte/cqp-enabled.yaml
+            ${{ runner.temp }}/cqp-truechart-rdte/cqp-disabled.yaml
+            ${{ runner.temp }}/cqp-truechart-rdte/cqp-negative.log
+          if-no-files-found: ignore
+          retention-days: 14
+  oci:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ env.SOURCE }}
+          path: candidate
+      - name: Verify admitted candidate
+        working-directory: candidate
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$SOURCE_TREE"
+          echo "SOURCE=$SOURCE TREE=$SOURCE_TREE"
+      - name: Immutable OCI build, no-network health and export
+        working-directory: candidate
+        run: bash research/cqp-oci/export-oci.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r03-oci-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/cqp-candidate-oci/
+          if-no-files-found: ignore
+          retention-days: 14
+  browser-matrix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ env.SOURCE }}
+          path: candidate
+      - name: Verify admitted candidate
+        working-directory: candidate
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$SOURCE_TREE"
+          echo "SOURCE=$SOURCE TREE=$SOURCE_TREE"
+      - name: Install public browser dependencies
+        working-directory: candidate
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Cross-engine user journeys
+        working-directory: candidate
+        env:
+          CI: "1"
+        run: |
+          npx playwright install --with-deps chromium firefox webkit
+          npm run ux:manifest-check
+          npm run ux:crossbrowser
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r03-browser-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            candidate/build/playwright-crossbrowser-results
+            candidate/build/playwright-crossbrowser-report
+            candidate/package-lock.json
+          if-no-files-found: ignore
+          retention-days: 14
+  audience-parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ env.SOURCE }}
+          path: candidate
+      - name: Verify admitted candidate
+        working-directory: candidate
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$SOURCE_TREE"
+          echo "SOURCE=$SOURCE TREE=$SOURCE_TREE"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: qualification
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: "1.27.1"
+          cache: false
+      - name: Install public browser dependencies
+        working-directory: candidate
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Real same-process browser, HTTP and CLI witness
+        working-directory: candidate
+        env:
+          GOPROXY: "off"
+          GOSUMDB: "off"
+          GOTOOLCHAIN: local
+        run: |
+          set -o pipefail
+          npx playwright install --with-deps chromium
+          go build -trimpath -o "$RUNNER_TEMP/bce-service" .
+          go build -trimpath -o "$RUNNER_TEMP/bce-cli" ./cmd/bce
+          sha256sum "$RUNNER_TEMP/bce-service" "$RUNNER_TEMP/bce-cli"
+          cp ../qualification/research/r03-admitted-witness.mjs ./r03-admitted-witness.mjs
+          node ./r03-admitted-witness.mjs "$RUNNER_TEMP/bce-service" "$RUNNER_TEMP/bce-cli" 2>&1 | tee "$RUNNER_TEMP/r03-audiences.log"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r03-audiences-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/r03-audiences.log
+          if-no-files-found: ignore
+          retention-days: 14
