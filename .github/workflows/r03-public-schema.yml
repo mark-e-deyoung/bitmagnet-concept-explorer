@@ -19,8 +19,8 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          sha256sum fixtures/public-bitmagnet-rep.ndjson research/r03-schema/probe.py
-          bash research/cqp-real-v0101/run-real.sh "$PWD/research/r03-schema/probe.py" 2>&1 | tee "$RUNNER_TEMP/r03-schema.log"
+          sha256sum fixtures/public-bitmagnet-rep.ndjson research/r03-schema/*.py research/r03-schema/lifecycle.sh
+          bash research/cqp-real-v0101/run-real.sh "$PWD/research/r03-schema/lifecycle.sh" 2>&1 | tee "$RUNNER_TEMP/r03-schema.log"
       - name: Retain synthetic receipts and first failures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -29,4 +29,28 @@ jobs:
           path: |
             ${{ runner.temp }}/r03-schema.log
             ${{ runner.temp }}/cqp-real-0101-*.log
+          retention-days: 14
+
+  failure-controls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: "1.27.1"
+          cache: false
+      - name: Run synthetic BCE fault and empty controls
+        shell: bash
+        run: |
+          set -o pipefail
+          go test -count=1 -v -run '^Test(MalformedGraphQLSuccessIsNotZeroHit|SweepPartialStateRemainsExplicit|LegacyWriteTimeoutReproducesMissingSweepResponse|CQPLocalTrueEmptyIsEmpty)$' . | tee "$RUNNER_TEMP/r03-failure-controls.log"
+      - name: Retain fault-control result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r03-failure-controls-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/r03-failure-controls.log
           retention-days: 14
