@@ -46,6 +46,7 @@ jobs:
         run: |
           set -o pipefail
           sha256sum fixtures/public-bitmagnet-rep.ndjson
+          export PYTHONPYCACHEPREFIX="$RUNNER_TEMP/r03-pycache"
           original="$PWD/research/cqp-real-v0101/verify.py"
           export R03_ORIGINAL_VERIFY="$original"
           export R03_LITERAL_VERIFY="$RUNNER_TEMP/r03-literal-verify.py"
@@ -85,6 +86,7 @@ jobs:
           export R03_UID="$(id -u)" R03_GID="$(id -g)"
           BASH_ENV="$RUNNER_TEMP/r03-verifier-mount.sh" bash research/cqp-real-v0101/run-real.sh 2>&1 | tee "$RUNNER_TEMP/r03-real-audiences.log"
           grep -Fx 'PASS same-process browser, HTTP and CLI against actual pinned Bitmagnet' "$RUNNER_TEMP/r03-real-audiences.log"
+          git status --porcelain
           test -z "$(git status --porcelain)"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
