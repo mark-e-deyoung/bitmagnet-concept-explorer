@@ -1,0 +1,50 @@
+name: Public Browser Interaction Fidelity cross-engine consumer RDTE
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "research/bif-consumer/**"
+      - ".github/workflows/bif-public-consumer-rdte.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bif-public-consumer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  independent-consumer:
+    name: Actual BCE fixture in Chromium Firefox WebKit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Checkout exact public source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Confirm source and tools
+        run: |
+          git rev-parse HEAD
+          node --version
+      - name: Install source-pinned public UI dependencies
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium firefox webkit
+      - name: Execute cross-engine synthetic consumer test
+        env:
+          CI: "1"
+        run: npx playwright test --config research/bif-consumer/playwright.config.mjs
+      - name: Retain traces and first failures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: bif-independent-consumer-${{ github.run_id }}
+          path: |
+            build/bif-consumer-report
+            build/bif-consumer-results
+          if-no-files-found: ignore
+          retention-days: 7
