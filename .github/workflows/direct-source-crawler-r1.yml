@@ -38,7 +38,7 @@ jobs:
           free -m >> /tmp/r1-evidence/runner.txt
           if [ "$TOOL" = scrapy ]; then
             python3 -m venv /tmp/r1-venv
-            /tmp/r1-venv/bin/pip install 'Scrapy==2.13.3'
+            /tmp/r1-venv/bin/pip install 'Scrapy==2.13.4' 'Twisted==25.5.0'
             /tmp/r1-venv/bin/pip freeze > /tmp/r1-evidence/dependencies.txt
           else
             cd colly
