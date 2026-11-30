@@ -45,4 +45,4 @@ Build the container from this directory with `Containerfile`. The builder image 
 
 The source package is under `ix-dev/community/bitmagnet-concept-explorer/`. It is a candidate for Foundry lifecycle qualification and official catalog review; it is not represented as accepted or listed in the official catalog.
 
-The current release is v0.0.1. See [CHANGELOG.md](CHANGELOG.md).
+The latest published GitHub release is [v0.0.2](https://github.com/mark-e-deyoung/bitmagnet-concept-explorer/releases/tag/v0.0.2) (November 1, 2026). See [CHANGELOG.md](CHANGELOG.md) for recorded release boundaries. Release publication does not establish physical TrueNAS installation, official catalog acceptance or normative CPE promotion.
