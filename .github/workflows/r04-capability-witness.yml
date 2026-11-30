@@ -1,0 +1,41 @@
+name: R04 L capability witness
+on:
+  push:
+    branches: ['qualification/r04-capabilities-7281060981']
+    paths: ['.github/workflows/r04-capability-witness.yml']
+permissions:
+  contents: read
+jobs:
+  witness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - name: Build exact server and CLI
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p "$RUNNER_TEMP/evidence"
+          printf 'source=%s\ntree=%s\nrelease_admitted=false\n' "$GITHUB_SHA" "$(git rev-parse HEAD^{tree})" > "$RUNNER_TEMP/evidence/identity.txt"
+          export CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOFLAGS=-mod=readonly
+          go build -trimpath -o "$RUNNER_TEMP/bce-server" .
+          go build -trimpath -o "$RUNNER_TEMP/bce-cli" ./cmd/bce
+          sha256sum "$RUNNER_TEMP/bce-server" "$RUNNER_TEMP/bce-cli" >> "$RUNNER_TEMP/evidence/identity.txt"
+      - name: Actual loopback HTTP and CLI capability witness
+        run: |
+          set -euo pipefail
+          python3 research/r04-capability-witness.py "$RUNNER_TEMP/bce-server" "$RUNNER_TEMP/bce-cli" "$RUNNER_TEMP/evidence" | tee "$RUNNER_TEMP/evidence/probe.log"
+          cd "$RUNNER_TEMP/evidence"
+          sha256sum capabilities.json identity.txt probe.log > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r04-l-capability-witness
+          path: ${{ runner.temp }}/evidence
+          retention-days: 14
