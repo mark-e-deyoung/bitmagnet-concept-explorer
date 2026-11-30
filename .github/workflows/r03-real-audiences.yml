@@ -1,0 +1,97 @@
+name: R03 actual upstream cross-audience qualification
+on:
+  push:
+    branches: [qualification/r03-real-audiences-7273884220]
+permissions:
+  contents: read
+env:
+  SOURCE: e23e87ffba033b5b8c2c033586b1338387eac512
+  SOURCE_TREE: e8daabcb0f76cc38c2b2de7f60d98c521ab10fa6
+jobs:
+  upstream:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ env.SOURCE }}
+      - name: Verify exact successor
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$SOURCE_TREE"
+          echo "SOURCE=$SOURCE TREE=$SOURCE_TREE"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: qualification
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: "1.27.1"
+          cache: false
+      - name: Prepare local browser and source-built CLI
+        env:
+          GOPROXY: "off"
+          GOSUMDB: "off"
+          GOTOOLCHAIN: local
+        run: |
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/bce-cli" ./cmd/bce
+          sha256sum "$RUNNER_TEMP/bce-cli"
+          cd qualification
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+          PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/pw" npx playwright install --with-deps chromium
+      - name: Pinned v0.10.1 with authenticated synthetic handoff
+        run: |
+          set -o pipefail
+          sha256sum fixtures/public-bitmagnet-rep.ndjson
+          original="$PWD/research/cqp-real-v0101/verify.py"
+          export R03_ORIGINAL_VERIFY="$original"
+          export R03_LITERAL_VERIFY="$RUNNER_TEMP/r03-literal-verify.py"
+          python3 - "$original" "$R03_LITERAL_VERIFY" <<'PY'
+          import pathlib
+          import sys
+
+          source = pathlib.Path(sys.argv[1]).read_text()
+          previous = "BCE-no-match-control-9999"
+          assert source.count(previous) == 1
+          pathlib.Path(sys.argv[2]).write_text(source.replace(previous, "BCE fictional unmatched control 9999"))
+          PY
+          sha256sum "$R03_ORIGINAL_VERIFY" "$R03_LITERAL_VERIFY"
+          cat >"$RUNNER_TEMP/r03-verifier-mount.sh" <<'BASH'
+          docker() {
+            local argument
+            local -a arguments=()
+            for argument in "$@"; do
+              if [[ "$argument" == "$R03_ORIGINAL_VERIFY:/fixture/verify.py:ro" ]]; then
+                argument="$R03_LITERAL_VERIFY:/fixture/verify.py:ro"
+              fi
+              arguments+=("$argument")
+            done
+            command docker "${arguments[@]}" || return "$?"
+            if [[ "$*" == "exec cqp-searxng python3 /fixture/verify.py" ]]; then
+              local pid
+              pid="$(command docker inspect --format '{{.State.Pid}}' cqp-bce)"
+              [[ "$pid" =~ ^[1-9][0-9]*$ ]] || return 1
+              sudo nsenter --target "$pid" --net --setuid "$R03_UID" --setgid "$R03_GID" -- \
+                env PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/pw" \
+                "$R03_NODE" "$R03_WITNESS" "$RUNNER_TEMP/bce-cli"
+            fi
+          }
+          BASH
+          export R03_NODE="$(command -v node)"
+          export R03_WITNESS="$PWD/qualification/research/r03-real-audiences.mjs"
+          export R03_UID="$(id -u)" R03_GID="$(id -g)"
+          BASH
+          export R03_NODE="$(command -v node)"
+          export R03_WITNESS="$PWD/qualification/research/r03-real-audiences.mjs"
+          export R03_UID="$(id -u)" R03_GID="$(id -g)"_ENV="$RUNNER_TEMP/r03-verifier-mount.sh" bash research/cqp-real-v0101/run-real.sh 2>&1 | tee "$RUNNER_TEMP/r03-real-audiences.log"
+          git diff --exit-code
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r03-real-audiences-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/r03-real-audiences.log
+            ${{ runner.temp }}/cqp-real-0101-*.log
+          retention-days: 14
