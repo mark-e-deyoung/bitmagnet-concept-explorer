@@ -1,0 +1,78 @@
+name: R03 public core source preflight
+
+on:
+  push:
+    branches: [qualification/r03-public-core-preflight-20261130]
+    paths: ['.github/workflows/r03-public-core-preflight.yml']
+
+permissions:
+  contents: read
+
+env:
+  GOTOOLCHAIN: local
+  GOPROXY: "off"
+  GOSUMDB: "off"
+  GOFLAGS: "-mod=readonly"
+  BCE_LOCAL_BITMAGNET_HIL: "0"
+  EXPECTED_SHA: "9f7f00b1fec34cb17cc05a7775d4391b699e6229"
+  EXPECTED_TREE: "e4204dea4c7491c845773432060edc6a3548a2f1"
+
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: "9f7f00b1fec34cb17cc05a7775d4391b699e6229"
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: "1.27.1"
+          cache: false
+      - name: Pin proposal identity and run offline source tests
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          go version
+          go test -count=1 ./...
+          go vet ./...
+          unformatted="$(gofmt -l .)"
+          test -z "$unformatted" || { printf '%s\n' "$unformatted"; exit 1; }
+          git diff --exit-code
+  race:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: "9f7f00b1fec34cb17cc05a7775d4391b699e6229"
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: "1.27.1"
+          cache: false
+      - name: Pin proposal identity and run race tests
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          go test -count=1 -race ./...
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: "9f7f00b1fec34cb17cc05a7775d4391b699e6229"
+          persist-credentials: false
+      - name: Pin source, check script syntax and existing offline assertions
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          for script in research/cqp-e2e/run-e2e.sh research/cqp-real-v0101/run-real.sh research/cqp-oci/export-oci.sh research/cqp-truechart/run-chart-rdte.sh; do bash -n "$script"; done
+          python3 -m py_compile research/cqp-e2e/*.py research/cqp-real-v0101/*.py research/cqp-truechart/*.py
+          node --check scripts/ux/fixture-server.mjs
+          node --check tests/ui/crossbrowser-matrix.spec.mjs
+          node web/query_state.test.mjs
+          node web/ux_contract.test.mjs
+          git diff --exit-code
