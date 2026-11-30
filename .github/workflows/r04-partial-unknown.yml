@@ -1,0 +1,52 @@
+name: R04 K2 response state witnesses
+on:
+  push:
+    branches: ['qualification/r04-partial-unknown-7280125354']
+    paths: ['.github/workflows/r04-partial-unknown.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - name: Build exact application and locked browser
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p "$RUNNER_TEMP/evidence"
+          printf 'source=%s\ntree=%s\nrelease_admitted=false\n' "$GITHUB_SHA" "$(git rev-parse HEAD^{tree})" > "$RUNNER_TEMP/evidence/identity.txt"
+          node web/query_state.test.mjs
+          node web/ux_contract.test.mjs
+          CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOFLAGS=-mod=readonly go build -trimpath -o "$RUNNER_TEMP/bce" .
+          sha256sum "$RUNNER_TEMP/bce" >> "$RUNNER_TEMP/evidence/identity.txt"
+          npm ci --ignore-scripts --no-audit --no-fund
+          PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/pw" npx playwright install --with-deps chromium
+      - name: Run actual app and bounded browser probe
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/bce" -listen 127.0.0.1:3086 > "$RUNNER_TEMP/evidence/server.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do
+            curl -fsS http://127.0.0.1:3086/api/v1/capabilities > "$RUNNER_TEMP/evidence/capabilities.json" && break
+            kill -0 "$pid"
+            sleep .5
+          done
+          test -s "$RUNNER_TEMP/evidence/capabilities.json"
+          EVIDENCE="$RUNNER_TEMP/evidence" PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/pw" node research/r04-partial-unknown.mjs | tee "$RUNNER_TEMP/evidence/probe.log"
+          cd "$RUNNER_TEMP/evidence"
+          sha256sum *.png *.json identity.txt > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r04-k2-states
+          path: ${{ runner.temp }}/evidence
+          retention-days: 14
