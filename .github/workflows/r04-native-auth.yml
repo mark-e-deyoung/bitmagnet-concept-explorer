@@ -1,7 +1,7 @@
 name: R04 mounted credential and catalog runtime
 on:
   push:
-    branches: ['review/r04-native-auth-7282426428']
+    branches: ['review/r04-native-auth-oracle-20261130']
     paths: ['.github/workflows/r04-native-auth.yml']
 permissions:
   contents: read
