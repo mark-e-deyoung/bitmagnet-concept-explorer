@@ -37,7 +37,8 @@ jobs:
         run: |
           CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/bce-cli" ./cmd/bce
           sha256sum "$RUNNER_TEMP/bce-cli"
-          cd qualification
+          mv qualification "$RUNNER_TEMP/r03-qualification"
+          cd "$RUNNER_TEMP/r03-qualification"
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           npm ci --ignore-scripts --no-audit --no-fund
           PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/pw" npx playwright install --with-deps chromium
@@ -80,13 +81,11 @@ jobs:
           }
           BASH
           export R03_NODE="$(command -v node)"
-          export R03_WITNESS="$PWD/qualification/research/r03-real-audiences.mjs"
+          export R03_WITNESS="$RUNNER_TEMP/r03-qualification/research/r03-real-audiences.mjs"
           export R03_UID="$(id -u)" R03_GID="$(id -g)"
-          BASH
-          export R03_NODE="$(command -v node)"
-          export R03_WITNESS="$PWD/qualification/research/r03-real-audiences.mjs"
-          export R03_UID="$(id -u)" R03_GID="$(id -g)"_ENV="$RUNNER_TEMP/r03-verifier-mount.sh" bash research/cqp-real-v0101/run-real.sh 2>&1 | tee "$RUNNER_TEMP/r03-real-audiences.log"
-          git diff --exit-code
+          BASH_ENV="$RUNNER_TEMP/r03-verifier-mount.sh" bash research/cqp-real-v0101/run-real.sh 2>&1 | tee "$RUNNER_TEMP/r03-real-audiences.log"
+          grep -Fx 'PASS same-process browser, HTTP and CLI against actual pinned Bitmagnet' "$RUNNER_TEMP/r03-real-audiences.log"
+          test -z "$(git status --porcelain)"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
