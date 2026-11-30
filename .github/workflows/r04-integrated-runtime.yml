@@ -1,13 +1,12 @@
-name: R03 Wave J failure UI correction
+name: R04 integrated disposable runtime
 on:
   push:
-    branches: [qualification/r03-wave-j-failure-ui-7277918404]
-    paths: ['.github/workflows/r03-wave-j-failure-ui.yml']
+    branches: [qualification/r04-integrated-review-20261130]
+    paths: ['.github/workflows/r04-integrated-runtime.yml']
 permissions:
   contents: read
 env:
-  SOURCE: 89f7d4ace9e77f74abcaf003fd695edb8caf5bb9
-  SOURCE_TREE: a351cd3a3f1d886c0efee4bb361d77b260c73147
+  SOURCE: ${{ github.sha }}
 jobs:
   real:
     runs-on: ubuntu-24.04
@@ -30,7 +29,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git -C product rev-parse HEAD)" = "$SOURCE"
-          test "$(git -C product rev-parse HEAD^{tree})" = "$SOURCE_TREE"
+          echo "SOURCE_TREE=$(git -C product rev-parse HEAD^{tree})" >> "$GITHUB_ENV"
           test "$(git -C harness rev-parse HEAD)" = "$GITHUB_SHA"
           mkdir -p "$RUNNER_TEMP/j-evidence" "$RUNNER_TEMP/j-browser" "$RUNNER_TEMP/j-oci"
           cp product/package.json product/package-lock.json "$RUNNER_TEMP/j-browser/"
@@ -95,12 +94,12 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: wave-j-corrected-outage
+          name: r04-integrated-outage
           path: ${{ runner.temp }}/j-evidence
           retention-days: 14
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: wave-j-corrected-oci
+          name: r04-integrated-oci
           path: ${{ runner.temp }}/j-oci
           retention-days: 14
