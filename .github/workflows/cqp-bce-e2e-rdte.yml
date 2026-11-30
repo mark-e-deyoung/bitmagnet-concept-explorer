@@ -1,0 +1,49 @@
+name: CQP actual BCE x SearXNG hermetic integration
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "research/cqp-e2e/**"
+      - "cqp_local_search.go"
+      - "cqp_local_search_test.go"
+      - ".github/workflows/cqp-bce-e2e-rdte.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cqp-bce-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  actual-bce-and-searxng:
+    name: Real BCE Go container + SearXNG + mock Bitmagnet GraphQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact immutable PR head without credentials
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify source and available Docker host
+        run: |
+          git rev-parse HEAD
+          git status --short
+          docker version
+      - name: Build and exercise actual app behind local SearXNG JSON engine
+        shell: bash
+        run: bash research/cqp-e2e/run-e2e.sh
+      - name: Preserve actual diagnostics for passing and first-failure evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cqp-actual-app-e2e-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/cqp-graphql.log
+            ${{ runner.temp }}/cqp-bce.log
+            ${{ runner.temp }}/cqp-searxng.log
+          if-no-files-found: ignore
+          retention-days: 7

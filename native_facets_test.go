@@ -18,8 +18,8 @@ func TestBuildNativeFacetQueryPushdownAndBudget(t *testing.T) {
 	if input["limit"] != 0 || input["totalCount"] != true || input["hasNextPage"] != false {
 		t.Fatalf("unexpected bounded aggregation plan %#v", input)
 	}
-	if input["aggregationBudget"] != nativeAggregationBudget {
-		t.Fatalf("missing budget %#v", input)
+	if _, exists := input["aggregationBudget"]; exists {
+		t.Fatalf("expected upstream default aggregation budget: %#v", input)
 	}
 	if strings.Index(gql, "language {") > strings.Index(gql, "releaseYear {") {
 		t.Fatalf("unstable field order: %q", gql)

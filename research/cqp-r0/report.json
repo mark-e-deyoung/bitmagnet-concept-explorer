@@ -1,0 +1,78 @@
+{
+  "schema": "cqp-plan-research-v1",
+  "input_digest": "sha256:32f2f559e5b03abddf4fb07e7a8620eddbb4c302d08e59fb61a4d5330ce1f7b1",
+  "plan_digest": "sha256:fcc245912c5dd087168b9feb6d9420f544354221aaa5b2041ac734e3ee97a314",
+  "projection_sha256": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "status": "preview_not_authorized",
+  "read_only": true,
+  "execution_authorized": false,
+  "cpe_promotion": false,
+  "requests": [
+    {
+      "target": "bitmagnet",
+      "concept_id": "fixture.protocol.dht",
+      "clause_id": "concept-one",
+      "term": "Verteilte Hashtabelle",
+      "language": "de",
+      "script": "Latn",
+      "source_ref": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "candidate_only": true
+    },
+    {
+      "target": "bitmagnet",
+      "concept_id": "fixture.protocol.dht",
+      "clause_id": "concept-one",
+      "term": "Distributed hash table",
+      "language": "en",
+      "script": "Latn",
+      "source_ref": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "candidate_only": true
+    },
+    {
+      "target": "bitmagnet",
+      "concept_id": "fixture.protocol.dht",
+      "clause_id": "concept-one",
+      "term": "ตารางแฮชแบบกระจาย",
+      "language": "th",
+      "script": "Thai",
+      "source_ref": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "candidate_only": true
+    },
+    {
+      "target": "searxng",
+      "concept_id": "fixture.protocol.dht",
+      "clause_id": "concept-one",
+      "term": "Verteilte Hashtabelle",
+      "language": "de",
+      "script": "Latn",
+      "source_ref": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "candidate_only": true
+    },
+    {
+      "target": "searxng",
+      "concept_id": "fixture.protocol.dht",
+      "clause_id": "concept-one",
+      "term": "Distributed hash table",
+      "language": "en",
+      "script": "Latn",
+      "source_ref": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "candidate_only": true
+    },
+    {
+      "target": "searxng",
+      "concept_id": "fixture.protocol.dht",
+      "clause_id": "concept-one",
+      "term": "ตารางแฮชแบบกระจาย",
+      "language": "th",
+      "script": "Thai",
+      "source_ref": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "candidate_only": true
+    }
+  ],
+  "rejections": [],
+  "warnings": [
+    "Typed lexical forms are provisional retrieval candidates, not verified concept equivalence",
+    "Input digest pins declarations only; no authenticated CPE or operator authority",
+    "No-result, provider failure and truncated pages do not prove semantic absence"
+  ]
+}

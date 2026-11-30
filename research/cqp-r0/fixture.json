@@ -1,0 +1,24 @@
+{
+  "schema": "cqp-intent-research-v1",
+  "provenance": "synthetic-no-source-claims",
+  "intent_id": "fixture-query-one",
+  "projection_sha256": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "clauses": [
+    {
+      "id": "concept-one",
+      "concept_id": "fixture.protocol.dht",
+      "relation": "should",
+      "purpose": "candidate_retrieval",
+      "forms": [
+        {"term": "Distributed hash table", "language": "en", "script": "Latn", "form_type": "preferred_term", "source_ref": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "collision_risk": "low"},
+        {"term": "Verteilte Hashtabelle", "language": "de", "script": "Latn", "form_type": "alias", "source_ref": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "collision_risk": "moderate"},
+        {"term": "ตารางแฮชแบบกระจาย", "language": "th", "script": "Thai", "form_type": "alias", "source_ref": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", "collision_risk": "moderate"}
+      ]
+    }
+  ],
+  "targets": [
+    {"id": "bitmagnet", "max_queries": 4, "capabilities": ["keyword_search", "unicode_query", "json_results"]},
+    {"id": "searxng", "max_queries": 3, "capabilities": ["keyword_search", "unicode_query", "json_results", "language_selection"]}
+  ],
+  "privacy": {"external_consent": true, "public_query_only": true, "contains_private_identifiers": false, "no_hit_is_absence": false}
+}

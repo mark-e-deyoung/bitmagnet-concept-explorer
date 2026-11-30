@@ -1,0 +1,11 @@
+# BCE R2 — opt-in read-only local Bitmagnet JSON search façade
+
+This is a **local-private** SearXNG `json_engine` target, not a production-ready shared Concept Query Planner or CPE authority. It uses BCE's existing read-only GraphQL client and explicit global admission. It does not call SearXNG, execute a concept expansion, mutate Bitmagnet, crawl DHT, infer publisher identity or promote CPE state.
+
+The route is `GET /api/v1/cqp/bitmagnet/search?q=<literal>` and is **disabled by default**. It requires `BCE_CQP_LOCAL_SEARCH_ENABLED=true`, a valid **private HTTPS** `BCE_CQP_PRIVATE_UI_BASE_URL` (or loopback HTTP for local-only debugging), and a private/loopback source IP. The normal BCE server Basic Auth still wraps the route; do not disable Basic Auth on a nonloopback BCE bind. Provision the SearXNG-side authentication and any reverse-proxy or workload identity from the *local* secret manager, not a public fixture or committed YAML.
+
+The route accepts only a bounded literal query and uses `execute(..., Request{Query:q,IncludeWeb:false})` to issue one locally bounded Bitmagnet search. A failed, partial or invalid GraphQL response yields an explicit HTTP503; only a valid complete empty response produces `{results:[]}`. A nonempty response contains one workbench summary with the bounded candidate count and a validated **private workbench root** URL. The summary contains no row titles, infohashes, file paths, credentials, or external catalog IDs. The workbench URL is intentionally **not a per-item deep link**; native direct result navigation remains a separate UX gate.
+
+The SearXNG engine must be explicitly selected with `!bm` / private category, never automatically included in external engines. Do not configure a public SearXNG server to reach this private route. The R3 official-SearXNG synthetic fixture is separate. Application root tests use `httptest` synthetic GraphQL with no torrent or provider egress.
+
+Owner DLE: https://github.com/mark-e-deyoung/bitmagnet-tools/issues/18 . CPE #202 owns semantic intents and proposals; CSA #141 owns lowering and acquisition journals; BCE owns this local read-only adapter and human/API/CLI parity. This reference is not deployed to TrueNAS and does not lift Foundry or VPN gates.

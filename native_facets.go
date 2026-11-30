@@ -15,7 +15,6 @@ import (
 )
 
 const maxNativeFacetGroups = 4
-const nativeAggregationBudget = 10000.0
 
 var nativeAggregateGroups = map[string]bool{
 	"contentType": true, "language": true, "genre": true, "releaseYear": true,
@@ -81,7 +80,8 @@ func buildNativeFacetQuery(r FacetSearchRequest) (string, map[string]any, error)
 	input["limit"] = 0
 	input["totalCount"] = true
 	input["hasNextPage"] = false
-	input["aggregationBudget"] = nativeAggregationBudget
+	// Bitmagnet v0.10.1 rejects JSON numbers in this optional field.
+	// Use the upstream bounded default.
 	groups := append([]string(nil), r.Groups...)
 	sort.Strings(groups)
 	facets, ok := input["facets"].(map[string]any)
