@@ -1,0 +1,106 @@
+name: R03 Wave J failure UI correction
+on:
+  push:
+    branches: [qualification/r03-wave-j-failure-ui-7277918404]
+    paths: ['.github/workflows/r03-wave-j-failure-ui.yml']
+permissions:
+  contents: read
+env:
+  SOURCE: 89f7d4ace9e77f74abcaf003fd695edb8caf5bb9
+  SOURCE_TREE: a351cd3a3f1d886c0efee4bb361d77b260c73147
+jobs:
+  real:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ env.SOURCE }}
+          path: product
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: harness
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - name: Exact source and locked browser
+        run: |
+          set -euo pipefail
+          test "$(git -C product rev-parse HEAD)" = "$SOURCE"
+          test "$(git -C product rev-parse HEAD^{tree})" = "$SOURCE_TREE"
+          test "$(git -C harness rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p "$RUNNER_TEMP/j-evidence" "$RUNNER_TEMP/j-browser" "$RUNNER_TEMP/j-oci"
+          cp product/package.json product/package-lock.json "$RUNNER_TEMP/j-browser/"
+          cp harness/research/r03-wave-j-failure-ui.mjs "$RUNNER_TEMP/j-browser/"
+          (cd product && node web/query_state.test.mjs && node web/ux_contract.test.mjs && CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go build -trimpath -o "$RUNNER_TEMP/bce-cli" ./cmd/bce)
+          cd "$RUNNER_TEMP/j-browser"
+          npm ci --ignore-scripts --no-audit --no-fund
+          PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/pw" npx playwright install --with-deps chromium
+      - name: Actual corrected source OCI, upstream outage and recovery
+        run: |
+          set -euo pipefail
+          export PYTHONPYCACHEPREFIX="$RUNNER_TEMP/pycache"
+          export J_UID="$(id -u)" J_GID="$(id -g)" J_NODE="$(command -v node)"
+          cat > "$RUNNER_TEMP/j-workcell.sh" <<'BASH'
+          docker() {
+            command docker "$@" || return "$?"
+            if [[ "$*" == 'exec cqp-searxng python3 /fixture/verify.py' ]]; then
+              local pid child image ready
+              pid="$(command docker inspect cqp-bce --format '{{.State.Pid}}')"
+              image="$(command docker inspect cqp-bce --format '{{.Image}}')"
+              [[ "$(command docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" == "$SOURCE" ]] || return 1
+              [[ "$(command docker image inspect "$image" --format '{{.Config.User}}')" == '65532:65532' ]] || return 1
+              command docker save -o "$RUNNER_TEMP/j-oci/bce-failure-ui-review.tar" "$image"
+              command docker image inspect "$image" > "$RUNNER_TEMP/j-oci/image-inspect.json"
+              printf 'source=%s\ntree=%s\nimage=%s\nrelease_admitted=false\n' "$SOURCE" "$SOURCE_TREE" "$image" > "$RUNNER_TEMP/j-oci/identity.txt"
+              (cd "$RUNNER_TEMP/j-oci" && sha256sum bce-failure-ui-review.tar > SHA256SUMS)
+              sudo nsenter --target "$pid" --net --setuid "$J_UID" --setgid "$J_GID" -- env PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/pw" "$J_NODE" "$RUNNER_TEMP/j-browser/r03-wave-j-failure-ui.mjs" fault "$RUNNER_TEMP/j-evidence" corrected "$RUNNER_TEMP/bce-cli" &
+              child=$!
+              wait_marker() {
+                for i in $(seq 1 120); do
+                  if [[ -f "$RUNNER_TEMP/j-evidence/$1" ]]; then return 0; fi
+                  kill -0 "$child" 2>/dev/null || return 1
+                  sleep .5
+                done
+                return 1
+              }
+              wait_marker positive-ready || { kill "$child" 2>/dev/null || true; return 1; }
+              command docker stop --time 2 cqp-real-bitmagnet
+              touch "$RUNNER_TEMP/j-evidence/upstream-stopped"
+              wait_marker failure-ready || { kill "$child" 2>/dev/null || true; return 1; }
+              command docker start cqp-real-bitmagnet
+              ready=0
+              for i in $(seq 1 60); do
+                if command docker exec cqp-searxng python3 -c 'import urllib.request,json; req=urllib.request.Request("http://cqp-real-bitmagnet:3333/graphql",data=b"{\"query\":\"query { version }\"}",headers={"Content-Type":"application/json"}); assert json.load(urllib.request.urlopen(req,timeout=2))["data"]["version"]=="v0.10.1"'; then ready=1; break; fi
+                sleep 1
+              done
+              [[ "$ready" == 1 ]] || { kill "$child" 2>/dev/null || true; return 1; }
+              touch "$RUNNER_TEMP/j-evidence/upstream-restored"
+              wait "$child"
+            fi
+          }
+          BASH
+          bash -n "$RUNNER_TEMP/j-workcell.sh"
+          cd product
+          BASH_ENV="$RUNNER_TEMP/j-workcell.sh" bash research/cqp-real-v0101/run-real.sh 2>&1 | tee "$RUNNER_TEMP/j-evidence/workcell.log"
+          grep -Fx 'PASS same browser positive outage recovery' "$RUNNER_TEMP/j-evidence/workcell.log"
+          test -z "$(git status --porcelain)"
+          cd "$RUNNER_TEMP/j-evidence"
+          test -f genuine-empty.png
+          sha256sum *.png fault.json > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: wave-j-corrected-outage
+          path: ${{ runner.temp }}/j-evidence
+          retention-days: 14
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: wave-j-corrected-oci
+          path: ${{ runner.temp }}/j-oci
+          retention-days: 14
