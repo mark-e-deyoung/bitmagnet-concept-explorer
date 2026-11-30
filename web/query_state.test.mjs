@@ -130,3 +130,13 @@ for (const newer of ['limits', 'sweep']) {
 }
 
 console.log('PASS: query clears invalidate pending facet, sweep, and limits evidence; late facet/sweep responses cannot restore stale output');
+
+// Transport success is not source success. Exercise exact production presentation helper.
+const presentationHelper=extract('function queryPresentation(', '\nfunction displayItems(');
+for(const [state,ui] of [['complete','ready'],['partial','partial'],['failed','error'],['unexpected','error'],[null,'error']]){
+ const result=vm.runInNewContext(presentationHelper+'; queryPresentation(state)',{state});
+ assert.equal(result.ui,ui);
+ if(state==='complete'){assert.equal(result.note,'');assert.match(result.empty,/No observed results/);}
+ else {assert.match(result.note,/no absence inference/i);assert.doesNotMatch(result.empty,/^No observed results/);}
+}
+console.log('PASS: complete, partial, failed and unknown presentation semantics');

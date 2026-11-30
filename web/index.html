@@ -229,7 +229,7 @@ code{font-family:ui-monospace,Consolas,monospace}
 .facet-estimate{display:block;color:var(--subtle);font-weight:500;font-size:.75rem}
 [data-ui-state="busy"]{border-left:4px solid var(--strong)}
 [data-ui-state="error"]{border-left:4px solid var(--state-error)}
-[data-ui-state="blocked"]{border-left:4px solid var(--state-warn)}
+[data-ui-state="blocked"],[data-ui-state="partial"]{border-left:4px solid var(--state-warn)}
 [data-ui-state="ready"]{border-left:4px solid var(--state-success)}
 @media(prefers-reduced-motion:reduce){.graph-node-shape{transition:none}}
 @media(forced-colors:active){
@@ -334,9 +334,16 @@ code{font-family:ui-monospace,Consolas,monospace}
 <script>
 const $=id=>document.getElementById(id);
 let canExecute=false,canInfer=false,queryToken=0,facetToken=0,sweepToken=0,limitsToken=0,sweepDisplayToken=0;
-function displayItems(id,items){
+// Retrieval state is not HTTP transport success. An empty failed track is not evidence of absence.
+function queryPresentation(state){
+ if(state==='complete')return {ui:'ready',note:'',empty:'No observed results in this bounded query.'};
+ if(state==='partial')return {ui:'partial',note:' Source coverage is incomplete; no absence inference.',empty:'No observations returned for this track; coverage is incomplete.'};
+ if(state==='failed')return {ui:'error',note:' Source execution failed; no absence inference.',empty:'Source execution failed; this is not a genuine empty result.'};
+ return {ui:'error',note:' Unrecognized result state; no absence inference.',empty:'Source coverage is unknown; no absence inference.'};
+}
+function displayItems(id,items,emptyMessage='No observed results in this bounded query.'){
  const node=$(id);node.replaceChildren();
- if(items.length===0){node.textContent='No observed results in this bounded query.';return;}
+ if(items.length===0){node.textContent=emptyMessage;return;}
  for(const x of items){
   const article=document.createElement('article');article.className='item';
   const title=document.createElement('strong');title.textContent=x.title||'(untitled)';article.append(title);
@@ -393,11 +400,11 @@ $('q').addEventListener('submit',async event=>{
  try{const route=canExecute?'/api/v1/query/execute':'/api/v1/query/plan';
  const response=await fetch(route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  const data=await response.json();if(token!==queryToken)return;if(!response.ok)throw Error(data.error||('HTTP '+response.status));
- if(!canExecute){displayItems('direct',[]);displayItems('concept',[]);displayItems('overlap',[]);$('status').textContent='Plan generated; execution not configured.';$('details').textContent=JSON.stringify(data,null,2);return;}
- const rows=data.results||[];displayItems('direct',rows.filter(x=>x.tracks?.includes('direct')&&!x.tracks?.includes('concept')));displayItems('concept',rows.filter(x=>x.tracks?.includes('concept')&&!x.tracks?.includes('direct')));displayItems('overlap',rows.filter(x=>x.tracks?.includes('concept')&&x.tracks?.includes('direct')));
+ if(!canExecute){const empty='Query planned, not executed; no observations requested.';displayItems('direct',[],empty);displayItems('concept',[],empty);displayItems('overlap',[],empty);$('status').textContent='Plan generated; execution not configured.';$('status').setAttribute?.('data-ui-state','idle');$('details').textContent=JSON.stringify(data,null,2);return;}
+ const presentation=queryPresentation(data.state);const rows=data.results||[];displayItems('direct',rows.filter(x=>x.tracks?.includes('direct')&&!x.tracks?.includes('concept')),presentation.empty);displayItems('concept',rows.filter(x=>x.tracks?.includes('concept')&&!x.tracks?.includes('direct')),presentation.empty);displayItems('overlap',rows.filter(x=>x.tracks?.includes('concept')&&x.tracks?.includes('direct')),presentation.empty);
  await renderObservedGraph(rows);
  if(token!==queryToken)return;
- $('status').textContent='State: '+data.state+' · Unique observed: '+rows.length+' · Direct matches: '+(data.track_counts?.direct??0)+' · Concept matches: '+(data.track_counts?.concept??0);$('status').setAttribute?.('data-ui-state','ready');
+ $('status').textContent='State: '+data.state+' · Unique observed: '+rows.length+' · Direct matches: '+(data.track_counts?.direct??0)+' · Concept matches: '+(data.track_counts?.concept??0)+presentation.note;$('status').setAttribute?.('data-ui-state',presentation.ui);
  $('details').textContent=JSON.stringify({failures:data.failures,warnings:data.warnings,track_counts:data.track_counts,scope:data.filter_scope,before_filters:data.before_filters,after_filters:data.after_filters,groups:data.groups,coverage:data.coverage,term_failures:data.term_failures},null,2);
  $('native-facet-status').textContent='Counts not requested for this search.';$('native-facet-status').setAttribute?.('data-ui-state','idle');
  $('native-facet-data').textContent='';
