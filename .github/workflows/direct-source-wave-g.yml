@@ -1,0 +1,116 @@
+name: Direct source Wave G
+on:
+  push:
+    branches: [qualification/direct-source-wave-g-20261130]
+    paths: ['.github/workflows/direct-source-wave-g.yml']
+permissions:
+  contents: read
+jobs:
+  crawl:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [scrapy, colly]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 791978b004d34a5f30fa81ee506db2cc45907466
+          path: donor
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        if: matrix.tool == 'colly'
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - name: Execute actual loopback crawler with strict receipt gate
+        env:
+          TOOL: ${{ matrix.tool }}
+        run: |
+          set -euo pipefail
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C donor rev-parse HEAD)" = 791978b004d34a5f30fa81ee506db2cc45907466
+          mkdir -p /tmp/waveg-evidence
+          printf '%s\n' "$GITHUB_SHA" "$(git -C donor rev-parse HEAD)" > /tmp/waveg-evidence/source.txt
+          cp -R donor/research/direct-source-bakeoff/r1 /tmp/waveg-r1
+          cd /tmp/waveg-r1
+          if [ "$TOOL" = scrapy ]; then
+            python3 -m venv /tmp/waveg-venv
+            /tmp/waveg-venv/bin/pip install 'Scrapy==2.13.4' 'Twisted==25.5.0'
+            /tmp/waveg-venv/bin/pip freeze > /tmp/waveg-evidence/dependencies.txt
+          else
+            (cd colly && go mod tidy && go list -m all > /tmp/waveg-evidence/dependencies.txt && cp go.sum /tmp/waveg-evidence/ && go build -o /tmp/waveg-colly .)
+          fi
+          python3 site.py 18765 > /tmp/waveg-evidence/requests.jsonl &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 50); do
+            if python3 -c 'import socket; socket.create_connection(("127.0.0.1",18765),.1).close()'; then break; fi
+            sleep .1
+          done
+          export NO_PROXY=127.0.0.1,localhost
+          export no_proxy=$NO_PROXY
+          unset HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy
+          if [ "$TOOL" = scrapy ]; then
+            /usr/bin/time -v -o /tmp/waveg-evidence/resources.txt timeout 30 /tmp/waveg-venv/bin/python scrape.py http://127.0.0.1:18765/
+          else
+            /usr/bin/time -v -o /tmp/waveg-evidence/resources.txt timeout 30 /tmp/waveg-colly http://127.0.0.1:18765/
+          fi
+          python3 check.py /tmp/waveg-evidence/requests.jsonl | tee /tmp/waveg-evidence/report.json
+          PYTHONPATH="$GITHUB_WORKSPACE/audit/research/direct-source-bakeoff/oracle-checks" python3 -B -c 'import audit,json; rows=[json.loads(line) for line in open("/tmp/waveg-evidence/requests.jsonl")]; audit.admit_r1(rows); print("strict actual receipt admission PASS:",len(rows),"requests")' | tee /tmp/waveg-evidence/strict.txt
+          test -z "$(git -C "$GITHUB_WORKSPACE/donor" status --porcelain)"
+          test -z "$(git -C "$GITHUB_WORKSPACE/audit" status --porcelain)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: waveg-crawl-${{ matrix.tool }}
+          path: /tmp/waveg-evidence
+          retention-days: 14
+  bleve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 98e4980fc27f977cab22bf5f3002fd8748986148
+          path: donor
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - name: Build and execute actual embedded Bleve
+        run: |
+          set -euo pipefail
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C donor rev-parse HEAD)" = 98e4980fc27f977cab22bf5f3002fd8748986148
+          mkdir -p /tmp/waveg-evidence /tmp/waveg-bleve
+          printf '%s\n' "$GITHUB_SHA" "$(git -C donor rev-parse HEAD)" > /tmp/waveg-evidence/source.txt
+          python3 donor/research/direct-source-bakeoff/r4/fixture.py /tmp/waveg-evidence/corpus.json
+          sha256sum /tmp/waveg-evidence/corpus.json audit/research/direct-source-bakeoff/wave-g/bleve.go > /tmp/waveg-evidence/hashes.txt
+          cp donor/research/direct-source-bakeoff/r4/bleve/go.mod /tmp/waveg-bleve/
+          cp audit/research/direct-source-bakeoff/wave-g/bleve.go /tmp/waveg-bleve/main.go
+          cd /tmp/waveg-bleve
+          go mod tidy
+          go list -m all > /tmp/waveg-evidence/dependencies.txt
+          cp go.sum /tmp/waveg-evidence/
+          go build -o /tmp/waveg-index .
+          /usr/bin/time -v -o /tmp/waveg-evidence/resources.txt timeout 90 /tmp/waveg-index /tmp/waveg-evidence/corpus.json | tee /tmp/waveg-evidence/results.jsonl
+          PYTHONPATH="$GITHUB_WORKSPACE/audit/research/direct-source-bakeoff/oracle-checks" python3 -B -c 'import audit,json; rows=[json.loads(l) for l in open("/tmp/waveg-evidence/results.jsonl")]; [audit.admit_r4([r for r in rows if "term" in r and r["cohort"]=="frozen-r4" and r["arm"]==arm]) for arm in ("default","trigram-verified")]; print("strict frozen receipt admission PASS")' | tee /tmp/waveg-evidence/strict.txt
+          test -z "$(git -C "$GITHUB_WORKSPACE/donor" status --porcelain)"
+          test -z "$(git -C "$GITHUB_WORKSPACE/audit" status --porcelain)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: waveg-bleve
+          path: /tmp/waveg-evidence
+          retention-days: 14
