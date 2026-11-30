@@ -1,0 +1,53 @@
+name: Direct source fixture oracle controls
+on:
+  push:
+    branches: [qualification/direct-source-oracles-20261130]
+    paths: ['.github/workflows/direct-source-oracle-controls.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lane: r1
+            donor: 791978b004d34a5f30fa81ee506db2cc45907466
+            script: research/direct-source-bakeoff/r1/check.py
+          - lane: r4
+            donor: 98e4980fc27f977cab22bf5f3002fd8748986148
+            script: research/direct-source-bakeoff/r4/score.py
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: audit
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ matrix.donor }}
+          path: donor
+          persist-credentials: false
+      - name: Execute offline independent controls
+        env:
+          EXPECTED_DONOR: ${{ matrix.donor }}
+          LANE: ${{ matrix.lane }}
+          SCRIPT: ${{ matrix.script }}
+        run: |
+          set -euo pipefail
+          test "$(git -C donor rev-parse HEAD)" = "$EXPECTED_DONOR"
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 --version
+          mkdir -p /tmp/oracle-evidence
+          printf '%s\n' "$GITHUB_SHA" "$EXPECTED_DONOR" > /tmp/oracle-evidence/source.txt
+          sha256sum "donor/$SCRIPT" audit/research/direct-source-bakeoff/oracle-checks/audit.py > /tmp/oracle-evidence/hashes.txt
+          python3 -B audit/research/direct-source-bakeoff/oracle-checks/audit.py "$LANE" "donor/$SCRIPT" | tee /tmp/oracle-evidence/controls.jsonl
+          test -z "$(git -C donor status --porcelain)"
+          test -z "$(git -C audit status --porcelain)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: oracle-controls-${{ matrix.lane }}
+          path: /tmp/oracle-evidence
+          retention-days: 14
