@@ -22,7 +22,7 @@ trap cleanup EXIT
 docker pull "$IMAGE"
 docker image inspect "$IMAGE" --format 'pinned_image_id={{.Id}}'
 docker network create --internal cqp-wire-offline
-docker run -d --name cqp-wire-echo --network cqp-wire-offline \
+docker run -d --name cqp-wire-echo --network cqp-wire-offline --network-alias wire-echo \
   --read-only --security-opt no-new-privileges --cap-drop ALL \
   -v "$PWD/research/cqp-wire/mock_wire.py:/fixture/mock_wire.py:ro" \
   --entrypoint python3 "$IMAGE" /fixture/mock_wire.py
@@ -31,4 +31,6 @@ docker run -d --name cqp-wire-searxng --network cqp-wire-offline \
   -v "$PWD/research/cqp-wire/settings.yml:/etc/searxng/settings.yml:ro" \
   -v "$PWD/research/cqp-wire/assert_wire.py:/fixture/assert_wire.py:ro" \
   "$IMAGE"
+# Fail first on fixture wiring, rather than mislabeling a wiring error as engine behavior.
+docker exec cqp-wire-searxng python3 -c "import urllib.request; assert urllib.request.urlopen('http://wire-echo:8093/witness', timeout=5).status == 200"
 docker exec cqp-wire-searxng python3 /fixture/assert_wire.py
