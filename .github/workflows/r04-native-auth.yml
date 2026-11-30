@@ -1,0 +1,33 @@
+name: R04 mounted credential and catalog runtime
+on:
+  push:
+    branches: ['review/r04-native-auth-7282426428']
+    paths: ['.github/workflows/r04-native-auth.yml']
+permissions:
+  contents: read
+jobs:
+  render-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: truenas/apps
+          ref: 77058ecb5b28199f35150912cacb13283a6fb244
+          persist-credentials: false
+          path: truenas-apps
+      - name: Pinned catalog render and actual file-backed application
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bash -n scripts/foundry/graph-mount-runtime-smoke.sh
+          bash scripts/foundry/graph-mount-runtime-smoke.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r04-native-auth-review-oci
+          path: ${{ runner.temp }}/r04-auth-evidence
+          retention-days: 14
