@@ -1,0 +1,162 @@
+name: R03 Wave J product UX and upstream recovery
+on:
+  push:
+    branches: [qualification/r03-wave-j-7277765134]
+    paths: ['.github/workflows/r03-wave-j.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  BASE: e46a357c0a38d03ca6f60e3c4f4ccd3292951a4e
+  PROPOSAL: 704001b8af947e2fba3598acbf472000eed4e3ae
+  RETAINED_IMAGE: sha256:408297d0d5361c27e2ba76cca3d8a443623611dec91bd43ef6dce89dc853da0a
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [layout, fault]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.lane == 'layout' && env.PROPOSAL || env.BASE }}
+          path: product
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: harness
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - name: Verify retained image and exact sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LANE: ${{ matrix.lane }}
+        run: |
+          set -euo pipefail
+          if [[ "$LANE" == layout ]]; then expected="$PROPOSAL"; tree=0c91f679e1cff28569f7b2a7632ea668de347095; else expected="$BASE"; tree=4e6da7a088f0dfb0651e93f4d7b3729b1df8a083; fi
+          test "$(git -C product rev-parse HEAD)" = "$expected"
+          test "$(git -C product rev-parse HEAD^{tree})" = "$tree"
+          test "$(git -C harness rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p "$RUNNER_TEMP/retained" "$RUNNER_TEMP/j-evidence" "$RUNNER_TEMP/j-browser"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15365505983/zip" > "$RUNNER_TEMP/retained.zip"
+          printf '%s  %s\n' '22c0d8f18e80854979e16309042b5d6cb61421f43e76a1d7617bc635083b325c' "$RUNNER_TEMP/retained.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/retained.zip" -d "$RUNNER_TEMP/retained"
+          archive="$(find "$RUNNER_TEMP/retained" -name bce-cqp-candidate-image.tar -type f)"
+          printf '%s  %s\n' '782c452c91c6720139cde88aa473baf5a7fd88ac4139ed9a8a7dfacb0d3d351a' "$archive" | sha256sum -c -
+          docker load -i "$archive"
+          test "$(docker image inspect "$RETAINED_IMAGE" --format '{{.Id}}')" = "$RETAINED_IMAGE"
+          test "$(docker image inspect "$RETAINED_IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$BASE"
+          printf '%s\n' "$expected" "$tree" "$GITHUB_SHA" "$RETAINED_IMAGE" > "$RUNNER_TEMP/j-evidence/identities.txt"
+          cp product/package.json product/package-lock.json "$RUNNER_TEMP/j-browser/"
+          cp harness/research/r03-wave-j.mjs "$RUNNER_TEMP/j-browser/"
+          (cd product && CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go build -trimpath -o "$RUNNER_TEMP/bce-cli" ./cmd/bce)
+          cd "$RUNNER_TEMP/j-browser"
+          npm ci --ignore-scripts --no-audit --no-fund
+          PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/pw" npx playwright install --with-deps chromium
+      - name: Build review OCI and measure actual before and after
+        if: matrix.lane == 'layout'
+        run: |
+          set -euo pipefail
+          cd product
+          node web/query_state.test.mjs
+          node web/ux_contract.test.mjs
+          bash research/cqp-oci/export-oci.sh | tee "$RUNNER_TEMP/j-evidence/oci-build.log"
+          image="$(python3 -c 'import json,os;print(json.load(open(os.environ["RUNNER_TEMP"]+"/cqp-candidate-oci/candidate-manifest.json"))["image_config_id"])')"
+          test "$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$PROPOSAL"
+          trap 'docker rm -f j-layout >/dev/null 2>&1 || true' EXIT
+          for arm in baseline proposal; do
+            if [[ "$arm" == baseline ]]; then selected="$RETAINED_IMAGE"; else selected="$image"; fi
+            docker run -d --name j-layout --network none --read-only --cap-drop ALL --security-opt no-new-privileges -e BCE_LISTEN=127.0.0.1:3086 -e BCE_AUTH_USER=fixture-user -e BCE_AUTH_PASSWORD=fixture-password-long-2026 "$selected"
+            pid="$(docker inspect j-layout --format '{{.State.Pid}}')"
+            for i in $(seq 1 30); do if sudo nsenter --target "$pid" --net -- curl -fsS http://127.0.0.1:3086/healthz >/dev/null; then break; fi; sleep .5; done
+            sudo nsenter --target "$pid" --net --setuid "$(id -u)" --setgid "$(id -g)" -- env PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/pw" "$(command -v node)" "$RUNNER_TEMP/j-browser/r03-wave-j.mjs" layout "$RUNNER_TEMP/j-evidence" "$arm" "$RUNNER_TEMP/bce-cli" | tee "$RUNNER_TEMP/j-evidence/$arm.log"
+            docker rm -f j-layout
+          done
+          python3 - "$RUNNER_TEMP/j-evidence" <<'PY'
+          import json,pathlib,sys
+          p=pathlib.Path(sys.argv[1])
+          a=json.loads((p/'baseline.json').read_text());b=json.loads((p/'proposal.json').read_text())
+          out=[]
+          for old,new in zip(a,b,strict=True):
+              assert (old['width'],old['theme'])==(new['width'],new['theme'])
+              delta=old['query_top']-new['query_top']
+              out.append(dict(width=new['width'],theme=new['theme'],baseline_top=old['query_top'],proposal_top=new['query_top'],gain=delta,visible=new['query_bottom']<=new['viewport']))
+              assert delta>=40 if new['width']<=520 else abs(delta)<=2
+          (p/'comparison.json').write_text(json.dumps(out,indent=2)+'\n')
+          print(json.dumps(out))
+          PY
+      - name: Actual upstream stop and restore with retained OCI
+        if: matrix.lane == 'fault'
+        run: |
+          set -euo pipefail
+          export PYTHONPYCACHEPREFIX="$RUNNER_TEMP/pycache"
+          export J_UID="$(id -u)" J_GID="$(id -g)" J_NODE="$(command -v node)"
+          cat > "$RUNNER_TEMP/j-workcell.sh" <<'BASH'
+          docker() {
+            if [[ "${1:-}" == build ]]; then
+              local last='' tag='' a
+              for a in "$@"; do if [[ "$last" == -t ]]; then tag="$a"; fi; last="$a"; done
+              [[ "$tag" == 'cqp-bce-real-0101:research' ]] || return 1
+              command docker tag "$RETAINED_IMAGE" "$tag"
+              return 0
+            fi
+            command docker "$@" || return "$?"
+            if [[ "$*" == 'exec cqp-searxng python3 /fixture/verify.py' ]]; then
+              local pid child
+              pid="$(command docker inspect cqp-bce --format '{{.State.Pid}}')"
+              [[ "$(command docker inspect cqp-bce --format '{{.Image}}')" == "$RETAINED_IMAGE" ]] || return 1
+              sudo nsenter --target "$pid" --net --setuid "$J_UID" --setgid "$J_GID" -- env PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/pw" "$J_NODE" "$RUNNER_TEMP/j-browser/r03-wave-j.mjs" fault "$RUNNER_TEMP/j-evidence" baseline "$RUNNER_TEMP/bce-cli" &
+              child=$!
+              wait_marker() {
+                for i in $(seq 1 120); do
+                  if [[ -f "$RUNNER_TEMP/j-evidence/$1" ]]; then return 0; fi
+                  kill -0 "$child" 2>/dev/null || return 1
+                  sleep .5
+                done
+                return 1
+              }
+              wait_marker positive-ready || { kill "$child" 2>/dev/null || true; return 1; }
+              command docker stop --time 2 cqp-real-bitmagnet
+              touch "$RUNNER_TEMP/j-evidence/upstream-stopped"
+              wait_marker failure-ready || { kill "$child" 2>/dev/null || true; return 1; }
+              command docker start cqp-real-bitmagnet
+              ready=0
+              for i in $(seq 1 60); do
+                if command docker exec cqp-searxng python3 -c 'import urllib.request,json; req=urllib.request.Request("http://cqp-real-bitmagnet:3333/graphql",data=b"{\"query\":\"query { version }\"}",headers={"Content-Type":"application/json"}); assert json.load(urllib.request.urlopen(req,timeout=2))["data"]["version"]=="v0.10.1"'; then ready=1; break; fi
+                sleep 1
+              done
+              [[ "$ready" == 1 ]] || { kill "$child" 2>/dev/null || true; return 1; }
+              touch "$RUNNER_TEMP/j-evidence/upstream-restored"
+              wait "$child"
+            fi
+          }
+          BASH
+          bash -n "$RUNNER_TEMP/j-workcell.sh"
+          cd product
+          BASH_ENV="$RUNNER_TEMP/j-workcell.sh" bash research/cqp-real-v0101/run-real.sh 2>&1 | tee "$RUNNER_TEMP/j-evidence/workcell.log"
+          grep -Fx 'PASS same browser positive outage recovery' "$RUNNER_TEMP/j-evidence/workcell.log"
+      - name: Check source and evidence
+        run: |
+          set -euo pipefail
+          test -z "$(git -C product status --porcelain)"
+          test -z "$(git -C harness status --porcelain)"
+          cd "$RUNNER_TEMP/j-evidence"
+          sha256sum *.png *.json > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: wave-j-${{ matrix.lane }}
+          path: ${{ runner.temp }}/j-evidence
+          retention-days: 14
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && matrix.lane == 'layout'
+        with:
+          name: wave-j-review-oci
+          path: ${{ runner.temp }}/cqp-candidate-oci
+          retention-days: 14
