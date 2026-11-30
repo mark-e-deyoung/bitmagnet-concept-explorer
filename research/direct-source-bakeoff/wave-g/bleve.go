@@ -105,7 +105,7 @@ func run(c Cohort,arm string) {
    req=bleve.NewSearchRequestOptions(t,len(c.Docs),0,false)
   }
   start=time.Now();res,e:=idx.Search(req);check(e)
-  var ids []string;seen:=map[string]bool{}
+  ids:=make([]string,0);seen:=map[string]bool{}
   for _,hit:=range res.Hits {
    body,ok:=bodies[hit.ID];if !ok||seen[hit.ID] {log.Fatal("invalid result identity")}
    seen[hit.ID]=true
