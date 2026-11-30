@@ -1,0 +1,91 @@
+name: Direct source indexing R4
+on:
+  pull_request:
+    paths:
+      - 'research/direct-source-bakeoff/r4/**'
+      - '.github/workflows/direct-source-index-r4.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  index:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [bleve, meilisearch]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        if: matrix.tool == 'bleve'
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - name: Prepare common corpus
+        working-directory: research/direct-source-bakeoff/r4
+        run: |
+          mkdir -p /tmp/r4-evidence
+          python3 fixture.py /tmp/r4-evidence/corpus.json
+          sha256sum /tmp/r4-evidence/corpus.json > /tmp/r4-evidence/corpus.sha256
+          git rev-parse HEAD > /tmp/r4-evidence/source.txt
+          lscpu > /tmp/r4-evidence/runner.txt
+          free -m >> /tmp/r4-evidence/runner.txt
+      - name: Build embedded Bleve
+        if: matrix.tool == 'bleve'
+        working-directory: research/direct-source-bakeoff/r4/bleve
+        run: |
+          go mod tidy
+          go list -m all > /tmp/r4-evidence/dependencies.txt
+          cp go.sum /tmp/r4-evidence/
+          go build -o /tmp/r4-bleve .
+      - name: Run Bleve
+        if: matrix.tool == 'bleve'
+        run: |
+          set -o pipefail
+          /usr/bin/time -v -o /tmp/r4-evidence/resources.txt /tmp/r4-bleve /tmp/r4-evidence/corpus.json | tee /tmp/r4-evidence/raw.txt
+      - name: Start disposable Meilisearch
+        if: matrix.tool == 'meilisearch'
+        run: |
+          docker pull getmeili/meilisearch:v1.15.2
+          docker image inspect getmeili/meilisearch:v1.15.2 > /tmp/r4-evidence/image.json
+          docker run -d --name r4-meili --memory 2g --cpus 2 -p 127.0.0.1:17700:7700 -e MEILI_MASTER_KEY=synthetic-benchmark-key -e MEILI_NO_ANALYTICS=true -v r4-index:/meili_data getmeili/meilisearch:v1.15.2
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:17700/health; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Run Meilisearch and verify persistence
+        if: matrix.tool == 'meilisearch'
+        working-directory: research/direct-source-bakeoff/r4
+        run: |
+          set -o pipefail
+          /usr/bin/time -v -o /tmp/r4-evidence/client-resources.txt python3 meili.py /tmp/r4-evidence/corpus.json | tee /tmp/r4-evidence/raw.txt
+          docker stats --no-stream r4-meili > /tmp/r4-evidence/server-stats.txt
+          docker exec r4-meili du -sk /meili_data > /tmp/r4-evidence/server-disk.txt
+          docker restart r4-meili
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:17700/health; then break; fi
+            sleep 1
+          done
+          python3 meili.py reopen | tee -a /tmp/r4-evidence/raw.txt
+      - name: Score retrieval
+        working-directory: research/direct-source-bakeoff/r4
+        run: |
+          set -o pipefail
+          python3 score.py /tmp/r4-evidence/raw.txt | tee /tmp/r4-evidence/report.jsonl
+      - name: Clean disposable service
+        if: always() && matrix.tool == 'meilisearch'
+        run: |
+          docker logs r4-meili > /tmp/r4-evidence/service.log 2>&1 || true
+          docker rm -f r4-meili || true
+          docker volume rm r4-index || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: index-r4-${{ matrix.tool }}
+          path: /tmp/r4-evidence
+          retention-days: 14
