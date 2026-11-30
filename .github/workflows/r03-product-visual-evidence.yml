@@ -1,0 +1,140 @@
+name: R03 actual retained product visual evidence
+on:
+  push:
+    branches: [qualification/r03-actual-product-images-7274797247]
+    paths: ['.github/workflows/r03-product-visual-evidence.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  REVIEW_SOURCE: e46a357c0a38d03ca6f60e3c4f4ccd3292951a4e
+  REVIEW_TREE: 4e6da7a088f0dfb0651e93f4d7b3729b1df8a083
+  RETAINED_IMAGE: sha256:408297d0d5361c27e2ba76cca3d8a443623611dec91bd43ef6dce89dc853da0a
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [no-target, real-upstream]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ env.REVIEW_SOURCE }}
+          path: product
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: harness
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - name: Verify retained exact OCI artifact and load it without rebuilding
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git -C product rev-parse HEAD)" = "$REVIEW_SOURCE"
+          test "$(git -C product rev-parse HEAD^{tree})" = "$REVIEW_TREE"
+          test "$(git -C harness rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p "$RUNNER_TEMP/retained" "$RUNNER_TEMP/visual"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15365505983/zip" > "$RUNNER_TEMP/retained.zip"
+          printf '%s  %s\n' '22c0d8f18e80854979e16309042b5d6cb61421f43e76a1d7617bc635083b325c' "$RUNNER_TEMP/retained.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/retained.zip" -d "$RUNNER_TEMP/retained"
+          archive="$(find "$RUNNER_TEMP/retained" -name bce-cqp-candidate-image.tar -type f)"
+          manifest="$(find "$RUNNER_TEMP/retained" -name candidate-manifest.json -type f)"
+          test -f "$archive" && test -f "$manifest"
+          printf '%s  %s\n' '782c452c91c6720139cde88aa473baf5a7fd88ac4139ed9a8a7dfacb0d3d351a' "$archive" | sha256sum -c -
+          python3 - "$manifest" <<'PY'
+          import json,os,sys
+          m=json.load(open(sys.argv[1]))
+          assert m["source_sha"]==os.environ["REVIEW_SOURCE"]
+          assert m["source_tree"]==os.environ["REVIEW_TREE"]
+          assert m["image_config_id"]==os.environ["RETAINED_IMAGE"]
+          assert m["release_admitted"] is False
+          PY
+          docker load -i "$archive"
+          test "$(docker image inspect "$RETAINED_IMAGE" --format '{{.Id}}')" = "$RETAINED_IMAGE"
+          test "$(docker image inspect "$RETAINED_IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$REVIEW_SOURCE"
+          test "$(docker image inspect "$RETAINED_IMAGE" --format '{{.Config.User}}')" = '65532:65532'
+          cp "$manifest" "$RUNNER_TEMP/visual/candidate-manifest.json"
+      - name: Prepare locked Chromium and source-built CLI
+        env:
+          GOPROXY: 'off'
+          GOSUMDB: 'off'
+          GOTOOLCHAIN: local
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/visual-harness"
+          cp product/package.json product/package-lock.json "$RUNNER_TEMP/visual-harness/"
+          cp harness/research/r03-visual-evidence.mjs "$RUNNER_TEMP/visual-harness/"
+          (cd product && CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/bce-cli" ./cmd/bce)
+          sha256sum "$RUNNER_TEMP/bce-cli"
+          cd "$RUNNER_TEMP/visual-harness"
+          npm ci --ignore-scripts --no-audit --no-fund
+          PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/pw" npx playwright install --with-deps chromium
+      - name: Execute actual isolated no-target image and capture UI
+        if: matrix.mode == 'no-target'
+        run: |
+          set -euo pipefail
+          docker run -d --name visual-no-target --network none --read-only --cap-drop ALL --security-opt no-new-privileges -e BCE_LISTEN=127.0.0.1:3086 -e BCE_AUTH_USER=fixture-user -e BCE_AUTH_PASSWORD=fixture-password-long-2026 "$RETAINED_IMAGE"
+          trap 'docker logs visual-no-target > "$RUNNER_TEMP/visual/no-target.log" 2>&1 || true; docker rm -f visual-no-target >/dev/null || true' EXIT
+          pid="$(docker inspect --format '{{.State.Pid}}' visual-no-target)"
+          sudo nsenter --target "$pid" --net --setuid "$(id -u)" --setgid "$(id -g)" -- env PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/pw" REVIEW_SOURCE="$REVIEW_SOURCE" RETAINED_IMAGE="$RETAINED_IMAGE" "$(command -v node)" "$RUNNER_TEMP/visual-harness/r03-visual-evidence.mjs" no-target "$RUNNER_TEMP/visual" "$RUNNER_TEMP/bce-cli" | tee "$RUNNER_TEMP/visual/browser.log"
+          grep -Fx 'PASS actual retained OCI browser evidence no-target' "$RUNNER_TEMP/visual/browser.log"
+      - name: Execute existing real Bitmagnet workcell using the retained image
+        if: matrix.mode == 'real-upstream'
+        run: |
+          set -euo pipefail
+          export PYTHONPYCACHEPREFIX="$RUNNER_TEMP/pycache"
+          export R03_UID="$(id -u)" R03_GID="$(id -g)" R03_NODE="$(command -v node)"
+          cat > "$RUNNER_TEMP/reuse-oci.sh" <<'BASH'
+          docker() {
+            if [[ "${1:-}" == build ]]; then
+              # Existing exact-source workcell requests this one image tag.
+              local last='' tag='' a
+              for a in "$@"; do
+                if [[ "$last" == '-t' ]]; then tag="$a"; fi
+                last="$a"
+              done
+              [[ "$tag" == 'cqp-bce-real-0101:research' ]] || return 1
+              command docker tag "$RETAINED_IMAGE" "$tag"
+              [[ "$(command docker image inspect "$tag" --format '{{.Id}}')" == "$RETAINED_IMAGE" ]] || return 1
+              echo "REUSED_EXACT_IMAGE=$RETAINED_IMAGE"
+              return 0
+            fi
+            command docker "$@" || return "$?"
+            if [[ "$*" == 'exec cqp-searxng python3 /fixture/verify.py' ]]; then
+              local pid
+              pid="$(command docker inspect --format '{{.State.Pid}}' cqp-bce)"
+              [[ "$pid" =~ ^[1-9][0-9]*$ ]] || return 1
+              [[ "$(command docker inspect cqp-bce --format '{{.Image}}')" == "$RETAINED_IMAGE" ]] || return 1
+              sudo nsenter --target "$pid" --net --setuid "$R03_UID" --setgid "$R03_GID" -- env PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/pw" REVIEW_SOURCE="$REVIEW_SOURCE" RETAINED_IMAGE="$RETAINED_IMAGE" "$R03_NODE" "$RUNNER_TEMP/visual-harness/r03-visual-evidence.mjs" real-upstream "$RUNNER_TEMP/visual" "$RUNNER_TEMP/bce-cli"
+            fi
+          }
+          BASH
+          cd product
+          BASH_ENV="$RUNNER_TEMP/reuse-oci.sh" bash research/cqp-real-v0101/run-real.sh 2>&1 | tee "$RUNNER_TEMP/visual/workcell.log"
+          grep -Fx "REUSED_EXACT_IMAGE=$RETAINED_IMAGE" "$RUNNER_TEMP/visual/workcell.log"
+          grep -Fx 'PASS actual retained OCI browser evidence real-upstream' "$RUNNER_TEMP/visual/workcell.log"
+          grep -Fx 'CQP_REAL_BITMAGNET_V0101_PASS=1 DHT_WORKERS=0 EXTERNAL_SEARCH_ENGINES=0' "$RUNNER_TEMP/visual/workcell.log"
+      - name: Verify screenshots and immutable source
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/visual"
+          test -f receipt.json
+          count="$(find . -maxdepth 1 -name '*.png' -type f | wc -l)"
+          if [[ '${{ matrix.mode }}' == no-target ]]; then test "$count" -eq 4; else test "$count" -eq 12; fi
+          sha256sum *.png receipt.json candidate-manifest.json > SHA256SUMS
+          cat SHA256SUMS
+          test -z "$(git -C "$GITHUB_WORKSPACE/product" status --porcelain)"
+          test -z "$(git -C "$GITHUB_WORKSPACE/harness" status --porcelain)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: actual-bce-visual-${{ matrix.mode }}
+          path: ${{ runner.temp }}/visual
+          retention-days: 14
