@@ -52,7 +52,7 @@ def check(pred,description):
 if __name__=="__main__":
     for attempt in range(30):
         try:
-            status,reply=bce("fixture-source-one",auth=True)
+            status,reply=bce("fictional source one",auth=True)
             if status==200:break
         except Exception:
             if attempt==29:raise
@@ -62,20 +62,20 @@ if __name__=="__main__":
     check("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" not in str(reply),"infohash leaked")
     check("RAW PRIVATE SYNTHETIC NAME" not in str(reply),"raw local torrent name leaked")
     print("PASS: actual BCE Go binary queried synthetic GraphQL read-only; no hash leaked")
-    unauth, _=bce("fixture-source-one",auth=False)
+    unauth, _=bce("fictional source one",auth=False)
     check(unauth==401,"BCE Basic Auth bypass")
     print("PASS: actual BCE endpoint requires inherited Basic Auth")
     wait_searx_ready()
     print("PASS: SearXNG readiness checked before first synthetic search")
-    for term in ("fixture-source-one","ตารางแฮชแบบกระจาย","ＭＩＤＶ-００７"):
+    for term in ("fictional source one","ตารางแฮชแบบกระจาย","ＭＩＤＶ ００７"):
         state,got=get_searx(term)
         check(state==200 and len(got.get("results",[]))==1,"SearXNG lost real BCE hit: "+term)
         check(got["results"][0]["title"]=="Open local Bitmagnet results in BCE" and "bounded local search: 1." in got["results"][0]["content"],"SearXNG lost the workbench summary")
     print("PASS: official SearXNG engine retrieves real BCE JSON for EN/TH/fullwidth")
-    state,empty=get_searx("fixture-no-result")
-    check(state==200 and empty.get("results")==[],"genuine no-result became success hit")
+    state,empty=get_searx("fictional no result")
+    check(state==200 and empty.get("results")==[] and not empty.get("unresponsive_engines"),"genuine no-result became success hit")
     print("PASS: clean GraphQL empty remains SearXNG empty")
-    for term in ("simulate-503","simulate-malformed-200"):
+    for term in ("simulate 503","simulate malformed 200"):
         code,reply=bce(term)
         check(code==503 and "results" not in reply,"BCE misrepresented backend failure")
         state,result=get_searx(term)

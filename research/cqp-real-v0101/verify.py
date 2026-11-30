@@ -84,7 +84,7 @@ def main():
     assert code==200 and len(doc['results'])==1, (code,doc)
     assert doc['results'][0]['title']=='Open local Bitmagnet results in BCE'
     assert 'bounded local search: 2.' in doc['results'][0]['content']
-    code,empty=searx('BCE-no-match-control-9999')
+    code,empty=searx('BCE fictional unmatched control 9999')
     assert code==200 and empty['results']==[] and not empty.get('unresponsive_engines'),(code,empty)
     print('PASS: SearXNG !bm aggregates 2 genuine indexed synthetic candidates; true-empty remains true empty')
     # Stop the disposable upstream app; no automatic external engine fallback.

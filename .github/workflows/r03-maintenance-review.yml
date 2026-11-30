@@ -93,3 +93,26 @@ jobs:
             build/playwright-crossbrowser-report
           if-no-files-found: ignore
           retention-days: 14
+  cqp-workcells:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify exact source and both normal build callers
+        env:
+          PYTHONPYCACHEPREFIX: ${{ runner.temp }}/r03-maintenance-pycache
+        run: |
+          set -o pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git show -s --format='SOURCE=%H TREE=%T' HEAD
+          bash research/cqp-e2e/run-e2e.sh 2>&1 | tee "$RUNNER_TEMP/cqp-mock-workcell.log"
+          bash research/cqp-real-v0101/run-real.sh 2>&1 | tee "$RUNNER_TEMP/cqp-real-workcell.log"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r03-maintenance-cqp-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/cqp-*.log
+          if-no-files-found: ignore
+          retention-days: 14

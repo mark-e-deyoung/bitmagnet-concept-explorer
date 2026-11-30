@@ -17,11 +17,11 @@ class Handler(BaseHTTPRequestHandler):
             print("GRAPHQL_FIXTURE_REQUEST size="+str(len(q)),flush=True)
         except (ValueError,KeyError,TypeError,json.JSONDecodeError):
             self.send_data(422,{"error":"synthetic-invalid"});return
-        if q=="simulate-503":
+        if q=="simulate 503":
             self.send_data(503,{"error":"synthetic-upstream-refusal"});return
-        if q=="simulate-malformed-200":
+        if q=="simulate malformed 200":
             self.send_data(200,{"data":{"torrentContent":{"search":{"not_items":[]}}}});return
-        if q=="fixture-no-result":
+        if q=="fictional no result":
             items=[]
         else:
             items=[{"title":"CQP SYNTHETIC METADATA: "+q,
