@@ -1,0 +1,41 @@
+name: Direct source Tika R3
+on:
+  pull_request:
+    paths:
+      - 'research/direct-source-bakeoff/r3/**'
+      - '.github/workflows/direct-source-tika-r3.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tika:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Acquire versioned Tika artifact
+        run: |
+          set -eu
+          mkdir -p /tmp/tika-evidence
+          base=https://archive.apache.org/dist/tika/3.2.3
+          curl -fSL --max-time 120 "$base/tika-app-3.2.3.jar" -o /tmp/tika-app.jar
+          curl -fSL --max-time 30 "$base/tika-app-3.2.3.jar.sha512" -o /tmp/tika-evidence/upstream.sha512
+          expected=$(awk '{print $1}' /tmp/tika-evidence/upstream.sha512)
+          printf '%s  /tmp/tika-app.jar\n' "$expected" | sha512sum -c -
+          sha512sum /tmp/tika-app.jar > /tmp/tika-evidence/download.sha512
+          stat -c %s /tmp/tika-app.jar > /tmp/tika-evidence/jar-bytes.txt
+          java -version > /tmp/tika-evidence/java.txt 2>&1
+          git rev-parse HEAD > /tmp/tika-evidence/source.txt
+      - name: Execute document extraction oracle
+        run: |
+          set -o pipefail
+          /usr/bin/time -v -o /tmp/tika-evidence/resources.txt python3 research/direct-source-bakeoff/r3/tika.py /tmp/tika-app.jar | tee /tmp/tika-evidence/report.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: tika-r3
+          path: /tmp/tika-evidence
+          retention-days: 14
