@@ -1,0 +1,95 @@
+name: R03 maintenance packaging review
+on:
+  push:
+    branches: [qualification/r03-maintenance-7274343621]
+permissions:
+  contents: read
+jobs:
+  foundry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify exact checked out review source
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git show -s --format='SOURCE=%H TREE=%T' HEAD
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: truenas/apps
+          ref: 77058ecb5b28199f35150912cacb13283a6fb244
+          persist-credentials: false
+          path: truenas-apps
+      - name: Existing Foundry ladder and rollback simulation
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          set -o pipefail
+          python3 -m unittest discover -s scripts/release -p 'test_*.py' -v
+          bash scripts/foundry/disposable-truenas-lifecycle.sh 2>&1 | tee "$RUNNER_TEMP/r03-foundry.log"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r03-maintenance-foundry-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/r03-foundry.log
+            ${{ runner.temp }}/bce-foundry-lifecycle/*.json
+            ${{ runner.temp }}/bce-foundry-lifecycle/rendered-docker-compose.yaml
+          if-no-files-found: ignore
+          retention-days: 14
+  oci-export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify exact checked out review source
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git show -s --format='SOURCE=%H TREE=%T' HEAD
+      - name: Export and verify exact research OCI
+        run: bash research/cqp-oci/export-oci.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r03-maintenance-oci-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/cqp-candidate-oci/
+          if-no-files-found: ignore
+          retention-days: 14
+  locked-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify exact checked out review source
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git show -s --format='SOURCE=%H TREE=%T' HEAD
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22.23.4"
+      - name: Locked dependency installation and cross-engine browser checks
+        env:
+          CI: "1"
+        run: |
+          sha256sum package-lock.json
+          npm ci --ignore-scripts --no-audit --no-fund
+          git diff --exit-code -- package-lock.json
+          npx playwright install --with-deps chromium firefox webkit
+          npm run ux:manifest-check
+          npm run ux:crossbrowser
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r03-maintenance-browser-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            package-lock.json
+            build/playwright-crossbrowser-results
+            build/playwright-crossbrowser-report
+          if-no-files-found: ignore
+          retention-days: 14

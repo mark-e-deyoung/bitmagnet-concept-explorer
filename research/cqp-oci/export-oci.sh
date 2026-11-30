@@ -5,6 +5,7 @@ cd "$(dirname "$0")/../.."
 : "${RUNNER_TEMP:=/tmp}"
 SOURCE="$(git rev-parse HEAD)"
 TREE="$(git rev-parse HEAD^{tree})"
+VERSION="$(cat VERSION)"
 CONTAINERFILE_BLOB="$(git hash-object Containerfile)"
 IMAGE="cqp-local-bce:src-${SOURCE:0:12}"
 OUT="$RUNNER_TEMP/cqp-candidate-oci"
@@ -28,13 +29,14 @@ mkdir -p "$TMP/src"
 git archive --format=tar "$SOURCE" | tar -xf - -C "$TMP/src"
 test "$(git hash-object "$TMP/src/Containerfile")" = "$CONTAINERFILE_BLOB"
 echo "CQP_OCI_SOURCE=$SOURCE TREE=$TREE CONTAINERFILE_BLOB=$CONTAINERFILE_BLOB"
-docker build --file "$TMP/src/Containerfile" --build-arg SOURCE_REVISION="$SOURCE" -t "$IMAGE" "$TMP/src"
+docker build --file "$TMP/src/Containerfile" --build-arg RELEASE_VERSION="$VERSION" --build-arg SOURCE_REVISION="$SOURCE" -t "$IMAGE" "$TMP/src"
 docker image inspect "$IMAGE" >"$OUT/image-inspect.json"
 USER="$(docker image inspect "$IMAGE" --format '{{.Config.User}}')"
 ENTRY="$(docker image inspect "$IMAGE" --format '{{json .Config.Entrypoint}}')"
 LABEL="$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
+VERSION_LABEL="$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.version"}}')"
 ID="$(docker image inspect "$IMAGE" --format '{{.Id}}')"
-if [ "$USER" != '65532:65532' ] || [ "$ENTRY" != '["/bce"]' ] || [ "$LABEL" != "$SOURCE" ]; then
+if [ "$USER" != '65532:65532' ] || [ "$ENTRY" != '["/bce"]' ] || [ "$LABEL" != "$SOURCE" || "$VERSION_LABEL" != "$VERSION" ]; then
   echo 'Candidate OCI source/user/entrypoint identity mismatch' >&2
   exit 1
 fi
@@ -59,7 +61,7 @@ printf 'PASS: actual source-built BCE OCI with zero network and read-only rootfs
 
 docker save -o "$OUT/bce-cqp-candidate-image.tar" "$IMAGE"
 sha256sum "$OUT/bce-cqp-candidate-image.tar" >"$OUT/SHA256SUMS"
-SOURCE_SHA="$SOURCE" SOURCE_TREE="$TREE" SOURCE_CONTAINERFILE="$CONTAINERFILE_BLOB" \
+SOURCE_SHA="$SOURCE" SOURCE_TREE="$TREE" RELEASE_VERSION="$VERSION" SOURCE_CONTAINERFILE="$CONTAINERFILE_BLOB" \
 IMAGE_NAME="$IMAGE" IMAGE_ID="$ID" IMAGE_USER="$USER" IMAGE_ENTRY="$ENTRY" \
 python3 - "$OUT" <<'PY'
 import hashlib, json, os, pathlib, sys
@@ -69,6 +71,7 @@ manifest={
  'stage':'research-only-not-released-not-admitted',
  'source_sha':os.environ['SOURCE_SHA'],
  'source_tree':os.environ['SOURCE_TREE'],
+ 'version':os.environ['RELEASE_VERSION'],
  'containerfile_blob':os.environ['SOURCE_CONTAINERFILE'],
  'image_name':os.environ['IMAGE_NAME'],
  'image_config_id':os.environ['IMAGE_ID'],

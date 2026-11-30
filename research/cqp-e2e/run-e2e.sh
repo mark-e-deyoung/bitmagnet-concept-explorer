@@ -23,7 +23,7 @@ python3 -m unittest discover -s research/cqp-e2e -p "test_*.py" -v
 
 docker pull "$SEARX"
 # The actual BCE app container is assembled from the immutable checked-out PR head.
-docker build --file Containerfile --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" -t "$BCE" .
+docker build --file Containerfile --build-arg RELEASE_VERSION="$(cat VERSION)" --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" -t "$BCE" .
 docker image inspect "$BCE" --format 'qualified_BCE_image_id={{.Id}}'
 docker network create --internal cqp-bce-private-rdte
 

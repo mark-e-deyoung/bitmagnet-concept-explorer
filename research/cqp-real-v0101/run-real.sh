@@ -61,7 +61,7 @@ BM_IP="$(docker inspect "$BM" --format '{{range .NetworkSettings.Networks}}{{.IP
 case "$BM_IP" in 172.*|10.*|192.168.*) ;; *) echo 'Bitmagnet has no private address' >&2; exit 1;; esac
 
 # Build exactly the checked-out PR head, including root unit tests/vet.
-docker build -f Containerfile --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" -t "$BCE_IMAGE" .
+docker build -f Containerfile --build-arg RELEASE_VERSION="$(cat VERSION)" --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" -t "$BCE_IMAGE" .
 printf 'CQP_BCE_IMAGE_ID=%s\n' "$(docker image inspect "$BCE_IMAGE" --format '{{.Id}}')"
 
 docker run -d --name "$BCE" --network "$NETWORK" --read-only \
