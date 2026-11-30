@@ -241,6 +241,31 @@ code{font-family:ui-monospace,Consolas,monospace}
  .graph-link{stroke:CanvasText}
  .viz-dot{forced-color-adjust:auto}
 }
+
+/* Narrow-screen review proposal: preserve native controls and evidence text,
+   but reduce spacing before the first search field. Desktop unchanged. */
+@media(max-width:520px){
+ .site-nav{gap:.35rem;padding-block:.35rem}
+ .product-brand{gap:.45rem}
+ .product-mark{width:34px;height:34px;border-radius:9px}
+ .product-mark svg{width:25px;height:25px}
+ .nav-cluster{gap:.2rem}
+ .primary-nav{gap:.08rem}
+ .primary-nav a{padding:.3rem .42rem;font-size:.88rem}
+ .theme-picker{gap:.12rem}
+ .theme-picker legend{padding:.2rem .25rem}
+ .hero{padding-block:.8rem .65rem;gap:.5rem}
+ .hero h1{font-size:clamp(1.55rem,6vw,1.85rem);margin:.2rem 0 .35rem}
+ .hero .lead{font-size:.95rem;line-height:1.4;margin:.35rem 0 .45rem}
+ .trust-strip{margin:.55rem 0 0;gap:.15rem .65rem}
+ .trust-strip span{font-size:.75rem}
+ #search.section-card{padding:13px}
+ #search .section-kicker{margin-bottom:.25rem}
+ #search h2{margin-bottom:.35rem}
+ #search .section-intro{margin:.35rem 0 .55rem;line-height:1.4}
+ #mode{margin:.35rem 0 .5rem;padding:.55rem .65rem}
+ #search .search-primary label{margin:.45rem 0 .25rem}
+}
 </style></head><body>
 <a class="skip-link" href="#main-content">Skip to main content</a>
 <header class="site-header">
