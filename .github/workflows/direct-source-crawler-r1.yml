@@ -1,0 +1,78 @@
+name: Direct source crawler R1
+on:
+  pull_request:
+    paths:
+      - 'research/direct-source-bakeoff/r1/**'
+      - '.github/workflows/direct-source-crawler-r1.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  crawler:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [scrapy, colly]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        if: matrix.tool == 'colly'
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - name: Prepare tool and record dependencies
+        working-directory: research/direct-source-bakeoff/r1
+        env:
+          TOOL: ${{ matrix.tool }}
+        run: |
+          set -eu
+          mkdir -p /tmp/r1-evidence
+          git rev-parse HEAD > /tmp/r1-evidence/source.txt
+          uname -a > /tmp/r1-evidence/runner.txt
+          lscpu >> /tmp/r1-evidence/runner.txt
+          free -m >> /tmp/r1-evidence/runner.txt
+          if [ "$TOOL" = scrapy ]; then
+            python3 -m venv /tmp/r1-venv
+            /tmp/r1-venv/bin/pip install 'Scrapy==2.13.4' 'Twisted==25.5.0'
+            /tmp/r1-venv/bin/pip freeze > /tmp/r1-evidence/dependencies.txt
+          else
+            cd colly
+            go mod tidy
+            go list -m all > /tmp/r1-evidence/dependencies.txt
+            cp go.sum /tmp/r1-evidence/
+            go build -o /tmp/r1-colly .
+          fi
+      - name: Execute bounded local crawl
+        working-directory: research/direct-source-bakeoff/r1
+        env:
+          TOOL: ${{ matrix.tool }}
+        run: |
+          set -eu
+          python3 site.py 18765 > /tmp/r1-evidence/requests.jsonl &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 50); do
+            if python3 -c 'import socket; socket.create_connection(("127.0.0.1",18765),.1).close()'; then break; fi
+            sleep .1
+          done
+          export NO_PROXY=127.0.0.1,localhost
+          export no_proxy=$NO_PROXY
+          unset HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy
+          if [ "$TOOL" = scrapy ]; then
+            /usr/bin/time -v -o /tmp/r1-evidence/resources.txt timeout 30 /tmp/r1-venv/bin/python scrape.py http://127.0.0.1:18765/
+          else
+            /usr/bin/time -v -o /tmp/r1-evidence/resources.txt timeout 30 /tmp/r1-colly http://127.0.0.1:18765/
+          fi
+          set -o pipefail
+          python3 check.py /tmp/r1-evidence/requests.jsonl | tee /tmp/r1-evidence/report.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: crawler-r1-${{ matrix.tool }}
+          path: /tmp/r1-evidence
+          retention-days: 14
