@@ -150,7 +150,6 @@ test('advanced search options serialize exact request payload and reject unpushe
  await page.locator('#minseeders').fill('5');
  await page.locator('#minleechers').fill('2');
  await page.locator('#adult').selectOption('no');
- await page.locator('#advanced-settings > summary').click();
  await page.locator('#sort').selectOption('seeders_desc');
  await page.locator('#group').selectOption('media_type');
  await page.locator('#web').check();
@@ -273,6 +272,8 @@ test('multilingual sweep planning, bounded execution, budget limits, and consent
  await page.locator('#sweep-metadata-term').fill('Fictional Actor');
  await page.locator('#sweep-inspect-files').check();
  await page.locator('#sweep-file-limit').fill('2');
+ await page.locator('#advanced-settings > summary').click();
+ await expect(page.locator('#advanced-settings')).toHaveAttribute('open','');
  await page.locator('#sort').selectOption('seeders_desc');
  await page.locator('#group').selectOption('concept');
  await page.locator('#minseeders').fill('1');
