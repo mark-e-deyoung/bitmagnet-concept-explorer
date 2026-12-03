@@ -32,6 +32,9 @@ async function test(mode){
   await page.waitForSelector('#concept-list button',{timeout:12000});
   await flow.startTimespan({stepName:'Explore concept then query and inspect source facets'});
   await page.click('#concept-list button:last-child');
+  await page.click('#concept-prepare');
+  await page.click('#concept-visual > summary');
+  await page.click('#observed-visual > summary');
   await page.focus('#query');
   await page.click('#submit');
   await page.waitForFunction(()=>document.querySelector('#status')?.textContent?.includes('Unique observed: 2'),

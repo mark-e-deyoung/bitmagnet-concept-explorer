@@ -307,6 +307,10 @@ section,fieldset,form{min-width:0}
 
 /* R2: submit moves to the result workspace; the submitted context is immutable. */
 .results-header{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin-bottom:.3rem}.results-header h2{margin:0}.results-header a{display:inline-flex;align-items:center;min-height:44px;font-weight:650}.request-context{margin:.25rem 0 .4rem;color:var(--subtle);overflow-wrap:anywhere;font-size:.92rem}.results-intro{margin:.2rem 0 .65rem;font-size:.88rem}#results-heading{scroll-margin-top:.75rem}#results .status-banner{margin:.5rem 0}.track-picker{margin:.5rem 0}.track-picker label{font-size:.92rem}@media(max-width:520px){.results-header{gap:.3rem}.results-header h2{font-size:1.35rem}.results-intro{font-size:.82rem}.track-picker{padding:.35rem .5rem}.track-picker label{font-size:.88rem}}
+
+/* R3 native text-first concept inspection. Visual maps remain optional. */
+#concept-list,#observed-list{display:flex;flex-wrap:wrap;gap:.45rem;margin:.5rem 0 1rem}#concept-list button,#observed-list button{min-height:44px;max-width:100%;overflow-wrap:anywhere;text-align:start}#concept-list button[aria-pressed=true],#observed-list button[aria-pressed=true]{background:var(--raised);outline:2px solid var(--strong);outline-offset:-2px}#concept-list button:focus-visible,#observed-list button:focus-visible{outline:3px solid var(--focus);outline-offset:3px}#concept-detail,#concept-filter-status,#observed-selection{overflow-wrap:anywhere}#concept-relations ul,#concept-lexemes ul{padding-inline-start:1.35rem;overflow-wrap:anywhere}#concept-relations h4,#concept-lexemes h4{margin:.75rem 0 .25rem}.panel h3{margin:1rem 0 .4rem}#concept-prepare{min-height:44px;text-align:start}#concept-visual,#observed-visual{margin-top:1rem}
+@media(forced-colors:active){#concept-list button[aria-pressed=true],#observed-list button[aria-pressed=true]{border:2px solid Highlight}#concept-list button:focus-visible,#observed-list button:focus-visible{outline:3px solid Highlight;outline-offset:3px}}
 </style></head><body>
 <a class="skip-link" href="#main-content">Skip to main content</a>
 <header class="site-header">
@@ -368,27 +372,34 @@ section,fieldset,form{min-width:0}
 <section class="panel" aria-labelledby="concept-title" data-result-track="concept"><h3 id="concept-title">Expanded-only matches</h3><p class="helper">Found through optional experimental expansions.</p><div id="concept">Run a search to see expanded-term matches.</div></section>
 </div></section>
 <section class="panel section-space" id="external-evidence"><h2>Separate SearXNG observations</h2><p class="section-intro">External results remain separate from indexed Bitmagnet evidence and require explicit opt-in.</p><div id="external">Not requested.</div></section>
-<section id="concepts" class="panel section-space"><h2>Explore related concepts</h2><p class="helper">Pinned CPE projection preview; select a concept to inspect or stage search terms.</p><p id="graph-status" class="note">Checking configured concept projection…</p>
-<p><label><input type="checkbox" id="use-concept" style="width:auto"> Include the selected concept's pinned preview lexicalizations in the next query (explicit opt-in)</label></p><label for="concept-filter">Find a concept</label><input id="concept-filter" placeholder="Search concept labels and aliases">
-<ul class="viz-key" aria-label="Concept map legend"><li><span class="viz-dot selected" aria-hidden="true"></span>Selected preview concept</li><li><span class="viz-dot" aria-hidden="true"></span>Other preview concept</li></ul>
-<p class="viz-help">When available, navigate the diagram with Tab and Enter. At narrow widths, scroll sideways or use the accessible concept buttons below. Preview relationships are not accepted CPE facts.</p>
-<div class="viz-scroller" tabindex="0" role="region" aria-label="Scrollable provisional concept diagram"><svg id="concept-graph" class="graph" viewBox="0 0 700 350" role="group" aria-label="Interactive provisional concept relationships"></svg></div>
-<p id="concept-detail" aria-live="polite"></p>
+<section id="concepts" class="panel section-space" aria-labelledby="concept-heading"><h2 id="concept-heading">Explore related concepts</h2><p class="helper">Browse the pinned CPE preview. Inspecting a concept does not change your search.</p><p id="graph-status" class="note" role="status">Checking configured concept projection…</p>
+<label for="concept-filter">Find a concept</label><input id="concept-filter" dir="auto" placeholder="Search concept labels and aliases" aria-describedby="concept-filter-status">
+<p id="concept-filter-status" role="status">Waiting for the catalog.</p>
+<h3>Concepts</h3><div id="concept-list" class="concept-buttons" role="group" aria-label="Accessible concept selector"></div>
+<h3>Selected concept</h3><p id="concept-detail" role="status" aria-atomic="true"></p><div id="concept-lexemes"></div><div id="concept-relations"></div>
+<p class="helper">Use this concept to replace the pending phrase and expansion terms. No search runs until you submit.</p>
+<button type="button" id="concept-prepare" disabled>Prepare search from selected concept</button>
+<p><label><input type="checkbox" id="use-concept" style="width:auto"> Include the selected concept's pinned preview lexicalizations in the next query (explicit opt-in)</label></p>
 <div aria-label="Concept branch actions">
  <label><input id="concept-descendants" type="checkbox" style="width:auto"> Include narrower descendants</label>
  <button id="concept-add-expansion" type="button" disabled>Add to search expansion</button>
  <button id="concept-add-include" type="button" disabled>Include in sweep results</button>
  <button id="concept-add-exclude" type="button" disabled>Exclude from sweep results</button>
  <p id="concept-branch-status" role="status"></p>
-</div><div id="concept-list" class="concept-buttons" role="group" aria-label="Accessible concept selector"></div></section>
+</div>
+<details class="advanced" id="concept-visual"><summary>Show visual relationship map (optional)</summary>
+<ul class="viz-key" aria-label="Concept map legend"><li><span class="viz-dot selected" aria-hidden="true"></span>Selected preview concept</li><li><span class="viz-dot" aria-hidden="true"></span>Other preview concept</li></ul>
+<p class="viz-help">The diagram is optional. The native concept buttons and relationship list above provide the text route. Preview relationships are not accepted CPE facts.</p>
+<div class="viz-scroller" tabindex="0" role="region" aria-label="Scrollable provisional concept diagram"><svg id="concept-graph" class="graph" viewBox="0 0 700 350" role="group" aria-label="Interactive provisional concept relationships"></svg></div></details></section>
 <section id="observations" class="panel section-space" aria-labelledby="observed-title"><h2 id="observed-title">Inspect concepts found in these results</h2>
 <p class="note">These are title-lexical evidence candidates from this query's bounded results, not the CPE ontology's related concepts or validated semantic classifications.</p>
-<p id="observed-status" aria-live="polite">Run a search to derive a separate observed graph.</p>
+<p id="observed-status" role="status">Run a search to derive a separate observed graph.</p>
+<h3>Observed candidates</h3><div id="observed-list" class="concept-buttons" role="group" aria-label="Concept evidence selectors"></div>
+<p id="observed-selection" role="status" aria-atomic="true"></p><div id="observed-items"></div>
+<details class="advanced" id="observed-visual"><summary>Show visual evidence map (optional)</summary>
 <ul class="viz-key" aria-label="Observed evidence diagram legend"><li><span class="viz-dot observed" aria-hidden="true"></span>Title-lexical candidate</li><li><span class="viz-dot selected" aria-hidden="true"></span>Selected evidence</li></ul>
-<p class="viz-help">Observed nodes are title-lexical candidates, not semantic classifications. Inspect using the graph or native evidence-selection buttons.</p>
-<div class="viz-scroller" tabindex="0" role="region" aria-label="Scrollable observed evidence diagram"><svg id="observed-graph" class="graph" viewBox="0 0 700 340" role="group" aria-label="Interactive observed title-lexical evidence"></svg></div>
-<div id="observed-list" class="concept-buttons" role="group" aria-label="Concept evidence selectors"></div>
-<div id="observed-items" aria-live="polite"></div></section>
+<p class="viz-help">The native evidence-selection buttons above provide an alternative to the diagram.</p>
+<div class="viz-scroller" tabindex="0" role="region" aria-label="Scrollable observed evidence diagram"><svg id="observed-graph" class="graph" viewBox="0 0 700 340" role="group" aria-label="Interactive observed title-lexical evidence"></svg></div></details></section>
 <section id="facets" class="panel" aria-labelledby="native-facet-title"><h2 id="native-facet-title">Native Bitmagnet corpus metadata facets</h2>
 <p>Optional native database aggregation. Counts can be estimates; these are not accepted CPE concepts.</p>
 <button type="button" id="native-facet-button">Load native corpus-side counts</button><p id="native-facet-status" aria-live="polite">Not requested.</p><div id="native-facet-data"></div></section>
@@ -426,7 +437,7 @@ function displayItems(id,items){
  if(items.length===0){node.textContent='No observed results in this bounded query.';return;}
  for(const x of items){
   const article=document.createElement('article');article.className='item';
-  const title=document.createElement('strong');title.textContent=x.title||'(untitled)';article.append(title);
+  const title=document.createElement('strong');title.textContent=x.title||'(untitled)';title.dir='auto';article.append(title);
   const details=document.createElement('dl');details.className='metadata-list';
   function datum(name,value){
    const pair=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');
@@ -463,7 +474,7 @@ function displayItems(id,items){
 }
 function clearQueryEvidence(message){
  observedToken++;facetToken++;sweepToken++;limitsToken++;sweepDisplayToken++;
- for(const id of ['direct','concept','overlap','external','details','observed-graph','observed-list','observed-items','observed-status','native-facet-data','native-facet-status','sweep-details','sweep-status','sweep-file-evidence']){
+ for(const id of ['direct','concept','overlap','external','details','observed-graph','observed-list','observed-items','observed-selection','observed-status','native-facet-data','native-facet-status','sweep-details','sweep-status','sweep-file-evidence']){
   const node=$(id);node.replaceChildren();node.textContent=message;node.setAttribute?.('data-ui-state','idle');
  }
 }
@@ -514,7 +525,7 @@ const ns='http://www.w3.org/2000/svg';
 let observedToken=0;
 async function renderObservedGraph(rows){
  const token=++observedToken,graph=$('observed-graph'),list=$('observed-list'),items=$('observed-items'),status=$('observed-status');
- graph.replaceChildren();list.replaceChildren();items.replaceChildren();
+ graph.replaceChildren();list.replaceChildren();items.replaceChildren();$('observed-selection').textContent='';
  if(!rows.length){status.textContent='No returned records for an observed concept graph. This does not prove concept absence.';return;}
  const subset=rows.slice(0,200);
  status.textContent='Projecting lexical evidence from '+subset.length+' supplied results…';
@@ -538,7 +549,7 @@ async function renderObservedGraph(rows){
   list.querySelectorAll('button').forEach(el=>{
    el.setAttribute('aria-pressed',String(el.dataset.conceptId===node.id));
   });
-  const h=document.createElement('h3');h.textContent=node.label+' — '+node.distinct_returned_torrents+' distinct returned torrents';items.append(h);
+  const h=document.createElement('h3');h.textContent=node.label+' — '+node.distinct_returned_torrents+' distinct returned torrents';h.dir='auto';items.append(h);$('observed-selection').textContent='Selected evidence: '+node.label+' · '+node.distinct_returned_torrents+' distinct returned records.';
    const evidence=edges.filter(e=>e.concept_id===node.id);
    for(const e of evidence.slice(0,30)){
     const rec=subset.find(x=>x.info_hash===e.info_hash);if(!rec)continue;
@@ -574,7 +585,7 @@ async function renderObservedGraph(rows){
   });
   for(const node of concepts){
    const btn=document.createElement('button');btn.type='button';
-   btn.textContent=node.label+' ('+node.distinct_returned_torrents+')';btn.dataset.conceptId=node.id;btn.setAttribute('aria-pressed','false');btn.addEventListener('click',()=>inspect(node));list.append(btn);
+   btn.textContent=node.label+' ('+node.distinct_returned_torrents+')';btn.dir='auto';btn.dataset.conceptId=node.id;btn.setAttribute('aria-pressed','false');btn.addEventListener('click',()=>inspect(node));list.append(btn);
   }
   inspect(concepts[0]);
   if(concepts.length>selected.length)status.textContent+=' · Diagram shows first 16; all available as buttons';
@@ -670,35 +681,74 @@ for(const [button,destination] of [
  ['concept-add-expansion','concept-expansion-ids'],['concept-add-include','sweep-include-concepts'],
  ['concept-add-exclude','sweep-exclude-concepts']
 ])$(button).addEventListener('click',()=>stageConceptBranch(destination));
+function resetConceptConsent(){
+ $('web').checked=false;
+ $('sweep-web').checked=false;
+ $('sweep-consent').checked=false;
+}
+function prepareSelectedConcept(){
+ if(!focusConcept)return;
+ $('query').value=focusConcept.label;
+ $('terms').value=(focusConcept.lexicalizations||[]).filter(x=>x.term&&x.term!==focusConcept.label).slice(0,31).map(x=>x.term).join('\n');
+ resetConceptConsent();
+ $('concept-branch-status').textContent='Pending search prepared. External search is off. No query was executed.';
+ const input=$('query');input.focus({preventScroll:true});$('search').scrollIntoView({block:'start',behavior:'instant'});
+}
+$('concept-prepare').addEventListener('click',prepareSelectedConcept);
+function renderConceptText(){
+ const n=focusConcept,lexemes=$('concept-lexemes'),relations=$('concept-relations');
+ lexemes.replaceChildren();relations.replaceChildren();
+ if(!n||!conceptCatalog)return;
+ const addList=(parent,heading,values,makeItem)=>{
+  const label=document.createElement('h4');label.textContent=heading;parent.append(label);
+  if(!values.length){const p=document.createElement('p');p.textContent='None shown in this preview.';parent.append(p);return;}
+  const ul=document.createElement('ul');
+  values.forEach(value=>{const li=document.createElement('li');makeItem(li,value);ul.append(li);});
+  parent.append(ul);
+ };
+ addList(lexemes,'Lexical forms',n.lexicalizations||[],(li,x)=>{
+  const span=document.createElement('span');span.textContent=x.term||'';span.dir='auto';
+  if(typeof x.language==='string'&&/^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/.test(x.language))span.lang=x.language;
+  li.append(span,document.createTextNode(' ('+(x.language||'unknown language')+')'));
+ });
+ const labels=new Map(conceptCatalog.concepts.map(node=>[node.id,node.label]));
+ const outgoing=(n.relations||[]).map(r=>[n.label,r.predicate,labels.get(r.target_id)||r.target_id]);
+ const incoming=conceptCatalog.concepts.flatMap(node=>(node.relations||[]).filter(r=>r.target_id===n.id&&node.id!==n.id).map(r=>[node.label,r.predicate,n.label]));
+ addList(relations,'Directed relationships (preview only)',[...outgoing,...incoming],(li,r)=>{
+  li.dir='auto';li.textContent=r[0]+' — '+r[1]+' — '+r[2];
+ });
+}
+function renderConceptList(){
+ const list=$('concept-list');list.replaceChildren();if(!conceptCatalog||!focusConcept)return;
+ const all=conceptCatalog.concepts,query=$('concept-filter').value.trim().toLocaleLowerCase();
+ const connected=new Set([focusConcept.id]);
+ for(const rel of focusConcept.relations||[])connected.add(rel.target_id);
+ for(const n of all)if((n.relations||[]).some(e=>e.target_id===focusConcept.id))connected.add(n.id);
+ const candidates=query?all.filter(n=>n.label.toLocaleLowerCase().includes(query)||(n.lexicalizations||[]).some(x=>(x.term||'').toLocaleLowerCase().includes(query))):all.filter(n=>connected.has(n.id));
+ const shown=candidates.slice(0,50);
+ $('concept-filter-status').textContent=candidates.length?('Showing '+shown.length+' of '+candidates.length+(query?' matching concepts.':' connected concepts.')+(shown.length<candidates.length?' Refine the concept finder for more.':'')):'No matching concept labels or aliases. Selected concept is unchanged.';
+ for(const n of shown){
+  const btn=document.createElement('button');btn.type='button';btn.textContent=n.label;btn.dir='auto';btn.dataset.conceptId=n.id;
+  btn.setAttribute('aria-pressed',String(n.id===focusConcept.id));btn.addEventListener('click',()=>chooseConcept(n.id,'list'));list.append(btn);
+ }
+}
 function chooseConcept(id,focusOrigin){
  if(!conceptCatalog)return;
- focusConcept=conceptCatalog.concepts.find(n=>n.id===id)||null;if(!focusConcept)return;
- const n=focusConcept;
- const labels=new Map(conceptCatalog.concepts.map(node=>[node.id,node.label]));
- const outgoing=(n.relations||[]).map(r=>r.predicate+' → '+(labels.get(r.target_id)||r.target_id));
- const incoming=conceptCatalog.concepts.flatMap(node=>(node.relations||[])
-  .filter(r=>r.target_id===n.id).map(r=>node.label+' → '+r.predicate));
- const relationText=[...outgoing,...incoming].join(', ')||'none shown';
- for(const id of ['concept-add-expansion','concept-add-include','concept-add-exclude'])$(id).disabled=false;
- $('concept-detail').textContent='Selected provisional concept: '+n.label+' — '+(n.definition||'No description')+' · '+n.id+' · relations: '+relationText+(focusOrigin==='initial'?' · Browse or select a concept to prepare a search.':' · Search input has been prepared but no query was executed.');
- if(focusOrigin!=='initial'){
- $('query').value=n.label;
- $('terms').value=(n.lexicalizations||[]).filter(x=>x.term&&x.term!==n.label).slice(0,31).map(x=>x.term).join('\n');
- }
- renderConceptMap();
- // Rendering replaces SVG groups and selector buttons. Restore the exact
- // keyboard/pointer selection target so another Tab/Enter can continue the
- // same workflow; catalog/filter programmatic updates do not steal focus.
+ const next=conceptCatalog.concepts.find(n=>n.id===id);if(!next)return;
+ if(focusConcept&&focusConcept.id!==id&&$('use-concept').checked){$('use-concept').checked=false;resetConceptConsent();}
+ focusConcept=next;
+ for(const id of ['concept-prepare','concept-add-expansion','concept-add-include','concept-add-exclude'])$(id).disabled=false;
+ $('concept-detail').textContent='Selected provisional concept: '+next.label+' — '+(next.definition||'No description')+' · '+next.id+' · Pending search unchanged.';
+ renderConceptText();renderConceptMap();renderConceptList();
+ // Restore focus only for an explicitly activated control, not a catalog load.
  if(focusOrigin==='graph'){
-  Array.from($('concept-graph').querySelectorAll('.graph-node'))
-   .find(el=>el.getAttribute('data-id')===id)?.focus();
+  Array.from($('concept-graph').querySelectorAll('.graph-node')).find(el=>el.getAttribute('data-id')===id)?.focus();
  }else if(focusOrigin==='list'){
-  Array.from($('concept-list').querySelectorAll('button'))
-   .find(el=>el.dataset.conceptId===id)?.focus();
+  Array.from($('concept-list').querySelectorAll('button')).find(el=>el.dataset.conceptId===id)?.focus();
  }
 }
 function renderConceptMap(){
- const graph=$('concept-graph'),list=$('concept-list');graph.replaceChildren();list.replaceChildren();
+ const graph=$('concept-graph');graph.replaceChildren();
  if(!conceptCatalog||!focusConcept)return;
  const all=conceptCatalog.concepts;
  const related=new Set([focusConcept.id]);
@@ -719,21 +769,18 @@ function renderConceptMap(){
  const label=svgElem('text',{x:p.x,y:p.y+4,'text-anchor':'middle',class:'graph-node-label'});
  label.textContent=n.label.length>16?n.label.slice(0,14)+'…':n.label;group.append(circle,label);
  group.addEventListener('click',()=>chooseConcept(n.id,'graph'));group.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();chooseConcept(n.id,'graph')}});
- graph.append(group);
- const btn=document.createElement('button');btn.type='button';btn.textContent=n.label;btn.dataset.conceptId=n.id;btn.setAttribute('aria-pressed',String(n.id===focusConcept.id));btn.addEventListener('click',()=>chooseConcept(n.id,'list'));list.append(btn);}
+ graph.append(group);}
 }
 async function loadCatalog(){
  try{const r=await fetch('/api/v1/concepts');const data=await r.json();if(!r.ok)throw Error(data.error||'projection unavailable');
  conceptCatalog=data;
  $('graph-status').textContent='Preview only · Snapshot: '+data.snapshot_id+' · Digest: '+data.digest.slice(0,22)+'… · Not verified CPE authority';
- const first=data.concepts[0];if(first)chooseConcept(first.id,'initial');else $('graph-status').textContent+=' · No concepts';
- }catch(e){ $('graph-status').textContent='No pinned concept graph available: '+e.message; }
+ const first=data.concepts[0];if(first)chooseConcept(first.id,'initial');else {$('graph-status').textContent+=' · No concepts';$('concept-filter-status').textContent='No concepts available.';}
+ }catch(e){ $('graph-status').textContent='No pinned concept graph available: '+e.message;$('concept-filter-status').textContent='Concept finder unavailable.'; }
 }
 $('concept-filter').addEventListener('input',()=>{
  if(!conceptCatalog)return;
- const q=$('concept-filter').value.toLocaleLowerCase();
- const match=conceptCatalog.concepts.find(n=>n.label.toLocaleLowerCase().includes(q)||(n.lexicalizations||[]).some(x=>x.term.toLocaleLowerCase().includes(q)));
- if(match)chooseConcept(match.id);
+ renderConceptList();
 });
 function buildSweepRequest(){
  const list=id=>$(id).value.split(',').map(value=>value.trim()).filter(Boolean);

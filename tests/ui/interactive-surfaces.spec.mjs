@@ -58,6 +58,7 @@ async function setup(page){
  });
  await page.goto('/',{waitUntil:'domcontentloaded'});
  await expect(page.locator('#concept-list button')).toHaveCount(2);
+ await page.locator('#concept-visual > summary').click();await page.locator('#observed-visual > summary').click();
 }
 async function search(page){
  await page.getByRole('textbox',{name:'Search phrase',exact:true}).fill('creative work');
