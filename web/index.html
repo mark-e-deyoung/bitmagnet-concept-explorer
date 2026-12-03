@@ -242,6 +242,68 @@ code{font-family:ui-monospace,Consolas,monospace}
  .graph-link{stroke:CanvasText}
  .viz-dot{forced-color-adjust:auto}
 }
+
+/* R1 recovery: task hierarchy, scan-friendly groups, no new retrieval behavior. */
+:root{--control-border:#778e92}
+:root[data-theme="dark"]{--control-border:#78959d}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--control-border:#78959d}}
+html{scroll-padding-top:1rem}
+@media(min-width:881px){.site-header{position:static}}
+.shell{width:min(1280px,100%);padding-inline:clamp(16px,3vw,32px)}
+.site-nav{gap:.65rem}
+.product-brand small{letter-spacing:.04em;text-transform:none;font-weight:500}
+.hero{display:block;padding-block:1.15rem .65rem}
+.hero h1{font-size:clamp(1.6rem,2.4vw,2.25rem);margin:0 0 .25rem}
+.hero .lead{max-width:none;font-size:1rem;margin:.15rem 0}
+.scope-line{font-size:.84rem;margin:.3rem 0;color:var(--subtle)}
+.section-card,.panel{border-radius:12px;box-shadow:none;padding:clamp(16px,2vw,24px)}
+.section-card{border-top:1px solid var(--line);margin-bottom:1.1rem}
+.section-space{margin-top:1.5rem}
+.search-form{display:block}
+.search-form .search-primary{max-width:none}
+.search-primary>label{margin-top:.55rem}
+.search-input-row{display:flex;gap:.65rem;align-items:stretch}
+.search-input-row input{min-width:0;flex:1}
+.search-input-row .search-actions{margin:0;flex:none}
+.search-input-row button{min-height:100%}
+.search-input-row button,.search-input-row input{border-radius:8px}
+.search-input-row button{white-space:normal}
+#mode{font-size:.85rem;padding:.45rem .7rem;margin:0 0 .45rem}
+.examples{margin-top:.35rem}
+.examples button,.hash-copy{min-height:44px}
+.quick-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem 1rem;margin-top:.7rem}
+.quick-filters label{margin:.25rem 0}
+.quick-filters>div{min-width:0}
+input:not([type=checkbox]):not([type=radio]),select,textarea,button{border-color:var(--control-border)}
+.track-picker{display:flex;flex-wrap:wrap;gap:.25rem .55rem;margin:.65rem 0;padding:.3rem .6rem;border-color:var(--line)}
+.track-picker label{display:flex;align-items:center;gap:.35rem;min-height:44px;padding:.2rem .55rem;margin:0;border-radius:6px;cursor:pointer}
+.track-picker label:has(input:checked){background:var(--raised);outline:2px solid var(--strong);outline-offset:-2px}
+.track-picker input{accent-color:var(--action);flex:none}
+[hidden]{display:none!important}
+.cols{display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem}
+.cols .panel{border-top:1px solid var(--line);padding:.9rem 1rem}
+.cols .panel h3{margin:0 0 .25rem;font-size:1.1rem}
+.cols .panel .helper{margin:.2rem 0 .55rem;font-size:.84rem}
+.item{padding:.75rem 0}
+.item strong{font-size:1.05rem}
+.metadata-list{display:flex;flex-wrap:wrap;gap:.4rem 1rem;margin:.45rem 0}
+.metadata-list>div{padding:.25rem 0;background:none;min-width:0;max-width:100%}
+.metadata-list dt{font-size:.74rem;letter-spacing:0;text-transform:none}
+.metadata-list dd{font-size:.86rem}
+.hash-row{overflow-wrap:anywhere}
+.match-reason{margin:.3rem 0}
+.status-banner,.note{overflow-wrap:anywhere}
+section,fieldset,form{min-width:0}
+@media(max-width:680px){
+ .search-input-row{flex-direction:column}
+ .search-input-row .search-actions,.search-input-row button{width:100%}
+ .quick-filters{grid-template-columns:minmax(0,1fr)}
+ .track-picker{gap:.2rem;align-items:flex-start}
+ .track-picker label{flex:1 1 124px}
+ .primary-nav a{padding:.25rem .5rem}
+}
+@media(forced-colors:active){.track-picker label:has(input:checked){outline:2px solid Highlight}}
+
 </style></head><body>
 <a class="skip-link" href="#main-content">Skip to main content</a>
 <header class="site-header">
@@ -262,45 +324,48 @@ code{font-family:ui-monospace,Consolas,monospace}
 </header>
 <main id="main-content" class="shell" tabindex="-1">
 <section class="hero" id="top" aria-labelledby="page-title">
-  <div><div class="eyebrow">Explore · compare · inspect</div>
+  <div>
     <h1 id="page-title">Find what's in the index.</h1>
-    <p class="lead">Search Bitmagnet metadata directly, compare optional concept terms, and inspect why records appeared. Every result stays an observation—not a content recommendation or accepted policy fact.</p>
-    <div class="trust-strip"><span>Read-only queries</span><span>Explicit source boundaries</span><span>Evidence before inference</span></div>
+    <p class="lead">Search indexed titles and metadata, then explore related concepts or inspect the evidence.</p>
+    <p class="scope-line">Read-only · Local index by default · No payload downloads</p>
   </div>
-  <div class="hero-signal" aria-hidden="true"><span class="route"></span><span class="route"></span><span class="route"></span><span class="junction"></span></div>
+  
 </section>
 <section id="search" class="section-card" aria-labelledby="search-heading">
-  <span class="section-kicker">01 / Start here</span><h2 id="search-heading">Search indexed metadata</h2>
-  <p class="section-intro">Enter a title, subject or phrase. The first pass checks literal records. Refinements and experimental concept expansion are optional.</p>
+  <h2 id="search-heading" class="sr-only">Search indexed metadata</h2>
   <p class="status-banner" id="mode" role="status">Checking service capabilities…</p>
-<form class="search-form" id="q">
-  <div class="search-primary"><label for="query">Search phrase</label>
-    <input id="query" required maxlength="512" autocomplete="off" aria-describedby="search-hint" placeholder="e.g. A Princess of Mars">
+<form class="search-form" id="q" role="search" aria-label="Search indexed metadata">
+  <div class="search-primary"><label for="query">Search phrase</label><div class="search-input-row">
+    <input id="query" required maxlength="512" autocomplete="off" aria-describedby="search-hint" placeholder="e.g. A Princess of Mars" dir="auto"><div class="search-actions"><button class="primary-action" type="submit" id="submit">Plan query</button></div></div>
     <small id="search-hint">Searches indexed titles and metadata; no torrent payload is downloaded.</small><div class="examples" aria-label="Example search phrases"><span>Try a phrase:</span> <button type="button" class="example-query" data-query="Fedora">Fedora</button> <button type="button" class="example-query" data-query="A Princess of Mars">A Princess of Mars</button> <button type="button" class="example-query" data-query="Ubuntu">Ubuntu</button></div>
   </div>
-  <details class="advanced" id="advanced-settings"><summary>Refine search · languages, concepts and filters</summary>
+  <div class="quick-filters" aria-label="Common search filters"><div><label for="languages">Languages (comma separated IDs)</label><input id="languages" placeholder="en, de, th"></div><div><label for="media">Bitmagnet media type</label><select id="media"><option value="">Any</option><option value="movie">Movie</option><option value="tv_show">TV show</option><option value="music">Music</option><option value="ebook">Ebook</option><option value="audiobook">Audiobook</option><option value="comic">Comic</option><option value="software">Software</option><option value="game">Game</option><option value="xxx">Adult-classified</option></select></div><div><label for="sort">Sort</label><select id="sort"><option value="info_hash">Stable identifier</option><option value="seeders_desc">Seeders high to low</option><option value="seeders_asc">Seeders low to high</option><option value="leechers_desc">Leechers high to low</option><option value="leechers_asc">Leechers low to high</option><option value="title_asc">Title A-Z</option><option value="title_desc">Title Z-A</option></select></div></div>
+<details class="advanced" id="advanced-settings"><summary>More filters, concept terms and external search</summary>
 <label for="terms">Exploratory concept expansions, one per line</label><textarea id="terms" rows="4" placeholder="Alternative phrases or multilingual terms"></textarea>
 <fieldset><legend>Filter and organize returned metadata</legend>
 <div class="facet-layout">
-<div><label for="languages">Languages (comma separated IDs)</label><input id="languages" placeholder="en, de, th"></div>
-<div><label for="media">Bitmagnet media type</label><select id="media"><option value="">Any</option><option value="movie">Movie</option><option value="tv_show">TV show</option><option value="music">Music</option><option value="ebook">Ebook</option><option value="audiobook">Audiobook</option><option value="comic">Comic</option><option value="software">Software</option><option value="game">Game</option><option value="xxx">Adult-classified</option></select></div>
+
+
 <div><label for="minseeders">Minimum seeders</label><input id="minseeders" type="number" min="0" step="1" placeholder="Not set"></div>
 <div><label for="minleechers">Minimum leechers</label><input id="minleechers" type="number" min="0" step="1" placeholder="Not set"></div>
 <div><label for="adult">Source adult metadata flag</label><select id="adult"><option value="any">Any / unknown retained</option><option value="yes">Explicit true</option><option value="no">Explicit false (not SFW proof)</option><option value="unknown">Unknown only</option></select></div>
-<div><label for="sort">Sort</label><select id="sort"><option value="info_hash">Stable identifier</option><option value="seeders_desc">Seeders high to low</option><option value="seeders_asc">Seeders low to high</option><option value="leechers_desc">Leechers high to low</option><option value="leechers_asc">Leechers low to high</option><option value="title_asc">Title A-Z</option><option value="title_desc">Title Z-A</option></select></div>
+
 <div><label for="group">Group by</label><select id="group"><option value="none">None</option><option value="media_type">Media type</option><option value="language">Language</option><option value="adult_metadata">Adult metadata flag</option><option value="track">Retrieval track</option><option value="availability">Observed availability</option><option value="concept">Observed CPE concept (sweep)</option></select></div></div>
 <p><label><input type="checkbox" id="web" style="width:auto"> Include SearXNG web search (explicit opt-in; only query text is sent)</label></p>
 <p><small>Filters, sorts and groups apply to a bounded page, not the entire corpus. Source adult flags are not age ratings, SFW verdicts, or CPE policy decisions. Genre, aesthetic, ROM status and audience suitability require qualified mappings/evidence.</small></p></fieldset>
 </details>
-<div class="search-actions"><button class="primary-action" type="submit" id="submit">Plan query</button><small>Concept mappings are provisional and never change Bitmagnet data.</small></div></form></section>
-<section class="section-space" id="results" aria-labelledby="results-heading"><span class="section-kicker">02 / Compare evidence</span><h2 id="results-heading">Search results</h2><p class="section-intro">Compare direct matches, experimental concept-term matches, and records returned by both tracks. Empty output or a failed source is not proof of absence.</p>
+</form></section>
+<section class="section-space" id="results" aria-labelledby="results-heading"><h2 id="results-heading" tabindex="-1">Search results</h2><p class="section-intro">Direct, expanded and shared matches are separate evidence groups. A failed source or bounded empty result does not establish absence.</p>
 <p class="status-banner" id="status" role="status" aria-live="polite">Results are metadata observations, not concept validation or content recommendations.</p>
-<div class="cols">
-<section class="panel" aria-labelledby="direct-title"><h2 id="direct-title">Direct matches</h2><p class="helper">Found using your literal search phrase.</p><div id="direct">Run a search to see direct metadata matches.</div></section>
-<section class="panel" aria-labelledby="concept-title"><h2 id="concept-title">Concept-term matches</h2><p class="helper">Found through optional experimental expansions.</p><div id="concept">Run a search to see expanded-term matches.</div></section>
-<section class="panel" aria-labelledby="overlap-title"><h2 id="overlap-title">Shared matches</h2><p class="helper">Appeared in both independent retrieval tracks.</p><div id="overlap">Run a search to compare overlapping results.</div></section>
+<fieldset class="track-picker" id="result-view"><legend>Show results</legend>
+<label><input type="radio" name="result-track" value="all" checked> All groups</label><label><input type="radio" name="result-track" value="direct"> Direct only</label><label><input type="radio" name="result-track" value="overlap"> Shared</label><label><input type="radio" name="result-track" value="concept"> Expanded only</label></fieldset>
+<div class="cols" id="result-groups">
+<section class="panel" aria-labelledby="direct-title" data-result-track="direct"><h3 id="direct-title">Direct-only matches</h3><p class="helper">Found using your literal search phrase.</p><div id="direct">Run a search to see direct metadata matches.</div></section>
+<section class="panel" aria-labelledby="overlap-title" data-result-track="overlap"><h3 id="overlap-title">Shared matches</h3><p class="helper">Appeared in both independent retrieval tracks.</p><div id="overlap">Run a search to compare overlapping results.</div></section>
+<section class="panel" aria-labelledby="concept-title" data-result-track="concept"><h3 id="concept-title">Expanded-only matches</h3><p class="helper">Found through optional experimental expansions.</p><div id="concept">Run a search to see expanded-term matches.</div></section>
 </div></section>
-<section id="concepts" class="panel section-space"><span class="section-kicker">03 / Inspect concepts</span><h2>Concept map (pinned CPE projection preview)</h2><p id="graph-status" class="note">Checking configured concept projection…</p>
+<section class="panel section-space" id="external-evidence"><h2>Separate SearXNG observations</h2><p class="section-intro">External results remain separate from indexed Bitmagnet evidence and require explicit opt-in.</p><div id="external">Not requested.</div></section>
+<section id="concepts" class="panel section-space"><h2>Explore related concepts</h2><p class="helper">Pinned CPE projection preview; select a concept to inspect or stage search terms.</p><p id="graph-status" class="note">Checking configured concept projection…</p>
 <p><label><input type="checkbox" id="use-concept" style="width:auto"> Include the selected concept's pinned preview lexicalizations in the next query (explicit opt-in)</label></p><label for="concept-filter">Find a concept</label><input id="concept-filter" placeholder="Search concept labels and aliases">
 <ul class="viz-key" aria-label="Concept map legend"><li><span class="viz-dot selected" aria-hidden="true"></span>Selected preview concept</li><li><span class="viz-dot" aria-hidden="true"></span>Other preview concept</li></ul>
 <p class="viz-help">When available, navigate the diagram with Tab and Enter. At narrow widths, scroll sideways or use the accessible concept buttons below. Preview relationships are not accepted CPE facts.</p>
@@ -313,7 +378,7 @@ code{font-family:ui-monospace,Consolas,monospace}
  <button id="concept-add-exclude" type="button" disabled>Exclude from sweep results</button>
  <p id="concept-branch-status" role="status"></p>
 </div><div id="concept-list" class="concept-buttons" role="group" aria-label="Accessible concept selector"></div></section>
-<section id="observations" class="panel section-space" aria-labelledby="observed-title"><span class="section-kicker">04 / Investigate evidence</span><h2 id="observed-title">Concepts observed in the returned Bitmagnet metadata</h2>
+<section id="observations" class="panel section-space" aria-labelledby="observed-title"><h2 id="observed-title">Inspect concepts found in these results</h2>
 <p class="note">These are title-lexical evidence candidates from this query's bounded results, not the CPE ontology's related concepts or validated semantic classifications.</p>
 <p id="observed-status" aria-live="polite">Run a search to derive a separate observed graph.</p>
 <ul class="viz-key" aria-label="Observed evidence diagram legend"><li><span class="viz-dot observed" aria-hidden="true"></span>Title-lexical candidate</li><li><span class="viz-dot selected" aria-hidden="true"></span>Selected evidence</li></ul>
@@ -324,7 +389,7 @@ code{font-family:ui-monospace,Consolas,monospace}
 <section id="facets" class="panel" aria-labelledby="native-facet-title"><h2 id="native-facet-title">Native Bitmagnet corpus metadata facets</h2>
 <p>Optional native database aggregation. Counts can be estimates; these are not accepted CPE concepts.</p>
 <button type="button" id="native-facet-button">Load native corpus-side counts</button><p id="native-facet-status" aria-live="polite">Not requested.</p><div id="native-facet-data"></div></section>
-<section id="sweep" class="panel section-space" aria-labelledby="sweep-title"><h2 id="sweep-title">Bounded multilingual concept sweep</h2>
+<section id="sweep" class="panel section-space" aria-labelledby="sweep-title"><h2 id="sweep-title">Explore across languages</h2>
 <p>Search this query using the selected pinned-preview concept's language-specific terms. The private Bitmagnet index is queried first; external SearXNG searches require separate consent and operator permission.</p>
 <label for="sweep-languages">Sweep languages (comma-separated, for example en,de,th,ja,zh)</label>
 <input id="sweep-languages" value="en,de,th" maxlength="100">
@@ -347,9 +412,8 @@ code{font-family:ui-monospace,Consolas,monospace}
 <p><button type="button" id="sweep-plan">Preview sweep plan</button> <button type="button" id="sweep-run">Execute bounded sweep</button> <button type="button" id="sweep-limits">View source budget</button></p>
 <p id="sweep-status" aria-live="polite">No sweep executed; external search is off by default.</p>
 <div id="sweep-file-evidence"></div><pre id="sweep-details"></pre></section>
-<section class="panel section-space" id="external-evidence"><h2>Separate SearXNG observations</h2><p class="section-intro">External results remain separate from indexed Bitmagnet evidence and require explicit opt-in.</p><div id="external">Not requested.</div></section>
 <section class="panel" id="technical-evidence"><h2>Request diagnostics</h2><details class="advanced"><summary>Show raw evidence, groups, coverage and failures</summary><pre id="details"></pre></details></section>
-<section class="machine-note" aria-label="Automation and agent access"><h2>For automation and agents</h2><p>Use the same read-only service contracts as this workbench. Prefer structured endpoints to scraping this page; authority remains research-only.</p><p><a href="/api/v1/capabilities">Service capabilities (JSON)</a> · <a href="/api/v1/concepts">Concept preview (JSON)</a></p></section>
+<section class="machine-note" aria-label="Automation and agent access"><details><summary>Developer and agent access</summary><p>Use the same read-only service contracts as this workbench. Prefer structured endpoints to scraping this page; authority remains research-only.</p><p><a href="/api/v1/capabilities">Service capabilities (JSON)</a> · <a href="/api/v1/concepts">Concept preview (JSON)</a></p></details></section>
 </main><footer class="site-footer"><div class="shell footer-inner"><span>Bitmagnet Concept Explorer · read-only research interface</span><span>Public observations are not CPE assessments or license determinations.</span></div></footer>
 <script>
 const $=id=>document.getElementById(id);
@@ -766,6 +830,20 @@ $('sweep-limits').addEventListener('click',async()=>{
  }catch(e){if(token===limitsToken&&displayToken===sweepDisplayToken){$('sweep-status').textContent='Local provider limit status unavailable: '+e.message;$('sweep-status').setAttribute?.('data-ui-state','error');}}
 });
 
+// This presentation-only selector never re-executes a query or mutates evidence.
+document.querySelectorAll('input[name="result-track"]').forEach(input=>{
+ input.addEventListener('change',()=>{
+  if(!input.checked)return;
+  document.querySelectorAll('[data-result-track]').forEach(panel=>{
+   panel.hidden=input.value!=='all'&&panel.dataset.resultTrack!==input.value;
+  });
+ });
+});
+// Restore all groups on each explicit submission, before asynchronous execution.
+$('q').addEventListener('submit',()=>{
+ const all=document.querySelector('input[name="result-track"][value="all"]');
+ if(all){all.checked=true;document.querySelectorAll('[data-result-track]').forEach(panel=>panel.hidden=false);}
+});
 // Example phrases fill the search field without silently executing a query.
 document.querySelectorAll('.example-query').forEach(button=>{
  button.addEventListener('click',()=>{const query=$('query');query.value=button.dataset.query||'';query.focus();});

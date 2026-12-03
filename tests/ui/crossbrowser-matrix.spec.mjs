@@ -433,3 +433,49 @@ test('sweep evidence console stages a bounded second look [sweep-evidence-visual
  expect(dark.violations).toEqual([]);
 
 });
+
+
+test('R1 task-first search and evidence group selection [journey-recovery-r1]',async({page},info)=>{
+ await page.goto('/',{waitUntil:'domcontentloaded'});
+ await expect(page.locator('#submit')).toHaveText('Run read-only search');
+ const query=page.locator('#query'), submit=page.locator('#submit');
+ const common=page.locator('.quick-filters');
+ await expect(query).toBeVisible();
+ await expect(common.locator('#media')).toBeVisible();
+ await expect(common.locator('#languages')).toBeVisible();
+ await expect(common.locator('#sort')).toBeVisible();
+ await expect(page.locator('#advanced-settings')).not.toHaveAttribute('open','');
+ const viewport=page.viewportSize();
+ const box=await submit.boundingBox();
+ expect(box.y+box.height,'primary action must fit first viewport').toBeLessThanOrEqual(viewport.height);
+ await page.screenshot({path:info.outputPath('r1-01-start.png'),fullPage:false});
+ const outbound=[];
+ page.on('request',req=>{if(req.method()==='POST')outbound.push(new URL(req.url()).pathname)});
+ await query.fill('creative work');
+ await submit.click();
+ await expect(page.locator('#status')).toContainText('Unique observed: 2');
+ await expect(page.locator('#direct article')).toHaveCount(1);
+ await expect(page.locator('#overlap article')).toHaveCount(1);
+ await expect(page.locator('#result-groups')).toBeVisible();
+ const groups=page.locator('[data-result-track]');
+ for(const group of await groups.all())await expect(group).toBeVisible();
+ await page.locator('#results-heading').scrollIntoViewIfNeeded();
+ await page.screenshot({path:info.outputPath('r1-02-results.png'),fullPage:false});
+ const before=outbound.slice();
+ await page.getByRole('radio',{name:'Shared',exact:true}).check();
+ await expect(page.locator('[data-result-track="overlap"]')).toBeVisible();
+ await expect(page.locator('[data-result-track="direct"]')).toBeHidden();
+ await expect(page.locator('[data-result-track="concept"]')).toBeHidden();
+ expect(outbound).toEqual(before);
+ await page.screenshot({path:info.outputPath('r1-03-shared.png'),fullPage:false});
+ await page.getByRole('radio',{name:'All groups',exact:true}).check();
+ for(const group of await groups.all())await expect(group).toBeVisible();
+ await page.getByRole('radio',{name:'Expanded only',exact:true}).check();
+ await submit.click();
+ await expect(page.getByRole('radio',{name:'All groups',exact:true})).toBeChecked();
+ await expect(page.locator('#status')).toContainText('Unique observed: 2');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+ await page.getByRole('radio',{name:'Dark theme'}).check();
+ await page.locator('#results-heading').scrollIntoViewIfNeeded();
+ await page.screenshot({path:info.outputPath('r1-04-dark.png'),fullPage:false});
+});
