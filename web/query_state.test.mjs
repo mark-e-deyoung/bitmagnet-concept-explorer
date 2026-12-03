@@ -186,3 +186,62 @@ const renderFiles = extract('function renderSweepFiles(inspection, rows)', 'asyn
   assert.match(fields.get('concept-branch-status').textContent,/exceeds eight/);
   assert.equal(fields.get('concept-expansion-ids').value.split(',').length,8);
 }
+
+{
+  // Planned full factorial: 2 scopes × 2 sizes × 2 hierarchy directions
+  // × 2 cycle conditions × 3 destinations. Every graph has a related-only negative.
+  const factors = {
+    descendants: [false, true], childCount: [3, 8],
+    direction: ['parent-to-child', 'child-to-parent'], cycle: [false, true],
+    destination: ['concept-expansion-ids', 'sweep-include-concepts', 'sweep-exclude-concepts'],
+  };
+  const branchFunctions = extract('function conceptIDsFromInput', 'for(const [button,destination]');
+  const buildRequest = extract('function buildSweepRequest()', 'function renderSweepFiles');
+  let trials = 0, accepted = 0, budgetRejected = 0;
+  for (const descendants of factors.descendants)
+  for (const childCount of factors.childCount)
+  for (const direction of factors.direction)
+  for (const cycle of factors.cycle)
+  for (const destination of factors.destination) {
+    trials++;
+    const fields = new Map([
+      ...['concept-expansion-ids','sweep-include-concepts','sweep-exclude-concepts','languages','media',
+        'sweep-genre','minseeders','minleechers','sweep-metadata-term','sweep-languages','sweep-local-budget',
+        'sweep-external-budget','sweep-metadata-kind','sweep-file-limit','sort','group',
+        'sweep-web','sweep-consent','sweep-inspect-files','use-concept'].map(id=>[id,{value:'',checked:false}]),
+      ['query',{value:'Synthetic query'}], ['concept-descendants',{checked:descendants}],
+      ['concept-branch-status',{textContent:''}],
+    ]);
+    const graph = [{id:'root',relations:[{predicate:'related',target_id:'related-only'}]}];
+    for (let index=1;index<=childCount;index++) {
+      const parent=graph.at(-1), child={id:'child'+index,relations:[]};
+      if(direction==='parent-to-child')parent.relations.push({predicate:'narrower',target_id:child.id});
+      else child.relations.push({predicate:'subclass_of',target_id:parent.id});
+      graph.push(child);
+    }
+    if(cycle)graph.at(-1).relations.push({predicate:'narrower',target_id:'root'});
+    graph.push({id:'related-only',relations:[]});
+    const result = vm.runInNewContext(`
+      let focusConcept=graph[0],conceptCatalog={concepts:graph};
+      ${branchFunctions};${buildRequest};
+      stageConceptBranch(destination);
+      buildSweepRequest();
+    `, {$:id=>fields.get(id),graph,destination});
+    const selected = descendants?graph.slice(0,-1).map(node=>node.id):['root'];
+    if (selected.length > 8) {
+      budgetRejected++;
+      assert.equal(fields.get(destination).value, '');
+      assert.match(fields.get('concept-branch-status').textContent,/exceeds eight/);
+      assert.equal(result.concept_ids.length,0);
+      assert.equal(result.concept_view,undefined);
+    } else {
+      accepted++;
+      assert.equal(fields.get(destination).value,selected.join(', '));
+      const transmitted = destination === 'concept-expansion-ids'?result.concept_ids:
+        destination === 'sweep-include-concepts'?result.concept_view.include:result.concept_view.exclude;
+      assert.deepEqual(Array.from(transmitted),selected);
+    }
+  }
+  assert.deepEqual({trials,accepted,budgetRejected},{trials:48,accepted:36,budgetRejected:12});
+  console.log('BRANCH_FACTORIAL_PASS: 48 trials, 36 accepted, 12 expected budget rejections, zero related-edge leakage');
+}
