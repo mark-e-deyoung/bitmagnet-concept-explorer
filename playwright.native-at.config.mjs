@@ -1,5 +1,6 @@
-import { withGuidepup } from '@guidepup/playwright';
-export default withGuidepup({
+import { defineConfig } from '@playwright/test';
+// Pinned integration predates withGuidepup; explicitly set headed single-worker config.
+export default defineConfig({
  testDir:'./tests/at',
  testMatch: process.platform==='win32'?'**/nvda.spec.mjs':'**/voiceover.spec.mjs',
  timeout:240000,retries:0,workers:1,fullyParallel:false,
