@@ -49,7 +49,7 @@ def infer(f,prompt,max_tokens):
     t=time.monotonic()
     with torch.inference_mode(): output=model.generate(**inputs,max_new_tokens=max_tokens,do_sample=False)
     return processor.decode(output[0][inputs["input_ids"].shape[-1]:],skip_special_tokens=True).strip(),time.monotonic()-t
-jobs=[("enum",f) for f in frames+controls]+[("critique",f) for f in frames if f["viewport"]["width"]==390 or f["state"]=="concept"]
+jobs=[("enum",f) for f in frames+controls]+[("critique",f) for f in frames if f["viewport"][0]==390 or f["state"]=="concept"]
 assert len(jobs)==22
 random.Random(0).shuffle(jobs)
 for kind,f in jobs:
