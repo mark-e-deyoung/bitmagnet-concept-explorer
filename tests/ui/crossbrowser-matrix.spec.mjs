@@ -150,6 +150,7 @@ test('advanced search options serialize exact request payload and reject unpushe
  await page.locator('#minseeders').fill('5');
  await page.locator('#minleechers').fill('2');
  await page.locator('#adult').selectOption('no');
+ await page.locator('#advanced-settings > summary').click();
  await page.locator('#sort').selectOption('seeders_desc');
  await page.locator('#group').selectOption('media_type');
  await page.locator('#web').check();
@@ -288,17 +289,26 @@ test('multilingual sweep planning, bounded execution, budget limits, and consent
 
  // Execution with external search and consent
  await page.route('**/api/v1/sweeps/execute',route=>route.fulfill({json:{
-  state:'complete',bitmagnet:{results:[{info_hash:'fixture',title:'Fictional film'}]},
+  state:'partial',plan:{bitmagnet_queries:[{term:'film'},{term:'other title'},{term:'failed title'}]},
+  bitmagnet:{
+   results:[{info_hash:'fixture',title:'Fictional film'},{info_hash:'empty',title:'Fictional package'}],
+   coverage:[{term:'film',returned:2},{term:'other title',returned:0}],
+   term_failures:[{term:'failed title',reason:'upstream_error'}]
+  },
   file_inspection:{state:'complete',omitted_torrents:0,torrents:[
    {info_hash:'fixture',seeders:5,state:'complete',has_more:false,
-    files:[{path:'Fictional/DETAILS.NFO',size:64,descriptor_kind:'release_notes'}]}
+    files:[{path:'Fictional/DETAILS.NFO',size:64,descriptor_kind:'release_notes'}]},
+   {info_hash:'empty',state:'complete',has_more:false,listing_outcome:'empty',files:[]}
   ]}
  }}));
  await page.locator('#sweep-web').check();
  await page.locator('#sweep-consent').check();
  await page.locator('#sweep-run').click();
- await expect(page.locator('#sweep-status')).toContainText('Sweep state: complete');
- await expect(page.locator('#sweep-status')).toContainText(/[1-9]\d*\/[1-9]\d* Bitmagnet queries completed/);
+ await expect(page.locator('#sweep-status')).toContainText('Sweep state: partial');
+ await expect(page.locator('#sweep-status')).toContainText('2/3 Bitmagnet queries completed');
+ await expect(page.locator('#sweep-status')).toContainText('1 with zero rows');
+ await expect(page.locator('#sweep-status')).toContainText('1 failed or canceled');
+ await expect(page.locator('#sweep-file-evidence')).toContainText('The returned package has an empty file list.');
  await expect(page.locator('#sweep-file-evidence')).toContainText('DETAILS.NFO');
  await expect(page.locator('#sweep-file-evidence')).toContainText('5 observed seeders');
 });
