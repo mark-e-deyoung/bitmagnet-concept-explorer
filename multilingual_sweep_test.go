@@ -234,3 +234,26 @@ func TestSweepRetainsSubmittedQueryWhenPinnedLabelDuplicatesIt(t *testing.T) {
 		t.Fatalf("submitted query and executable term not retained: %+v", plan)
 	}
 }
+
+func TestSweepPlanSeparatesExpansionFromObservedView(t *testing.T) {
+	setupFixtureGraph(t, sweepFixture)
+	plan, err := makeSweepPlan(SweepRequest{
+		Query: "fixture", ConceptIDs: []string{"media.animation"},
+		ConceptView: &SweepConceptView{Include: []string{"media.animation"}, Exclude: []string{"media.movie"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, query := range plan.Bitmagnet {
+		if query.ConceptID == "media.movie" {
+			t.Fatalf("view exclusion added an expansion term: %+v", query)
+		}
+	}
+	if len(plan.conceptRules) != 2 || plan.ConceptView.Exclude[0] != "media.movie" {
+		t.Fatalf("separate view rules were lost: %+v", plan)
+	}
+	if keepSweepConcepts([]string{"media.animation", "media.movie"}, plan.ConceptView) ||
+		!keepSweepConcepts([]string{"media.animation"}, plan.ConceptView) {
+		t.Fatal("view criteria do not preserve explicit inclusion and exclusion")
+	}
+}

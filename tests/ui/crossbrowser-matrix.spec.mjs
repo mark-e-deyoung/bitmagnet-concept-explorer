@@ -255,6 +255,15 @@ test('infohash clipboard copy success, fallback permission handling, and soverei
 
 test('multilingual sweep planning, bounded execution, budget limits, and consent authorization enforcement [multilingual-sweep-plan-and-execution]',async({page})=>{
  await open(page);
+ await page.locator('#concept-descendants').check();
+ await page.locator('#concept-add-expansion').click();
+ const staged=await page.locator('#concept-expansion-ids').inputValue();
+ expect(staged).toBe('public:creative, public:edition');
+ await page.locator('#concept-add-include').click();
+ await expect(page.locator('#sweep-include-concepts')).toHaveValue(staged);
+ await page.locator('#concept-add-exclude').click();
+ await expect(page.locator('#sweep-include-concepts')).toHaveValue('');
+ await expect(page.locator('#sweep-exclude-concepts')).toHaveValue(staged);
  await page.locator('#sweep-languages').fill('en,de,th');
  await page.locator('#sweep-local-budget').fill('6');
  await page.locator('#sweep-external-budget').fill('2');
@@ -281,7 +290,7 @@ test('multilingual sweep planning, bounded execution, budget limits, and consent
  // Plan preview without external search
  await page.locator('#sweep-plan').click();
  expect((await planned).postDataJSON()).toMatchObject({
-  sort:'seeders_desc',group_by:'concept',filters:{min_seeders:1,genres:['documentary']},
+  concept_ids:staged.split(', '),sort:'seeders_desc',group_by:'concept',filters:{min_seeders:1,genres:['documentary']},
   file_inspection:{max_torrents:2},metadata_terms:[{kind:'actor',term:'Fictional Actor'}],
   concept_view:{include:['public:creative'],exclude:['public:edition']}
  });

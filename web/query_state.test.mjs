@@ -152,3 +152,37 @@ const renderFiles = extract('function renderSweepFiles(inspection, rows)', 'asyn
   assert.ok(rendered.includes('The returned package has an empty file list.'));
   assert.ok(rendered.includes('Expected extension absent from sampled files.'));
 }
+
+{
+  const compute = extract('function conceptIDsFromInput', 'for(const [button,destination]');
+  const fields = new Map([
+    ['concept-expansion-ids', {value:''}], ['sweep-include-concepts',{value:''}],
+    ['sweep-exclude-concepts',{value:''}], ['concept-descendants',{checked:true}],
+    ['use-concept',{checked:false}], ['concept-branch-status',{textContent:''}],
+  ]);
+  const context = { $: id => fields.get(id) };
+  const concepts = [
+    {id:'root',relations:[{predicate:'related',target_id:'unrelated'}]},
+    {id:'child',relations:[{predicate:'subclass_of',target_id:'root'}]},
+    {id:'leaf',relations:[{predicate:'skos:broader',target_id:'child'},{predicate:'narrower',target_id:'root'}]},
+    {id:'unrelated',relations:[]},
+    ...Array.from({ length: 8 }, (_,i) => ({id:'extra'+i,relations:[]})),
+  ];
+  context.concepts = concepts;
+  const ids = vm.runInNewContext(`
+    let conceptCatalog={concepts},focusConcept=concepts[0];
+    ${compute};
+    const branch=conceptBranchIDs(concepts,'root',true);
+    stageConceptBranch('concept-expansion-ids');
+    stageConceptBranch('sweep-include-concepts');
+    stageConceptBranch('sweep-exclude-concepts');
+    [branch, selectedExpansionIDs(), conceptBranchIDs(concepts,'root',false)];
+  `, context);
+  assert.deepEqual(JSON.parse(JSON.stringify(ids)), [['root','child','leaf'],['root','child','leaf'],['root']]);
+  assert.equal(fields.get('sweep-include-concepts').value,'');
+  assert.equal(fields.get('sweep-exclude-concepts').value,'root, child, leaf');
+  fields.get('concept-expansion-ids').value = Array.from({length:8},(_,i)=>'extra'+i).join(', ');
+  vm.runInNewContext("stageConceptBranch('concept-expansion-ids')",context);
+  assert.match(fields.get('concept-branch-status').textContent,/exceeds eight/);
+  assert.equal(fields.get('concept-expansion-ids').value.split(',').length,8);
+}

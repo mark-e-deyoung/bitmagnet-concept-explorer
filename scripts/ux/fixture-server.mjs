@@ -18,7 +18,7 @@ const catalog={schema_version:'bce-graph-preview-v1',snapshot_id:'public-ux-fixt
     {language:'th',term:'งานสร้างสรรค์'}],
    relations:[{predicate:'related',target_id:'public:edition'}]},
   {id:'public:edition',label:'Edition',definition:'Public synthetic edition concept',
-   lexicalizations:[{language:'en',term:'edition'},{language:'ja',term:'版'}],relations:[]}
+   lexicalizations:[{language:'en',term:'edition'},{language:'ja',term:'版'}],relations:[{predicate:'subclass_of',target_id:'public:creative'}]}
  ]};
 const records=[
  {info_hash:HASH,title:'Creative work edition — public synthetic fixture',content_type:'ebook',

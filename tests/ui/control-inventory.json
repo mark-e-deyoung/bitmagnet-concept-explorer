@@ -3,7 +3,7 @@
   "authority": "mark-e-deyoung/bitmagnet-concept-explorer",
   "generated_at": "2026-10-31T20:30:00Z",
   "audit_reference": "bitmagnet-tools#18 comment 6546349724",
-  "total_controls": 52,
+  "total_controls": 57,
   "controls": [
     {
       "control_id": "skip-link",
@@ -949,6 +949,96 @@
       "testcase_ids": [
         "real-synthetic-journey",
         "advanced-search-payload-verification"
+      ]
+    },
+    {
+      "control_id": "concept-descendants",
+      "category": "sweep",
+      "type": "static",
+      "tag": "input",
+      "selector": "input#concept-descendants",
+      "action": "check",
+      "expected_semantic_result": "Traverse demonstrated narrower hierarchy",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "concept-add-expansion",
+      "category": "sweep",
+      "type": "static",
+      "tag": "button",
+      "selector": "button#concept-add-expansion",
+      "action": "click",
+      "expected_semantic_result": "Stage branch as expansion IDs",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "concept-add-include",
+      "category": "sweep",
+      "type": "static",
+      "tag": "button",
+      "selector": "button#concept-add-include",
+      "action": "click",
+      "expected_semantic_result": "Stage branch as included sweep concepts",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "concept-add-exclude",
+      "category": "sweep",
+      "type": "static",
+      "tag": "button",
+      "selector": "button#concept-add-exclude",
+      "action": "click",
+      "expected_semantic_result": "Stage branch as excluded sweep concepts",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "concept-expansion-ids",
+      "category": "sweep",
+      "type": "static",
+      "tag": "input",
+      "selector": "input#concept-expansion-ids",
+      "action": "fill",
+      "expected_semantic_result": "Review or edit the staged expansion IDs",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
       ]
     }
   ]
