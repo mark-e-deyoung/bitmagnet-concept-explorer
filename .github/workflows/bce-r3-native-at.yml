@@ -1,0 +1,42 @@
+name: BCE R3 actual screen-reader speech rep
+on:
+  push:
+    branches: [rdte/bce-native-at-r3-20261203]
+permissions:
+  contents: read
+jobs:
+  speech:
+    if: github.repository == 'mark-e-deyoung/bitmagnet-concept-explorer'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-2025, browser: chromium, reader: nvda}
+          - {os: macos-15, browser: webkit, reader: voiceover}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Pin reviewed Guidepup packages in disposable runner
+        run: |
+          npm install --save-dev --save-exact --ignore-scripts --no-audit --no-fund @guidepup/guidepup@0.40.0 @guidepup/playwright@0.19.1 @guidepup/setup@0.29.3
+          node --version
+          npm ls @guidepup/guidepup @guidepup/playwright @guidepup/setup @playwright/test
+          npx playwright install ${{ matrix.browser }}
+      - name: Configure actual native assistive technology (disposable runner only)
+        run: |
+          npx @guidepup/setup setup --ci
+          npx @guidepup/setup install ${{ matrix.reader }}
+      - name: Actual screen-reader speech and keyboard journey
+        run: npx playwright test --config playwright.native-at.config.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: bce-native-at-${{ matrix.reader }}-${{ github.run_id }}
+          path: |
+            build/native-at
+            package-lock.json
+          if-no-files-found: warn
+          retention-days: 30
