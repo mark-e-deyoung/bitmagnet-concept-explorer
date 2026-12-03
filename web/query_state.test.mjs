@@ -130,3 +130,23 @@ for (const newer of ['limits', 'sweep']) {
 }
 
 console.log('PASS: query clears invalidate pending facet, sweep, and limits evidence; late facet/sweep responses cannot restore stale output');
+
+const renderFiles = extract('function renderSweepFiles(inspection, rows)', 'async function sweepAction');
+{
+  const elements = makeElements();
+  const context = {
+    $: id => elements.get(id),
+    document: { createElement: () => ({ textContent: '', append() {} }) },
+  };
+  const rendered = [];
+  const output = elements.get('sweep-file-evidence');
+  output.append = element => rendered.push(element.textContent);
+  vm.runInNewContext(`${renderFiles}
+    renderSweepFiles({ state: 'complete', omitted_torrents: 0, torrents: [
+      { info_hash: 'empty', state: 'complete', files: [] },
+      { info_hash: 'mixed', state: 'complete', expected_format: 'not_observed_in_sample', files: [{ path: 'example.xci' }] },
+    ] }, []);
+  `, context);
+  assert.ok(rendered.includes('The returned package has an empty file list.'));
+  assert.ok(rendered.includes('Expected extension absent from sampled files.'));
+}
