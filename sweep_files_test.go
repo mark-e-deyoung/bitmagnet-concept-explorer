@@ -182,7 +182,7 @@ func TestFileInspectionRetainsEmptyAndMismatchedPackages(t *testing.T) {
 		t.Fatalf("inspection exceeded or misreported budget: %+v", result)
 	}
 	if result.FormatCoverage == nil || *result.FormatCoverage != (FileFormatCoverage{
-		ObservedInSample: 1, NotObservedInSample: 1, Unknown: 1,
+		ObservedInSample: 1, ObservedWithLiteralFilename: 1, NotObservedInSample: 1, Unknown: 1,
 	}) {
 		t.Fatalf("format coverage lost an observation state: %+v", result.FormatCoverage)
 	}

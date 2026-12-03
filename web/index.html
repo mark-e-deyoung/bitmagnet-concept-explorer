@@ -611,7 +611,8 @@ function renderSweepFiles(inspection, rows){
  if(inspection.format_coverage){
   const formatCoverage=document.createElement('p'), counts=inspection.format_coverage;
   formatCoverage.textContent='Expected file extension in sampled packages: '+counts.observed_in_sample
-   +' observed · '+counts.not_observed_in_sample+' absent · '+counts.unknown+' unknown';
+   +' observed · '+counts.not_observed_in_sample+' absent · '+counts.unknown+' unknown'
+   +(counts.observed_with_literal_filename==null?'':' · '+counts.observed_with_literal_filename+' with a literal filename match');
   output.append(formatCoverage);
  }
  const titles=new Map((rows||[]).map(row=>[row.info_hash,row.title]));

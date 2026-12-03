@@ -143,12 +143,12 @@ const renderFiles = extract('function renderSweepFiles(inspection, rows)', 'asyn
   output.append = element => rendered.push(element.textContent);
   vm.runInNewContext(`${renderFiles}
     renderSweepFiles({ state: 'complete', omitted_torrents: 0,
-    format_coverage: { observed_in_sample: 0, not_observed_in_sample: 1, unknown: 1 }, torrents: [
+    format_coverage: { observed_in_sample: 0, observed_with_literal_filename: 0, not_observed_in_sample: 1, unknown: 1 }, torrents: [
       { info_hash: 'empty', state: 'complete', files: [] },
       { info_hash: 'mixed', state: 'complete', expected_format: 'not_observed_in_sample', files: [{ path: 'example.xci' }] },
     ] }, []);
   `, context);
-  assert.ok(rendered.includes('Expected file extension in sampled packages: 0 observed · 1 absent · 1 unknown'));
+  assert.ok(rendered.includes('Expected file extension in sampled packages: 0 observed · 1 absent · 1 unknown · 0 with a literal filename match'));
   assert.ok(rendered.includes('The returned package has an empty file list.'));
   assert.ok(rendered.includes('Expected extension absent from sampled files.'));
 }

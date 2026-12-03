@@ -58,9 +58,10 @@ type TorrentFileInspection struct {
 }
 
 type FileFormatCoverage struct {
-	ObservedInSample    int `json:"observed_in_sample"`
-	NotObservedInSample int `json:"not_observed_in_sample"`
-	Unknown             int `json:"unknown"`
+	ObservedWithLiteralFilename int `json:"observed_with_literal_filename"`
+	ObservedInSample            int `json:"observed_in_sample"`
+	NotObservedInSample         int `json:"not_observed_in_sample"`
+	Unknown                     int `json:"unknown"`
 }
 
 type SweepFileInspection struct {
@@ -318,6 +319,12 @@ func inspectSweepFiles(ctx context.Context, plan SweepPlan, rows []Observation) 
 			switch torrent.ExpectedFormat {
 			case "observed_in_sample":
 				out.FormatCoverage.ObservedInSample++
+				for _, file := range torrent.Files {
+					if len(file.LiteralQueryIndexes) > 0 && contains(options.ExpectedExtensions, file.Extension) {
+						out.FormatCoverage.ObservedWithLiteralFilename++
+						break
+					}
+				}
 			case "not_observed_in_sample":
 				out.FormatCoverage.NotObservedInSample++
 			default:
