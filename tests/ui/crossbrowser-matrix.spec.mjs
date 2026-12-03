@@ -1,3 +1,4 @@
+import {readFile} from 'node:fs/promises';
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -16,7 +17,7 @@ const reflow=async(page,label)=>{
 
 test('real-source-shaped synthetic journey: search, selected graph, facet source counts, screenshot [real-synthetic-journey]',async({page},info)=>{
  const errors=await open(page);
- const node=page.locator('#concept-graph .graph-node').last();
+ const node=page.locator('#concept-graph .graph-node[data-id="public:edition"]');
  await node.focus();
  await page.keyboard.press('Enter');
  await expect(node).toHaveAttribute('aria-pressed','true');
@@ -253,7 +254,7 @@ test('infohash clipboard copy success, fallback permission handling, and soverei
  await expect(page.locator('#observed-items pre.muted').first()).toContainText('UNVERIFIED MODEL HYPOTHESES');
 });
 
-test('multilingual sweep planning, bounded execution, budget limits, and consent authorization enforcement [multilingual-sweep-plan-and-execution]',async({page})=>{
+test('multilingual sweep planning, bounded execution, budget limits, and consent authorization enforcement [multilingual-sweep-plan-and-execution]',async({page},info)=>{
  await open(page);
  await page.locator('#concept-descendants').check();
  await page.locator('#concept-add-expansion').click();
@@ -321,6 +322,15 @@ test('multilingual sweep planning, bounded execution, budget limits, and consent
  await expect(page.locator('#sweep-file-evidence')).toContainText('The returned package has an empty file list.');
  await expect(page.locator('#sweep-file-evidence')).toContainText('DETAILS.NFO');
  await expect(page.locator('#sweep-file-evidence')).toContainText('5 observed seeders');
+ const graph=page.locator('#concept-graph');
+ const fits=await graph.evaluate(svg=>svg.getBoundingClientRect().width <= svg.parentElement.clientWidth+1);
+ expect(fits).toBe(true);
+ await reflow(page,'branch controls');
+ const screenshot=info.outputPath('branch-explorer.png');
+ await page.locator('#concepts').screenshot({path:screenshot});
+ await info.attach('branch-explorer',{path:screenshot,contentType:'image/png'});
+
+
 });
 
 test('secondary diagnostics disclosure, raw evidence inspection, and WCAG axe compliance on populated state [diagnostics-disclosure-and-wcag-axe]',async({page})=>{
@@ -343,4 +353,36 @@ test('secondary diagnostics disclosure, raw evidence inspection, and WCAG axe co
  const a11y=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22a','wcag22aa']).analyze();
  expect(a11y.violations,a11y.violations.map(x=>x.id+' '+x.description).join('; ')).toEqual([]);
  await reflow(page,'diagnostics populated');
+});
+
+test('availability visual candidate preserves both time axes [availability-visual-rdte]',async({page},info)=>{
+ const candidate=await readFile(new URL('../../testdata/visual-rdte/availability-timeline.html',import.meta.url),'utf8');
+ await page.setContent(candidate);
+ await expect(page.locator('#outcome')).toHaveText('Covered by the recorded claim');
+ await page.locator('#valid').focus();
+ await page.keyboard.press('Tab');
+ await expect(page.locator('#known')).toBeFocused();
+ await page.locator('#known').selectOption('2026-04-16');
+ await expect(page.locator('[data-axis="known"][data-selected="true"]')).toHaveText('Apr 16');
+ await expect(page.locator('#known')).toHaveValue('2026-04-16');
+ await expect(page.locator('#outcome')).toHaveText('Outside the recorded effective interval');
+ await expect(page.locator('#effective')).toHaveText('2026-04-07');
+ await page.locator('#valid').selectOption('2026-04-09');
+ await expect(page.locator('#outcome')).toHaveText('Covered by the recorded claim');
+ await page.locator('#known').selectOption('2026-04-06');
+ await expect(page.locator('#outcome')).toHaveText('No claim recorded by this date');
+ await reflow(page,'availability visual');
+ const accessibility=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+ expect(accessibility.violations).toEqual([]);
+ await page.locator('#known').selectOption('2026-04-16');
+ await page.locator('#valid').selectOption('2026-04-05');
+ const screenshot=info.outputPath('availability-visual.png');
+ await page.screenshot({path:screenshot,fullPage:true});
+ await info.attach('availability-visual',{path:screenshot,contentType:'image/png'});
+ await page.emulateMedia({colorScheme:'dark'});
+ const dark=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+ expect(dark.violations).toEqual([]);
+ const darkScreenshot=info.outputPath('availability-visual-dark.png');
+ await page.screenshot({path:darkScreenshot,fullPage:true});
+ await info.attach('availability-visual-dark',{path:darkScreenshot,contentType:'image/png'});
 });

@@ -202,6 +202,7 @@ code{font-family:ui-monospace,Consolas,monospace}
 .viz-scroller .graph{display:block;min-width:560px;width:100%;max-width:none;min-height:0;height:auto;
  overflow:visible;background:var(--viz-bg);border:0;border-radius:0}
 .viz-scroller .graph:empty{display:none}
+.viz-scroller #concept-graph[data-sparse="true"]{min-width:0}
 .graph-link{stroke:var(--viz-edge);stroke-linecap:round}
 .graph-node-shape{fill:var(--viz-node);stroke:var(--viz-stroke);stroke-width:2;transition:fill .15s ease}
 .graph-node[data-evidence="observed"] .graph-node-shape{fill:var(--viz-observed)}
@@ -624,7 +625,10 @@ function renderConceptMap(){
  const related=new Set([focusConcept.id]);
  for(const e of focusConcept.relations||[])related.add(e.target_id);
  for(const n of all){if((n.relations||[]).some(e=>e.target_id===focusConcept.id))related.add(n.id)}
- const nodes=[focusConcept,...all.filter(n=>n.id!==focusConcept.id&&related.has(n.id)).slice(0,16)],position=new Map();
+ const visible=new Set([focusConcept.id,...all.filter(n=>n.id!==focusConcept.id&&related.has(n.id)).slice(0,16).map(n=>n.id)]);
+ const nodes=all.filter(n=>visible.has(n.id)),position=new Map();
+ graph.setAttribute('data-sparse',String(nodes.length<=3));
+ graph.setAttribute('viewBox',nodes.length<=3?'150 0 400 350':'0 0 700 350');
  const others=nodes.filter(n=>n.id!==focusConcept.id);
  position.set(focusConcept.id,{x:350,y:175});
  others.forEach((n,i)=>{const a=2*Math.PI*i/Math.max(1,others.length)-Math.PI/2;position.set(n.id,{x:350+250*Math.cos(a),y:175+125*Math.sin(a)})});
