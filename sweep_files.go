@@ -32,16 +32,17 @@ type SweepFileOptions struct {
 }
 
 type SweepFile struct {
-	LiteralQueryIndexes []int    `json:"literal_query_indexes,omitempty"`
-	MatchedConceptIDs   []string `json:"matched_concept_ids,omitempty"`
-	Index               int      `json:"index"`
-	Path                string   `json:"path"`
-	Extension           string   `json:"extension,omitempty"`
-	FileType            string   `json:"file_type,omitempty"`
-	Size                int64    `json:"size"`
-	DescriptorKind      string   `json:"descriptor_kind,omitempty"`
-	MatchedQueryIndexes []int    `json:"matched_query_indexes,omitempty"`
-	MatchedTextIndexes  []int    `json:"matched_text_indexes,omitempty"`
+	NormalizedFilenameQueryIndexes []int    `json:"normalized_filename_query_indexes,omitempty"`
+	LiteralQueryIndexes            []int    `json:"literal_query_indexes,omitempty"`
+	MatchedConceptIDs              []string `json:"matched_concept_ids,omitempty"`
+	Index                          int      `json:"index"`
+	Path                           string   `json:"path"`
+	Extension                      string   `json:"extension,omitempty"`
+	FileType                       string   `json:"file_type,omitempty"`
+	Size                           int64    `json:"size"`
+	DescriptorKind                 string   `json:"descriptor_kind,omitempty"`
+	MatchedQueryIndexes            []int    `json:"matched_query_indexes,omitempty"`
+	MatchedTextIndexes             []int    `json:"matched_text_indexes,omitempty"`
 }
 
 type TorrentFileInspection struct {
@@ -58,10 +59,11 @@ type TorrentFileInspection struct {
 }
 
 type FileFormatCoverage struct {
-	ObservedWithLiteralFilename int `json:"observed_with_literal_filename"`
-	ObservedInSample            int `json:"observed_in_sample"`
-	NotObservedInSample         int `json:"not_observed_in_sample"`
-	Unknown                     int `json:"unknown"`
+	ObservedWithNormalizedFilename int `json:"observed_with_normalized_filename"`
+	ObservedWithLiteralFilename    int `json:"observed_with_literal_filename"`
+	ObservedInSample               int `json:"observed_in_sample"`
+	NotObservedInSample            int `json:"not_observed_in_sample"`
+	Unknown                        int `json:"unknown"`
 }
 
 type SweepFileInspection struct {
@@ -275,6 +277,7 @@ func inspectSweepFiles(ctx context.Context, plan SweepPlan, rows []Observation) 
 					text := normalizeFileText(page[i].Path)
 					page[i].MatchedQueryIndexes = matchFileTerms(text, queryTerms)
 					literalName := strings.ToLower(path.Base(strings.ReplaceAll(page[i].Path, "\\", "/")))
+					page[i].NormalizedFilenameQueryIndexes = matchFileTerms(normalizeFileText(literalName), queryTerms)
 					for index, query := range plan.Bitmagnet {
 						if strings.Contains(literalName, strings.ToLower(query.Term)) {
 							page[i].LiteralQueryIndexes = append(page[i].LiteralQueryIndexes, index)
@@ -319,11 +322,19 @@ func inspectSweepFiles(ctx context.Context, plan SweepPlan, rows []Observation) 
 			switch torrent.ExpectedFormat {
 			case "observed_in_sample":
 				out.FormatCoverage.ObservedInSample++
+				literal, normalized := false, false
 				for _, file := range torrent.Files {
-					if len(file.LiteralQueryIndexes) > 0 && contains(options.ExpectedExtensions, file.Extension) {
-						out.FormatCoverage.ObservedWithLiteralFilename++
-						break
+					if !contains(options.ExpectedExtensions, file.Extension) {
+						continue
 					}
+					literal = literal || len(file.LiteralQueryIndexes) > 0
+					normalized = normalized || len(file.NormalizedFilenameQueryIndexes) > 0
+				}
+				if literal {
+					out.FormatCoverage.ObservedWithLiteralFilename++
+				}
+				if normalized {
+					out.FormatCoverage.ObservedWithNormalizedFilename++
 				}
 			case "not_observed_in_sample":
 				out.FormatCoverage.NotObservedInSample++

@@ -182,7 +182,7 @@ func TestFileInspectionRetainsEmptyAndMismatchedPackages(t *testing.T) {
 		t.Fatalf("inspection exceeded or misreported budget: %+v", result)
 	}
 	if result.FormatCoverage == nil || *result.FormatCoverage != (FileFormatCoverage{
-		ObservedInSample: 1, ObservedWithLiteralFilename: 1, NotObservedInSample: 1, Unknown: 1,
+		ObservedInSample: 1, ObservedWithLiteralFilename: 1, ObservedWithNormalizedFilename: 1, NotObservedInSample: 1, Unknown: 1,
 	}) {
 		t.Fatalf("format coverage lost an observation state: %+v", result.FormatCoverage)
 	}
@@ -190,6 +190,7 @@ func TestFileInspectionRetainsEmptyAndMismatchedPackages(t *testing.T) {
 	if first.ListingOutcome != "empty" || first.ExpectedFormat != "unknown" ||
 		second.ExpectedFormat != "not_observed_in_sample" || third.ExpectedFormat != "observed_in_sample" ||
 		len(second.Files) != 1 || len(second.Files[0].MatchedQueryIndexes) != 1 || len(second.Files[0].LiteralQueryIndexes) != 0 ||
+		len(second.Files[0].NormalizedFilenameQueryIndexes) != 1 ||
 		len(third.Files) != 1 || len(third.Files[0].LiteralQueryIndexes) != 1 {
 		t.Fatalf("inspection conflated outcomes or normalized and literal matches: %+v", result.Torrents)
 	}
