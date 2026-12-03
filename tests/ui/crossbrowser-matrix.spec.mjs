@@ -433,3 +433,80 @@ test('sweep evidence console stages a bounded second look [sweep-evidence-visual
  expect(dark.violations).toEqual([]);
 
 });
+
+
+test('R1 task-first search and evidence group selection [journey-recovery-r1]',async({page},info)=>{
+ await page.goto('/',{waitUntil:'domcontentloaded'});
+ await expect(page.locator('#submit')).toHaveText('Run read-only search');
+ const query=page.locator('#query'), submit=page.locator('#submit');
+ const common=page.locator('.quick-filters');
+ await expect(query).toBeVisible();
+ await expect(common.locator('#media')).toBeVisible();
+ await expect(common.locator('#languages')).toBeVisible();
+ await expect(common.locator('#sort')).toBeVisible();
+ await expect(page.locator('#advanced-settings')).not.toHaveAttribute('open','');
+ const viewport=page.viewportSize();
+ const box=await submit.boundingBox();
+ expect(box.y+box.height,'primary action must fit first viewport').toBeLessThanOrEqual(viewport.height);
+ await expect(page.locator('#concept-list button')).toHaveCount(2);
+ await expect(query).toHaveValue('');
+ await expect(page.locator('#terms')).toHaveValue('');
+ await page.screenshot({path:info.outputPath('r2-01-start.png'),fullPage:false});
+ const outbound=[];
+ page.on('request',req=>{if(req.method()==='POST')outbound.push(new URL(req.url()).pathname)});
+ await query.fill('creative work');
+ await submit.click();
+ await expect(page.locator('#status')).toContainText('Unique observed: 2');
+ await expect(page.locator('#direct article')).toHaveCount(1);
+ await expect(page.locator('#overlap article')).toHaveCount(1);
+ await expect(page.locator('#result-groups')).toBeVisible();
+ const groups=page.locator('[data-result-track]');
+ for(const group of await groups.all())await expect(group).toBeVisible();
+ await expect(page.locator('#results-heading')).toBeFocused();
+ await expect(page.locator('#request-context')).toContainText('Submitted: creative work · Local only');
+ await expect(page.locator('#direct article strong').first()).toBeInViewport();
+ await page.screenshot({path:info.outputPath('r2-02-results.png'),fullPage:false});
+ const before=outbound.slice();
+ await page.getByRole('radio',{name:'Shared',exact:true}).check();
+ await expect(page.locator('[data-result-track="overlap"]')).toBeVisible();
+ await expect(page.locator('[data-result-track="direct"]')).toBeHidden();
+ await expect(page.locator('[data-result-track="concept"]')).toBeHidden();
+ expect(outbound).toEqual(before);
+ await expect(page.locator('#overlap article strong').first()).toBeInViewport();
+ await page.screenshot({path:info.outputPath('r2-03-shared.png'),fullPage:false});
+ await page.getByRole('radio',{name:'All groups',exact:true}).check();
+ for(const group of await groups.all())await expect(group).toBeVisible();
+ await page.getByRole('radio',{name:'Expanded only',exact:true}).check();
+ await submit.click();
+ await expect(page.getByRole('radio',{name:'All groups',exact:true})).toBeChecked();
+ await expect(page.locator('#status')).toContainText('Unique observed: 2');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+ await page.getByRole('radio',{name:'Dark theme'}).check();
+ await page.locator('#results-heading').evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));
+ await expect(page.locator('#direct article strong').first()).toBeInViewport();
+ await page.screenshot({path:info.outputPath('r2-04-dark.png'),fullPage:false});
+ await page.locator('#edit-search').click();
+ await expect(query).toBeFocused();
+ await expect(query).toHaveValue('creative work');
+});
+
+
+test('R2 partial and failed receipts never masquerade as successful empty search [journey-recovery-r2-state]',async({page},info)=>{
+ await open(page);await expect(page.locator('#submit')).toHaveText('Run read-only search');
+ const query=page.locator('#query'),submit=page.locator('#submit'),status=page.locator('#status');
+ await query.fill('partial fixture');
+ let state='partial';
+ await page.route('**/api/v1/query/execute',route=>route.fulfill({json:{state,results:[],track_counts:{direct:0,concept:0},failures:[{source:'synthetic',message:'unavailable'}],warnings:[]}}));
+ await submit.click();await expect(status).toHaveAttribute('data-ui-state','blocked');
+ await expect(status).toContainText('Incomplete evidence');
+ await expect(page.locator('#direct')).toContainText('incomplete response');
+ await expect(page.locator('#external')).toHaveText('Not requested for this search.');
+ await page.screenshot({path:info.outputPath('r2-05-partial.png'),fullPage:false});
+ await page.locator('#edit-search').click();await query.fill('edited but not submitted');
+ await expect(page.locator('#request-context')).toContainText('Submitted: partial fixture');
+ state='failed';await submit.click();await expect(status).toHaveAttribute('data-ui-state','error');
+ await expect(page.locator('#request-context')).toContainText('Submitted: edited but not submitted');
+ await page.screenshot({path:info.outputPath('r2-06-failed.png'),fullPage:false});
+ state='complete';await submit.click();await expect(status).toHaveAttribute('data-ui-state','ready');
+ await expect(status).toContainText('No matches in this bounded response');
+});

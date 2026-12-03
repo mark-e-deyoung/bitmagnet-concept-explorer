@@ -3,7 +3,7 @@
   "authority": "mark-e-deyoung/bitmagnet-concept-explorer",
   "generated_at": "2026-10-31T20:30:00Z",
   "audit_reference": "bitmagnet-tools#18 comment 6546349724",
-  "total_controls": 57,
+  "total_controls": 62,
   "controls": [
     {
       "control_id": "skip-link",
@@ -1039,6 +1039,97 @@
       ],
       "testcase_ids": [
         "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "result-track-all",
+      "category": "results",
+      "type": "static",
+      "tag": "input",
+      "selector": "input[name=\"result-track\"][value=\"all\"]",
+      "action": "select native radio",
+      "expected_semantic_result": "Change presentation only; retain exact response and no additional retrieval; new query resets to all groups",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "journey-recovery-r1"
+      ]
+    },
+    {
+      "control_id": "result-track-direct",
+      "category": "results",
+      "type": "static",
+      "tag": "input",
+      "selector": "input[name=\"result-track\"][value=\"direct\"]",
+      "action": "select native radio",
+      "expected_semantic_result": "Change presentation only; retain exact response and no additional retrieval; new query resets to all groups",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "journey-recovery-r1"
+      ]
+    },
+    {
+      "control_id": "result-track-overlap",
+      "category": "results",
+      "type": "static",
+      "tag": "input",
+      "selector": "input[name=\"result-track\"][value=\"overlap\"]",
+      "action": "select native radio",
+      "expected_semantic_result": "Change presentation only; retain exact response and no additional retrieval; new query resets to all groups",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "journey-recovery-r1"
+      ]
+    },
+    {
+      "control_id": "result-track-concept",
+      "category": "results",
+      "type": "static",
+      "tag": "input",
+      "selector": "input[name=\"result-track\"][value=\"concept\"]",
+      "action": "select native radio",
+      "expected_semantic_result": "Change presentation only; retain exact response and no additional retrieval; new query resets to all groups",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "journey-recovery-r1"
+      ]
+    },
+    {
+      "control_id": "edit-search",
+      "category": "navigation",
+      "type": "static",
+      "tag": "a",
+      "selector": "#edit-search",
+      "action": "click or keyboard activate",
+      "expected_semantic_result": "Return to editable search phrase without running retrieval or losing submitted scope",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "journey-recovery-r1",
+        "journey-recovery-r2-state"
       ]
     }
   ]
