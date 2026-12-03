@@ -3,7 +3,7 @@
   "authority": "mark-e-deyoung/bitmagnet-concept-explorer",
   "generated_at": "2026-10-31T20:30:00Z",
   "audit_reference": "bitmagnet-tools#18 comment 6546349724",
-  "total_controls": 61,
+  "total_controls": 62,
   "controls": [
     {
       "control_id": "skip-link",
@@ -1111,6 +1111,25 @@
       ],
       "testcase_ids": [
         "journey-recovery-r1"
+      ]
+    },
+    {
+      "control_id": "edit-search",
+      "category": "navigation",
+      "type": "static",
+      "tag": "a",
+      "selector": "#edit-search",
+      "action": "click or keyboard activate",
+      "expected_semantic_result": "Return to editable search phrase without running retrieval or losing submitted scope",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "journey-recovery-r1",
+        "journey-recovery-r2-state"
       ]
     }
   ]

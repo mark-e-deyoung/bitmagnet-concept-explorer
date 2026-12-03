@@ -88,7 +88,7 @@ test('advanced filters are discoverable and native controls retain labeling',asy
  await withFixture(page);
  const details=page.locator('#advanced-settings');
  await expect(details).not.toHaveAttribute('open','');
- await page.getByText('Refine search · languages, concepts and filters').click();
+ await details.locator('summary').click();
  await expect(details).toHaveAttribute('open','');
  await page.getByLabel('Languages (comma separated IDs)').fill('en,de,th');
  await expect(page.getByLabel('Bitmagnet media type')).toBeVisible();

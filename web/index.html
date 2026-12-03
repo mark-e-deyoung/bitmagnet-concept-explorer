@@ -304,6 +304,9 @@ section,fieldset,form{min-width:0}
 }
 @media(forced-colors:active){.track-picker label:has(input:checked){outline:2px solid Highlight}}
 
+
+/* R2: submit moves to the result workspace; the submitted context is immutable. */
+.results-header{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin-bottom:.3rem}.results-header h2{margin:0}.results-header a{display:inline-flex;align-items:center;min-height:44px;font-weight:650}.request-context{margin:.25rem 0 .4rem;color:var(--subtle);overflow-wrap:anywhere;font-size:.92rem}.results-intro{margin:.2rem 0 .65rem;font-size:.88rem}#results-heading{scroll-margin-top:.75rem}#results .status-banner{margin:.5rem 0}.track-picker{margin:.5rem 0}.track-picker label{font-size:.92rem}@media(max-width:520px){.results-header{gap:.3rem}.results-header h2{font-size:1.35rem}.results-intro{font-size:.82rem}.track-picker{padding:.35rem .5rem}.track-picker label{font-size:.88rem}}
 </style></head><body>
 <a class="skip-link" href="#main-content">Skip to main content</a>
 <header class="site-header">
@@ -355,7 +358,7 @@ section,fieldset,form{min-width:0}
 <p><small>Filters, sorts and groups apply to a bounded page, not the entire corpus. Source adult flags are not age ratings, SFW verdicts, or CPE policy decisions. Genre, aesthetic, ROM status and audience suitability require qualified mappings/evidence.</small></p></fieldset>
 </details>
 </form></section>
-<section class="section-space" id="results" aria-labelledby="results-heading"><h2 id="results-heading" tabindex="-1">Search results</h2><p class="section-intro">Direct, expanded and shared matches are separate evidence groups. A failed source or bounded empty result does not establish absence.</p>
+<section class="section-space" id="results" aria-labelledby="results-heading"><div class="results-header"><h2 id="results-heading" tabindex="-1">Search results</h2><a id="edit-search" href="#search">Edit search</a></div><p id="request-context" class="request-context" hidden></p><p class="section-intro results-intro">Distinct bounded observations, not proof of corpus-wide presence or absence.</p>
 <p class="status-banner" id="status" role="status" aria-live="polite">Results are metadata observations, not concept validation or content recommendations.</p>
 <fieldset class="track-picker" id="result-view"><legend>Show results</legend>
 <label><input type="radio" name="result-track" value="all" checked> All groups</label><label><input type="radio" name="result-track" value="direct"> Direct only</label><label><input type="radio" name="result-track" value="overlap"> Shared</label><label><input type="radio" name="result-track" value="concept"> Expanded only</label></fieldset>
@@ -473,15 +476,25 @@ $('q').addEventListener('submit',async event=>{
  const filters={languages:$('languages').value.split(',').map(x=>x.trim()).filter(Boolean),content_types:$('media').value?[$('media').value]:[],adult_metadata:$('adult').value};
  if($('minseeders').value!=='')filters.min_seeders=Number($('minseeders').value);
  if($('minleechers').value!=='')filters.min_leechers=Number($('minleechers').value);
- const body={query:$('query').value,expansions,filters,sort:$('sort').value,group_by:$('group').value==='concept'?'none':$('group').value,include_web:$('web').checked,concept_ids:selectedExpansionIDs()};$('submit').disabled=true;$('status').textContent='Processing bounded request…';$('status').setAttribute?.('data-ui-state','busy');
+ const body={query:$('query').value,expansions,filters,sort:$('sort').value,group_by:$('group').value==='concept'?'none':$('group').value,include_web:$('web').checked,concept_ids:selectedExpansionIDs()};
+ const scope=$('request-context');scope.hidden=false;
+ const active=[filters.languages.length?'Languages: '+filters.languages.join(', '):'',filters.content_types.length?'Media: '+filters.content_types.join(', '):'',filters.min_seeders!==undefined?'Min seeders: '+filters.min_seeders:'',filters.min_leechers!==undefined?'Min leechers: '+filters.min_leechers:'',filters.adult_metadata?'Adult flag: '+filters.adult_metadata:'',expansions.length?'Expansion terms: '+expansions.length:'',body.concept_ids?.length?'Concept IDs: '+body.concept_ids.length:''].filter(Boolean);
+ scope.textContent='Submitted: '+body.query+' · '+(body.include_web?'Local + external requested':'Local only')+' · '+(active.length?active.join(' · '):'No additional filters');
+ $('submit').disabled=true;$('status').textContent='Processing bounded request…';$('status').setAttribute?.('data-ui-state','busy');
+ // Move once, on explicit submission, not on asynchronous response or filter edits.
+ const heading=$('results-heading');heading.focus({preventScroll:true});heading.scrollIntoView({block:'start',behavior:'instant'});
  try{const route=canExecute?'/api/v1/query/execute':'/api/v1/query/plan';
  const response=await fetch(route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  const data=await response.json();if(token!==queryToken)return;if(!response.ok)throw Error(data.error||('HTTP '+response.status));
- if(!canExecute){displayItems('direct',[]);displayItems('concept',[]);displayItems('overlap',[]);$('status').textContent='Plan generated; execution not configured.';$('details').textContent=JSON.stringify(data,null,2);return;}
+ if(!canExecute){for(const id of ['direct','concept','overlap','external'])$(id).textContent='Not searched: planning only.';$('status').textContent='Plan generated; execution not configured.';$('status').setAttribute?.('data-ui-state','blocked');$('details').textContent=JSON.stringify(data,null,2);return;}
  const rows=data.results||[];displayItems('direct',rows.filter(x=>x.tracks?.includes('direct')&&!x.tracks?.includes('concept')));displayItems('concept',rows.filter(x=>x.tracks?.includes('concept')&&!x.tracks?.includes('direct')));displayItems('overlap',rows.filter(x=>x.tracks?.includes('concept')&&x.tracks?.includes('direct')));
  await renderObservedGraph(rows);
  if(token!==queryToken)return;
- $('status').textContent='State: '+data.state+' · Unique observed: '+rows.length+' · Direct matches: '+(data.track_counts?.direct??0)+' · Concept matches: '+(data.track_counts?.concept??0);$('status').setAttribute?.('data-ui-state','ready');
+ const state=data.state||'unknown';const complete=state==='complete';
+ const outcome=complete?(rows.length?'':' · No matches in this bounded response; absence not established.'):' · Incomplete evidence; absence not established.';
+ $('status').textContent='State: '+state+' · Unique observed: '+rows.length+' · Direct matches: '+(data.track_counts?.direct??0)+' · Concept matches: '+(data.track_counts?.concept??0)+outcome;
+ $('status').setAttribute?.('data-ui-state',complete?'ready':state==='failed'?'error':'blocked');
+ if(!complete&&!rows.length)for(const id of ['direct','concept','overlap'])$(id).textContent='No observations returned in this incomplete response; absence not established.';
  $('details').textContent=JSON.stringify({failures:data.failures,warnings:data.warnings,track_counts:data.track_counts,scope:data.filter_scope,before_filters:data.before_filters,after_filters:data.after_filters,groups:data.groups,coverage:data.coverage,term_failures:data.term_failures},null,2);
  $('native-facet-status').textContent='Counts not requested for this search.';$('native-facet-status').setAttribute?.('data-ui-state','idle');
  $('native-facet-data').textContent='';
@@ -489,7 +502,7 @@ $('q').addEventListener('submit',async event=>{
  $('sweep-details').textContent='';
  const external=$('external');external.replaceChildren();
  for(const x of data.external_results||[]){const article=document.createElement('article');article.className='item';const strong=document.createElement('strong');strong.textContent=x.title;const p=document.createElement('div');p.textContent=x.url+' · '+(x.engines||[]).join(', ');article.append(strong,p);external.append(article)}
- if(!(data.external_results||[]).length){external.textContent='No web observations returned. A failed or disabled adapter does not establish absence.'}
+ if(!(data.external_results||[]).length){external.textContent=body.include_web?'No web observations returned. A failed or disabled adapter does not establish absence.':'Not requested for this search.'}
  }catch(e){if(token!==queryToken)return;clearQueryEvidence('Current query failed; prior evidence cleared. No absence inference can be drawn from this failure.');$('status').textContent='Query failed: '+e.message;$('status').setAttribute?.('data-ui-state','error');$('details').textContent='No absence inference can be drawn from this failure.';}
  finally{if(token===queryToken)$('submit').disabled=false;}
 });
@@ -667,9 +680,11 @@ function chooseConcept(id,focusOrigin){
   .filter(r=>r.target_id===n.id).map(r=>node.label+' → '+r.predicate));
  const relationText=[...outgoing,...incoming].join(', ')||'none shown';
  for(const id of ['concept-add-expansion','concept-add-include','concept-add-exclude'])$(id).disabled=false;
- $('concept-detail').textContent='Selected provisional concept: '+n.label+' — '+(n.definition||'No description')+' · '+n.id+' · relations: '+relationText+' · Search input has been prepared but no query was executed.';
+ $('concept-detail').textContent='Selected provisional concept: '+n.label+' — '+(n.definition||'No description')+' · '+n.id+' · relations: '+relationText+(focusOrigin==='initial'?' · Browse or select a concept to prepare a search.':' · Search input has been prepared but no query was executed.');
+ if(focusOrigin!=='initial'){
  $('query').value=n.label;
  $('terms').value=(n.lexicalizations||[]).filter(x=>x.term&&x.term!==n.label).slice(0,31).map(x=>x.term).join('\n');
+ }
  renderConceptMap();
  // Rendering replaces SVG groups and selector buttons. Restore the exact
  // keyboard/pointer selection target so another Tab/Enter can continue the
@@ -711,7 +726,7 @@ async function loadCatalog(){
  try{const r=await fetch('/api/v1/concepts');const data=await r.json();if(!r.ok)throw Error(data.error||'projection unavailable');
  conceptCatalog=data;
  $('graph-status').textContent='Preview only · Snapshot: '+data.snapshot_id+' · Digest: '+data.digest.slice(0,22)+'… · Not verified CPE authority';
- const first=data.concepts[0];if(first)chooseConcept(first.id);else $('graph-status').textContent+=' · No concepts';
+ const first=data.concepts[0];if(first)chooseConcept(first.id,'initial');else $('graph-status').textContent+=' · No concepts';
  }catch(e){ $('graph-status').textContent='No pinned concept graph available: '+e.message; }
 }
 $('concept-filter').addEventListener('input',()=>{
@@ -830,6 +845,7 @@ $('sweep-limits').addEventListener('click',async()=>{
  }catch(e){if(token===limitsToken&&displayToken===sweepDisplayToken){$('sweep-status').textContent='Local provider limit status unavailable: '+e.message;$('sweep-status').setAttribute?.('data-ui-state','error');}}
 });
 
+$('edit-search').addEventListener('click',event=>{event.preventDefault();const query=$('query');query.focus({preventScroll:true});$('search').scrollIntoView({block:'start',behavior:'instant'});});
 // This presentation-only selector never re-executes a query or mutates evidence.
 document.querySelectorAll('input[name="result-track"]').forEach(input=>{
  input.addEventListener('change',()=>{
