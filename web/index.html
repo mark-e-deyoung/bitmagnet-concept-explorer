@@ -311,6 +311,9 @@ section,fieldset,form{min-width:0}
 /* R3 native text-first concept inspection. Visual maps remain optional. */
 #concept-list,#observed-list{display:flex;flex-wrap:wrap;gap:.45rem;margin:.5rem 0 1rem}#concept-list button,#observed-list button{min-height:44px;max-width:100%;overflow-wrap:anywhere;text-align:start}#concept-list button[aria-pressed=true],#observed-list button[aria-pressed=true]{background:var(--raised);outline:2px solid var(--strong);outline-offset:-2px}#concept-list button:focus-visible,#observed-list button:focus-visible{outline:3px solid var(--focus);outline-offset:3px}#concept-detail,#concept-filter-status,#observed-selection{overflow-wrap:anywhere}#concept-relations ul,#concept-lexemes ul{padding-inline-start:1.35rem;overflow-wrap:anywhere}#concept-relations h4,#concept-lexemes h4{margin:.75rem 0 .25rem}.panel h3{margin:1rem 0 .4rem}#concept-prepare{min-height:44px;text-align:start}#concept-visual,#observed-visual{margin-top:1rem}
 @media(forced-colors:active){#concept-list button[aria-pressed=true],#observed-list button[aria-pressed=true]{border:2px solid Highlight}#concept-list button:focus-visible,#observed-list button:focus-visible{outline:3px solid Highlight;outline-offset:3px}}
+
+/* R4: compact human task controls, inspect exact provenance on demand. */
+#graph-status{margin:.45rem 0;padding:.4rem .65rem;font-size:.88rem}.projection-meta{margin:.2rem 0 .45rem;font-size:.85rem}.projection-meta summary{display:list-item;cursor:pointer;min-height:44px;align-content:center;color:var(--subtle);font-weight:640}.projection-meta p{overflow-wrap:anywhere;white-space:pre-wrap;margin:.2rem 0}.prepare-concept{display:flex;flex-direction:column;align-items:flex-start;gap:.25rem;margin:.5rem 0 1rem}.prepare-concept button{background:var(--action);color:var(--action-text);border-color:var(--action);max-width:100%}.prepare-concept button:hover:not(:disabled){background:var(--strong);color:var(--surface)}.prepare-concept small{max-width:56ch}.panel #concept-detail{margin:.25rem 0 .5rem}#concepts .helper{margin:.3rem 0 .55rem}#concepts h3{margin:.65rem 0 .25rem}#concept-filter-status{font-size:.88rem;margin:.35rem 0}#concept-list{margin:.3rem 0 .6rem}
 </style></head><body>
 <a class="skip-link" href="#main-content">Skip to main content</a>
 <header class="site-header">
@@ -372,13 +375,13 @@ section,fieldset,form{min-width:0}
 <section class="panel" aria-labelledby="concept-title" data-result-track="concept"><h3 id="concept-title">Expanded-only matches</h3><p class="helper">Found through optional experimental expansions.</p><div id="concept">Run a search to see expanded-term matches.</div></section>
 </div></section>
 <section class="panel section-space" id="external-evidence"><h2>Separate SearXNG observations</h2><p class="section-intro">External results remain separate from indexed Bitmagnet evidence and require explicit opt-in.</p><div id="external">Not requested.</div></section>
-<section id="concepts" class="panel section-space" aria-labelledby="concept-heading"><h2 id="concept-heading">Explore related concepts</h2><p class="helper">Browse the pinned CPE preview. Inspecting a concept does not change your search.</p><p id="graph-status" class="note" role="status">Checking configured concept projection…</p>
+<section id="concepts" class="panel section-space" aria-labelledby="concept-heading"><h2 id="concept-heading">Explore related concepts</h2><p class="helper">Browse the pinned CPE preview. Inspecting a concept does not change your search.</p><p id="graph-status" class="note" role="status">Checking configured concept projection…</p><details class="projection-meta" id="projection-provenance"><summary>Projection provenance and identifiers</summary><p id="projection-identifiers">No snapshot loaded.</p></details>
 <label for="concept-filter">Find a concept</label><input id="concept-filter" dir="auto" placeholder="Search concept labels and aliases" aria-describedby="concept-filter-status">
 <p id="concept-filter-status" role="status">Waiting for the catalog.</p>
 <h3>Concepts</h3><div id="concept-list" class="concept-buttons" role="group" aria-label="Accessible concept selector"></div>
-<h3>Selected concept</h3><p id="concept-detail" role="status" aria-atomic="true"></p><div id="concept-lexemes"></div><div id="concept-relations"></div>
-<p class="helper">Use this concept to replace the pending phrase and expansion terms. No search runs until you submit.</p>
-<button type="button" id="concept-prepare" disabled>Prepare search from selected concept</button>
+<h3>Selected concept</h3><p id="concept-detail" role="status" aria-atomic="true"></p>
+<div class="prepare-concept"><button type="button" id="concept-prepare" disabled aria-describedby="prepare-hint">Prepare search from selected concept</button><small id="prepare-hint">Replaces the pending phrase and terms. Runs only when submitted.</small></div>
+<div id="concept-lexemes"></div><div id="concept-relations"></div>
 <p><label><input type="checkbox" id="use-concept" style="width:auto"> Include the selected concept's pinned preview lexicalizations in the next query (explicit opt-in)</label></p>
 <div aria-label="Concept branch actions">
  <label><input id="concept-descendants" type="checkbox" style="width:auto"> Include narrower descendants</label>
@@ -738,7 +741,8 @@ function chooseConcept(id,focusOrigin){
  if(focusConcept&&focusConcept.id!==id&&$('use-concept').checked){$('use-concept').checked=false;resetConceptConsent();}
  focusConcept=next;
  for(const id of ['concept-prepare','concept-add-expansion','concept-add-include','concept-add-exclude'])$(id).disabled=false;
- $('concept-detail').textContent='Selected provisional concept: '+next.label+' — '+(next.definition||'No description')+' · '+next.id+' · Pending search unchanged.';
+ $('concept-detail').textContent='Selected provisional concept: '+next.label+' — '+(next.definition||'No description')+'. Pending search unchanged.';
+ $('projection-identifiers').textContent='Snapshot: '+conceptCatalog.snapshot_id+' · Digest: '+conceptCatalog.digest+' · Selected concept ID: '+next.id;
  renderConceptText();renderConceptMap();renderConceptList();
  // Restore focus only for an explicitly activated control, not a catalog load.
  if(focusOrigin==='graph'){
@@ -774,7 +778,8 @@ function renderConceptMap(){
 async function loadCatalog(){
  try{const r=await fetch('/api/v1/concepts');const data=await r.json();if(!r.ok)throw Error(data.error||'projection unavailable');
  conceptCatalog=data;
- $('graph-status').textContent='Preview only · Snapshot: '+data.snapshot_id+' · Digest: '+data.digest.slice(0,22)+'… · Not verified CPE authority';
+ $('graph-status').textContent='Preview only — not verified CPE authority.';
+ $('projection-identifiers').textContent='Snapshot: '+data.snapshot_id+' · Digest: '+data.digest;
  const first=data.concepts[0];if(first)chooseConcept(first.id,'initial');else {$('graph-status').textContent+=' · No concepts';$('concept-filter-status').textContent='No concepts available.';}
  }catch(e){ $('graph-status').textContent='No pinned concept graph available: '+e.message;$('concept-filter-status').textContent='Concept finder unavailable.'; }
 }
