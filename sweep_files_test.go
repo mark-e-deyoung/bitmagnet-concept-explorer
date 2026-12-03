@@ -181,6 +181,11 @@ func TestFileInspectionRetainsEmptyAndMismatchedPackages(t *testing.T) {
 	if len(result.Torrents) != 3 || result.OmittedTorrents != 1 {
 		t.Fatalf("inspection exceeded or misreported budget: %+v", result)
 	}
+	if result.FormatCoverage == nil || *result.FormatCoverage != (FileFormatCoverage{
+		ObservedInSample: 1, NotObservedInSample: 1, Unknown: 1,
+	}) {
+		t.Fatalf("format coverage lost an observation state: %+v", result.FormatCoverage)
+	}
 	first, second, third := result.Torrents[0], result.Torrents[1], result.Torrents[2]
 	if first.ListingOutcome != "empty" || first.ExpectedFormat != "unknown" ||
 		second.ExpectedFormat != "not_observed_in_sample" || third.ExpectedFormat != "observed_in_sample" ||

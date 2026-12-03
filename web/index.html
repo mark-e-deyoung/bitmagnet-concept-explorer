@@ -608,6 +608,12 @@ function renderSweepFiles(inspection, rows){
  summary.textContent='File inspection: '+inspection.state
   +' · '+inspection.torrents.length+' displayed torrents · '+inspection.omitted_torrents+' beyond the inspection budget';
  output.append(summary);
+ if(inspection.format_coverage){
+  const formatCoverage=document.createElement('p'), counts=inspection.format_coverage;
+  formatCoverage.textContent='Expected file extension in sampled packages: '+counts.observed_in_sample
+   +' observed · '+counts.not_observed_in_sample+' absent · '+counts.unknown+' unknown';
+  output.append(formatCoverage);
+ }
  const titles=new Map((rows||[]).map(row=>[row.info_hash,row.title]));
  for(const torrent of inspection.torrents){
   const heading=document.createElement('h3');

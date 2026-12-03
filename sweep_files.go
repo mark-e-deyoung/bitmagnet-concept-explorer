@@ -57,7 +57,14 @@ type TorrentFileInspection struct {
 	Files              []SweepFile `json:"files"`
 }
 
+type FileFormatCoverage struct {
+	ObservedInSample    int `json:"observed_in_sample"`
+	NotObservedInSample int `json:"not_observed_in_sample"`
+	Unknown             int `json:"unknown"`
+}
+
 type SweepFileInspection struct {
+	FormatCoverage  *FileFormatCoverage     `json:"format_coverage,omitempty"`
 	State           string                  `json:"state"`
 	OmittedTorrents int                     `json:"omitted_torrents"`
 	Torrents        []TorrentFileInspection `json:"torrents"`
@@ -217,6 +224,9 @@ func inspectSweepFiles(ctx context.Context, plan SweepPlan, rows []Observation) 
 	count := min(options.MaxTorrents, len(rows))
 	out := &SweepFileInspection{State: "complete", OmittedTorrents: len(rows) - count,
 		Torrents: make([]TorrentFileInspection, 0, count)}
+	if len(options.ExpectedExtensions) > 0 {
+		out.FormatCoverage = &FileFormatCoverage{}
+	}
 	if count == 0 {
 		return out
 	}
@@ -302,6 +312,16 @@ func inspectSweepFiles(ctx context.Context, plan SweepPlan, rows []Observation) 
 					torrent.ExpectedFormat = "observed_in_sample"
 					break
 				}
+			}
+		}
+		if out.FormatCoverage != nil {
+			switch torrent.ExpectedFormat {
+			case "observed_in_sample":
+				out.FormatCoverage.ObservedInSample++
+			case "not_observed_in_sample":
+				out.FormatCoverage.NotObservedInSample++
+			default:
+				out.FormatCoverage.Unknown++
 			}
 		}
 		if torrent.State != "complete" {
