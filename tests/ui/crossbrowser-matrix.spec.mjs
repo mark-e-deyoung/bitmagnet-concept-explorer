@@ -71,7 +71,8 @@ test('narrow equivalent 400%-reflow and keyboard traversable graph',async({page}
  await reflow(page,'320 CSS px / 400%-equivalent reflow');
  const region=page.getByRole('region',{name:'Scrollable provisional concept diagram'});
  const dims=await region.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth}));
- expect(dims.scroll).toBeGreaterThan(dims.width);
+ expect(dims.scroll).toBeLessThanOrEqual(dims.width+1);
+ await expect(page.locator('#concept-graph')).toHaveAttribute('data-sparse','true');
  await region.focus();
  await expect(region).toBeFocused();
  await region.press('ArrowRight');
@@ -80,6 +81,19 @@ test('narrow equivalent 400%-reflow and keyboard traversable graph',async({page}
  await page.keyboard.press(' ');
  await expect(first).toHaveAttribute('aria-pressed','true');
  await expect(first).toBeFocused();
+
+ const nodes=Array.from({length:6},(_,index)=>({
+   id:'synthetic-'+index,label:'Synthetic '+index,definition:'Public fixture',
+   relations:index?[{predicate:'subclass_of',target_id:'synthetic-0'}]:[]
+ }));
+ await page.route('**/api/v1/concepts',route=>route.fulfill({json:{
+   snapshot_id:'dense-public-fixture',digest:'sha256:'+'a'.repeat(64),concepts:nodes
+ }}));
+ await page.reload();
+ await expect(page.locator('#concept-list button')).toHaveCount(6);
+ const dense=await region.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth}));
+ expect(dense.scroll).toBeGreaterThan(dense.width);
+ await reflow(page,'dense graph at 320 CSS px');
 });
 
 test('source unavailable and blocked external consent cannot impersonate empty results [source-unavailable-and-consent]',async({page})=>{
@@ -385,4 +399,37 @@ test('availability visual candidate preserves both time axes [availability-visua
  const darkScreenshot=info.outputPath('availability-visual-dark.png');
  await page.screenshot({path:darkScreenshot,fullPage:true});
  await info.attach('availability-visual-dark',{path:darkScreenshot,contentType:'image/png'});
+});
+
+test('sweep evidence console stages a bounded second look [sweep-evidence-visual-rdte]',async({page},info)=>{
+ const candidate=await readFile(new URL('../../testdata/visual-rdte/sweep-evidence-console.html',import.meta.url),'utf8');
+ await page.setContent(candidate);
+ const action=page.getByRole('button',{name:'Inspect up to 3 packages'});
+ await expect(action).toBeDisabled();
+ await expect(page.getByText('Query failed')).toBeVisible();
+ await expect(page.getByText('Zero rows')).toBeVisible();
+ await page.getByRole('button',{name:'Unresolved film'}).click();
+ await expect(page.locator('#detail')).toContainText('Expected video format absent');
+ await expect(page.locator('#detail')).toContainText('1 package inspected');
+ await expect(action).toBeEnabled();
+ await action.focus();
+ await page.keyboard.press('Enter');
+ await expect(page.locator('#detail')).toContainText('3 packages inspected');
+ await expect(page.locator('#detail')).toContainText('1 format and filename candidate');
+ await expect(action).toBeDisabled();
+ await page.getByRole('button',{name:'Archive special'}).click();
+ await expect(page.locator('#detail')).toContainText('Empty file list');
+ await expect(action).toBeDisabled();
+ await page.getByRole('button',{name:'Unresolved film'}).click();
+ await expect(page.locator('#detail')).toContainText('3 packages inspected');
+ await reflow(page,'sweep evidence console');
+ const accessibility=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+ expect(accessibility.violations).toEqual([]);
+ const screenshot=info.outputPath('sweep-evidence-console.png');
+ await page.screenshot({path:screenshot,fullPage:true});
+ await info.attach('sweep-evidence-console',{path:screenshot,contentType:'image/png'});
+ await page.emulateMedia({colorScheme:'dark'});
+ const dark=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+ expect(dark.violations).toEqual([]);
+
 });
