@@ -12,7 +12,7 @@ jobs:
       matrix:
         include:
           - {os: windows-2025, browser: chromium, reader: nvda}
-          - {os: macos-15, browser: webkit, reader: voiceover}
+          # Mac lane already queued at prior exact head; this corrective rep is Windows-only.
     runs-on: ${{ matrix.os }}
     timeout-minutes: 18
     steps:

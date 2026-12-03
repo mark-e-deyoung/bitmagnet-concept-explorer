@@ -34,8 +34,11 @@ export async function nativeJourney(page,sr,info){
   }
   await spoken('01-heading-navigation',/Find what.s in the index|Search indexed metadata|Search results/i);
   // Anchor with browser focus, then type and activate using actual SR keyboard.
-  await sr.clearSpokenPhraseLog();
-  const query=page.locator('#query');await query.focus();
+  // Native receipt proved query already had DOM focus before the attempted focus().
+  // Move to submit and use the real reader keyboard to create a fresh focus transition.
+  const query=page.locator('#query'),submit=page.locator('#submit');await submit.focus();
+  await expect(submit).toBeFocused();await sr.clearSpokenPhraseLog();
+  await sr.press('Shift+Tab');await expect(query).toBeFocused();
   await spoken('02-search-field-label',/Search phrase/i);
   await sr.clearSpokenPhraseLog();
   await sr.type('creative work');
