@@ -58,6 +58,7 @@ async function setup(page){
  });
  await page.goto('/',{waitUntil:'domcontentloaded'});
  await expect(page.locator('#concept-list button')).toHaveCount(2);
+ await page.locator('#concept-visual > summary').click();await page.locator('#observed-visual > summary').click();
 }
 async function search(page){
  await page.getByRole('textbox',{name:'Search phrase',exact:true}).fill('creative work');
@@ -104,7 +105,9 @@ test('both graph selections stay native, keyboard-accessible and visually theme-
  await nativeEdition.focus();
  await page.keyboard.press('Enter');
  await expect(nativeEdition,'re-created native selector must retain keyboard focus').toBeFocused();
- await expect(page.locator('#concept-detail')).toContainText('no query was executed');
+ await expect(page.locator('#concept-detail')).toContainText('Pending search unchanged');
+ await expect(page.locator('#query')).toHaveValue('');
+ await expect(page.locator('#terms')).toHaveValue('');
  expect(endpointCalls.filter(p=>p==='/api/v1/query/execute')).toHaveLength(0);
  await page.screenshot({path:'build/playwright-results/r2-interactive-dark.png',fullPage:true});
  await testInfo.attach('dark-populated-provisional-graph',{path:'build/playwright-results/r2-interactive-dark.png',contentType:'image/png'});

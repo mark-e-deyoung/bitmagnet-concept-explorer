@@ -12,7 +12,7 @@ const extract = (startMarker, endMarker) => {
 const clearHelper = extract('function clearQueryEvidence(', '\nasync function capabilities()');
 const clearIDs = [
   'status', 'direct', 'concept', 'overlap', 'external', 'details',
-  'observed-graph', 'observed-list', 'observed-items', 'observed-status',
+  'observed-graph', 'observed-list', 'observed-items', 'observed-selection', 'observed-status',
   'native-facet-data', 'native-facet-status', 'sweep-details', 'sweep-status', 'sweep-file-evidence',
 ];
 const makeElements = () => new Map([...clearIDs, 'minseeders', 'minleechers', 'adult', 'sweep-run', 'sweep-plan', 'sweep-limits', 'languages', 'media', 'query'].map(id => [id, {

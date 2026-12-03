@@ -8,6 +8,8 @@ async function open(page){
  await page.goto('/',{waitUntil:'domcontentloaded'});
  await page.addStyleTag({content:'html{scroll-behavior:auto!important}'});
  await expect(page.locator('#concept-list button')).toHaveCount(2);
+ await page.locator('#concept-visual > summary').click();
+ await page.locator('#observed-visual > summary').click();
  return errors;
 }
 const reflow=async(page,label)=>{
@@ -22,6 +24,8 @@ test('real-source-shaped synthetic journey: search, selected graph, facet source
  await page.keyboard.press('Enter');
  await expect(node).toHaveAttribute('aria-pressed','true');
  await expect(node).toBeFocused();
+ await expect(page.locator('#query')).toHaveValue('');
+ await page.locator('#concept-prepare').click();
  await expect(page.getByRole('textbox',{name:'Search phrase',exact:true})).toHaveValue('Edition');
  await page.locator('#submit').scrollIntoViewIfNeeded();
  await page.locator('#submit').click();
@@ -51,6 +55,7 @@ test('theme, reduced motion and multilingual script content retain semantic pari
  await expect(page.getByRole('radio',{name:'Dark theme'})).toBeChecked();
  await page.getByRole('radio',{name:'System theme'}).check();
  await expect(page.locator('html')).not.toHaveAttribute('data-theme',/.+/);
+ await page.locator('#concept-visual > summary').click();
  await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
  const dark=await page.locator('#concept-graph .graph-node-shape').first().evaluate(el=>getComputedStyle(el).fill);
  await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
@@ -59,6 +64,7 @@ test('theme, reduced motion and multilingual script content retain semantic pari
  const selected=page.locator('#concept-list button').first();
  await selected.click();
  await expect(selected).toHaveAttribute('aria-pressed','true');
+ await page.locator('#concept-prepare').click();
  await expect(page.locator('#terms')).toHaveValue(/kreatives Werk/);
  await expect(page.locator('#terms')).toHaveValue(/งานสร้างสรรค์/);
  await expect(page.getByRole('textbox',{name:'Search phrase',exact:true})).toHaveValue('Creative work');
@@ -91,6 +97,7 @@ test('narrow equivalent 400%-reflow and keyboard traversable graph',async({page}
  }}));
  await page.reload();
  await expect(page.locator('#concept-list button')).toHaveCount(6);
+ await page.locator('#concept-visual > summary').click();
  const dense=await region.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth}));
  expect(dense.scroll).toBeGreaterThan(dense.width);
  await reflow(page,'dense graph at 320 CSS px');
@@ -214,9 +221,14 @@ test('advanced search options serialize exact request payload and reject unpushe
 
 test('concept filter input, inclusion checkbox opt-in, and keyboard node selection [concept-filter-and-selection-optin]',async({page})=>{
  await open(page);
- // Concept filter matches 'Edition'
+ // Concept filter only narrows choices. Explicit selection and preparation are separate.
  await page.locator('#concept-filter').fill('edition');
+ await expect(page.locator('#concept-list button')).toHaveCount(1);
+ await expect(page.locator('#query')).toHaveValue('');
+ await page.locator('#concept-list button').first().click();
  await expect(page.locator('#concept-detail')).toContainText('Selected provisional concept: Edition');
+ await expect(page.locator('#query')).toHaveValue('');
+ await page.locator('#concept-prepare').click();
  await expect(page.locator('#query')).toHaveValue('Edition');
 
  // Include concept lexicalizations opt-in
@@ -238,14 +250,17 @@ test('concept filter input, inclusion checkbox opt-in, and keyboard node selecti
  expect(captured.concept_ids).toEqual([]);
 
  // Accessible concept list alternative button selection
+ await page.locator('#concept-filter').fill('');
  const creativeBtn=page.locator('#concept-list button').filter({hasText:'Creative work'});
  await creativeBtn.click();
  await expect(creativeBtn).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('#query')).toHaveValue('Edition');
+ await page.locator('#concept-prepare').click();
  await expect(page.locator('#query')).toHaveValue('Creative work');
 });
 
 test('infohash clipboard copy success, fallback permission handling, and sovereign model hypotheses [hash-clipboard-copy-and-sovereign-hypotheses]',async({page})=>{
- await open(page);
+ await open(page);await page.locator('#query').fill('creative work');
  await page.locator('#submit').scrollIntoViewIfNeeded();
  await page.locator('#submit').click();
  await expect(page.locator('#status')).toContainText('Unique observed: 2');
@@ -269,7 +284,7 @@ test('infohash clipboard copy success, fallback permission handling, and soverei
 });
 
 test('multilingual sweep planning, bounded execution, budget limits, and consent authorization enforcement [multilingual-sweep-plan-and-execution]',async({page},info)=>{
- await open(page);
+ await open(page);await page.locator('#query').fill('creative work');
  await page.locator('#concept-descendants').check();
  await page.locator('#concept-add-expansion').click();
  const staged=await page.locator('#concept-expansion-ids').inputValue();
@@ -348,7 +363,7 @@ test('multilingual sweep planning, bounded execution, budget limits, and consent
 });
 
 test('secondary diagnostics disclosure, raw evidence inspection, and WCAG axe compliance on populated state [diagnostics-disclosure-and-wcag-axe]',async({page})=>{
- await open(page);
+ await open(page);await page.locator('#query').fill('creative work');
  await page.locator('#submit').click();
  await expect(page.locator('#status')).toHaveAttribute('data-ui-state','ready');
 
@@ -509,4 +524,57 @@ test('R2 partial and failed receipts never masquerade as successful empty search
  await page.screenshot({path:info.outputPath('r2-06-failed.png'),fullPage:false});
  state='complete';await submit.click();await expect(status).toHaveAttribute('data-ui-state','ready');
  await expect(status).toContainText('No matches in this bounded response');
+});
+
+
+test('native concept journey without diagram or implicit query changes [assistive-text-route-r3]',async({page},info)=>{
+ await page.setViewportSize({width:390,height:844});await page.goto('/',{waitUntil:'domcontentloaded'});
+ await expect(page.locator('#concept-list button')).toHaveCount(2);
+ await expect(page.locator('#concept-visual')).not.toHaveAttribute('open','');
+ await expect(page.locator('#observed-visual')).not.toHaveAttribute('open','');
+ await expect(page.locator('#concept-graph')).toBeHidden();
+ const outbound=[];page.on('request',req=>{if(req.method()==='POST')outbound.push(new URL(req.url()).pathname)});
+ await page.locator('#query').fill('keep this query');
+ await page.locator('#advanced-settings > summary').click();
+ await page.locator('#terms').fill('keep these terms');
+ await page.locator('#web').check();
+ const filter=page.locator('#concept-filter');await filter.fill('edition');
+ await expect(page.locator('#query')).toHaveValue('keep this query');
+ await expect(page.locator('#terms')).toHaveValue('keep these terms');
+ const button=page.getByRole('button',{name:'Edition',exact:true});await button.focus();await page.keyboard.press('Enter');
+ await expect(button).toBeFocused();await expect(button).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('#concept-relations')).toContainText('Edition');
+ await expect(page.locator('#concept-relations')).toContainText('subclass_of');
+ await expect(page.locator('#query')).toHaveValue('keep this query');
+ await expect(page.locator('#terms')).toHaveValue('keep these terms');
+ await expect(page.locator('#web')).toBeChecked();
+ await page.locator('#concept-prepare').scrollIntoViewIfNeeded();
+ const ax=await page.locator('#concepts').ariaSnapshot();
+ expect(ax).toContain('button "Edition" [pressed]');
+ expect(ax).toContain('Prepare search from selected concept');
+ expect(ax).not.toContain('Scrollable provisional concept diagram');
+ await info.attach('r3-concept-aria-tree',{body:ax,contentType:'text/plain'});
+ await page.locator('#concepts').screenshot({path:info.outputPath('r3-text-concept.png')});
+ await page.locator('#concept-prepare').focus();await page.keyboard.press('Enter');
+ await expect(page.locator('#query')).toBeFocused();await expect(page.locator('#query')).toHaveValue('Edition');
+ await expect(page.locator('#web')).not.toBeChecked();
+ expect(outbound).toEqual([]);
+ await filter.fill('not-in-fixture');await expect(page.locator('#concept-filter-status')).toContainText('No matching');
+ await expect(page.locator('#concept-detail')).toContainText('Edition');
+ await filter.fill('');await page.locator('#concept-list button').filter({hasText:'Creative work'}).click();
+ await expect(page.locator('#concept-lexemes [lang="de"]')).toHaveText('kreatives Werk');
+ await expect(page.locator('#concept-lexemes [lang="th"]')).toHaveText('งานสร้างสรรค์');
+ await expect(page.locator('#query')).toHaveValue('Edition');
+ await page.locator('#submit').click();await expect(page.locator('#status')).toContainText('Unique observed: 2');
+ await expect(page.locator('#observed-list button')).toHaveCount(2);
+ await expect(page.locator('#observed-graph')).toBeHidden();
+ await page.locator('#observed-list button').last().click();await expect(page.locator('#observed-selection')).toContainText('Selected evidence: Edition');
+ await expect(page.locator('#observed-items')).toContainText('Assessment eligibility: NO');
+ await page.locator('#observations').screenshot({path:info.outputPath('r3-text-observed.png')});
+ const a=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22a','wcag22aa']).analyze();
+ expect(a.violations,a.violations.map(v=>v.id).join(',')).toEqual([]);
+ await reflow(page,'text route narrow');
+ await page.emulateMedia({forcedColors:'active',reducedMotion:'reduce'});
+ await page.locator('#concept-list button').first().focus();
+ await page.locator('#concepts').screenshot({path:info.outputPath('r3-text-forced-colors.png')});
 });
