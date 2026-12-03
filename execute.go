@@ -38,10 +38,12 @@ type Observation struct {
 	ConflictingMetadata []string `json:"conflicting_metadata,omitempty"`
 }
 type TermCoverage struct {
-	Track       string `json:"track"`
-	Term        string `json:"term"`
-	Returned    int    `json:"returned"`
-	HasNextPage *bool  `json:"has_next_page"`
+	CaptureStartedAt   time.Time `json:"capture_started_at"`
+	CaptureCompletedAt time.Time `json:"capture_completed_at"`
+	Track              string    `json:"track"`
+	Term               string    `json:"term"`
+	Returned           int       `json:"returned"`
+	HasNextPage        *bool     `json:"has_next_page"`
 }
 type TermFailure struct {
 	Track  string `json:"track"`
@@ -237,7 +239,9 @@ func execute(ctx context.Context, q Request) (Execution, error) {
 				mu.Unlock()
 				return
 			}
+			started := time.Now().UTC().Truncate(time.Microsecond)
 			rows, more, err := fetchTerm(ctx, client, ep, j.term, q)
+			completed := time.Now().UTC().Truncate(time.Microsecond)
 			<-globalBitmagnetSlots
 			mu.Lock()
 			defer mu.Unlock()
@@ -254,7 +258,7 @@ func execute(ctx context.Context, q Request) (Execution, error) {
 				return
 			}
 			out.TrackCounts[j.track] += len(rows)
-			out.Coverage = append(out.Coverage, TermCoverage{Track: j.track, Term: j.term, Returned: len(rows), HasNextPage: more})
+			out.Coverage = append(out.Coverage, TermCoverage{Track: j.track, Term: j.term, Returned: len(rows), HasNextPage: more, CaptureStartedAt: started, CaptureCompletedAt: completed})
 			for _, v := range rows {
 				existing, ok := merged[v.InfoHash]
 				if !ok {

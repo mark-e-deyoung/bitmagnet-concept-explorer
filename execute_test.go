@@ -45,6 +45,11 @@ func TestExecuteDualTrackOverlap(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
+	for _, term := range result.Coverage {
+		if term.CaptureStartedAt.IsZero() || term.CaptureCompletedAt.Before(term.CaptureStartedAt) {
+			t.Fatalf("missing or inverted search capture window: %+v", term)
+		}
+	}
 	if result.State != "complete" || len(result.Results) != 1 || len(result.Results[0].Tracks) != 2 || len(result.Coverage) != 2 || result.Coverage[0].HasNextPage == nil || !*result.Coverage[0].HasNextPage || !result.ReadOnly {
 		t.Fatalf("unexpected result %#v", result)
 	}

@@ -173,6 +173,11 @@ func TestFileInspectionRetainsEmptyAndMismatchedPackages(t *testing.T) {
 		FileInspection: &SweepFileOptions{MaxTorrents: 3, MaxFilesPerTorrent: 8, ExpectedExtensions: []string{"mkv"}},
 	}
 	result := inspectSweepFiles(context.Background(), plan, []Observation{{InfoHash: empty}, {InfoHash: mismatch}, {InfoHash: match}, {InfoHash: strings.Repeat("d", 40)}})
+	for _, torrent := range result.Torrents {
+		if torrent.CaptureStartedAt.IsZero() || torrent.CaptureCompletedAt.Before(torrent.CaptureStartedAt) {
+			t.Fatalf("missing or inverted file capture window: %+v", torrent)
+		}
+	}
 	if len(result.Torrents) != 3 || result.OmittedTorrents != 1 {
 		t.Fatalf("inspection exceeded or misreported budget: %+v", result)
 	}

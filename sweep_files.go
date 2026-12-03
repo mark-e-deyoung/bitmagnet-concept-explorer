@@ -45,14 +45,16 @@ type SweepFile struct {
 }
 
 type TorrentFileInspection struct {
-	ListingOutcome string      `json:"listing_outcome"`
-	ExpectedFormat string      `json:"expected_format,omitempty"`
-	InfoHash       string      `json:"info_hash"`
-	Availability   string      `json:"availability"`
-	Seeders        *int        `json:"seeders"`
-	State          string      `json:"state"`
-	HasMore        *bool       `json:"has_more"`
-	Files          []SweepFile `json:"files"`
+	CaptureStartedAt   time.Time   `json:"capture_started_at"`
+	CaptureCompletedAt time.Time   `json:"capture_completed_at"`
+	ListingOutcome     string      `json:"listing_outcome"`
+	ExpectedFormat     string      `json:"expected_format,omitempty"`
+	InfoHash           string      `json:"info_hash"`
+	Availability       string      `json:"availability"`
+	Seeders            *int        `json:"seeders"`
+	State              string      `json:"state"`
+	HasMore            *bool       `json:"has_more"`
+	Files              []SweepFile `json:"files"`
 }
 
 type SweepFileInspection struct {
@@ -235,7 +237,7 @@ func inspectSweepFiles(ctx context.Context, plan SweepPlan, rows []Observation) 
 	}
 	for _, row := range rows[:count] {
 		torrent := TorrentFileInspection{InfoHash: row.InfoHash, Availability: observedAvailability(row.Seeders),
-			Seeders: row.Seeders, State: "complete", Files: []SweepFile{}}
+			Seeders: row.Seeders, CaptureStartedAt: time.Now().UTC().Truncate(time.Microsecond), State: "complete", Files: []SweepFile{}}
 		hash, err := hex.DecodeString(row.InfoHash)
 		if endpointErr != nil || err != nil || len(hash) != 20 || ctx.Err() != nil {
 			torrent.State = "unavailable"
@@ -305,6 +307,7 @@ func inspectSweepFiles(ctx context.Context, plan SweepPlan, rows []Observation) 
 		if torrent.State != "complete" {
 			out.State = "partial"
 		}
+		torrent.CaptureCompletedAt = time.Now().UTC().Truncate(time.Microsecond)
 		out.Torrents = append(out.Torrents, torrent)
 	}
 	return out
