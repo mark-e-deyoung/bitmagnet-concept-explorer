@@ -69,6 +69,7 @@ type SweepQuery struct {
 	Provenance string `json:"provenance"`
 }
 type SweepPlan struct {
+	SubmittedQuery   string            `json:"submitted_query"`
 	ConceptView      *SweepConceptView `json:"concept_view,omitempty"`
 	conceptRules     []sweepConceptRule
 	FileInspection   *SweepFileOptions   `json:"file_inspection,omitempty"`
@@ -227,7 +228,7 @@ func makeSweepPlan(r SweepRequest) (SweepPlan, error) {
 		}
 		wanted[lang] = true
 	}
-	plan := SweepPlan{ConceptView: r.ConceptView, FileInspection: files, MetadataTerms: r.MetadataTerms, Sort: r.Sort, GroupBy: r.GroupBy, Version: "sweep-research-v0", Authority: "digest-pinned-preview-not-cpe-accepted", ReadOnly: true,
+	plan := SweepPlan{SubmittedQuery: r.Query, ConceptView: r.ConceptView, FileInspection: files, MetadataTerms: r.MetadataTerms, Sort: r.Sort, GroupBy: r.GroupBy, Version: "sweep-research-v0", Authority: "digest-pinned-preview-not-cpe-accepted", ReadOnly: true,
 		Bitmagnet: []SweepQuery{}, Searxng: []SweepQuery{}, Omitted: []string{},
 		Warnings: []string{"Lexicalizations are search candidates, not equivalent concept assertions", "No-hit, failed source and omitted query never establish semantic absence", "SearXNG may forward terms to third-party search engines; obey its configured limits and provider policies; never submit local corpus data"},
 	}
@@ -288,14 +289,14 @@ func makeSweepPlan(r SweepRequest) (SweepPlan, error) {
 		if v == "" || utf8.RuneCountInString(v) > 512 {
 			return SweepPlan{}, errors.New("invalid sweep term")
 		}
+		key := strings.ToLower(v)
+		if seenLocal[key] {
+			continue
+		}
 		if isPinnedProjectionProvenance(f.Provenance) {
 			if err := validateBitmagnetSafeLiteral(f.Term); err != nil {
 				return SweepPlan{}, fmt.Errorf("CPE-generated lexicalization is not admitted as a native FTS literal: %w", err)
 			}
-		}
-		key := strings.ToLower(v)
-		if seenLocal[key] {
-			continue
 		}
 		seenLocal[key] = true
 		if len(plan.Bitmagnet) >= maxLocal {

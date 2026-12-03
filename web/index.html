@@ -601,7 +601,8 @@ function buildSweepRequest(){
  file_inspection:inspect?{max_torrents:Number($('sweep-file-limit').value)}:undefined};
 }
 function renderSweepFiles(inspection, rows){
- const output=$('sweep-file-evidence');output.replaceChildren();
+ const output=$('sweep-file-evidence');if(!output)return;
+ output.replaceChildren();
  if(!inspection)return;
  const summary=document.createElement('p');
  summary.textContent='File inspection: '+inspection.state
@@ -613,6 +614,12 @@ function renderSweepFiles(inspection, rows){
   heading.textContent=(titles.get(torrent.info_hash)||torrent.info_hash)+' · '
    +(torrent.seeders==null?'seeder count unknown':torrent.seeders+' observed seeders');
   output.append(heading);
+  if(torrent.expected_format&&torrent.expected_format!=='unknown'){
+   const format=document.createElement('p');
+   format.textContent=torrent.expected_format==='observed_in_sample'?
+    'Expected extension observed in sampled files.':'Expected extension absent from sampled files.';
+   output.append(format);
+  }
   const files=torrent.files.filter(file=>file.descriptor_kind||file.matched_query_indexes?.length
    ||file.matched_text_indexes?.length||file.matched_concept_ids?.length);
   if(files.length){
@@ -627,7 +634,8 @@ function renderSweepFiles(inspection, rows){
   if(!files.length||torrent.state!=='complete'||torrent.has_more){
    const note=document.createElement('p');
    note.textContent=torrent.state!=='complete'?'File list incomplete or unavailable.':
-    (torrent.has_more?'File list reached the inspection limit.':'No descriptor or matching path observed in this list.');
+    (torrent.has_more?'File list reached the inspection limit.':
+     (torrent.files.length===0?'The returned package has an empty file list.':'No descriptor or matching path observed in this list.'));
    output.append(note);
   }
  }
@@ -648,8 +656,11 @@ async function sweepAction(execute){
   const data=await res.json();if(token!==sweepToken||displayToken!==sweepDisplayToken)return;if(!res.ok)throw Error(data.error||'sweep request refused');
   if(execute){
    const planned=data.plan?.bitmagnet_queries?.length||0;
-   const completed=data.bitmagnet?.coverage?.length||0;
-   status.textContent='Sweep state: '+data.state+' · '+completed+'/'+planned+' Bitmagnet queries completed · candidate evidence only';
+   const coverage=data.bitmagnet?.coverage||[];
+   const completed=coverage.length;
+   const empty=coverage.filter(query=>query.returned===0).length;
+   const failed=data.bitmagnet?.term_failures?.length||0;
+   status.textContent='Sweep state: '+data.state+' · '+completed+'/'+planned+' Bitmagnet queries completed · '+empty+' with zero rows · '+failed+' failed or canceled';
   }else{
    status.textContent='Plan ready; '+data.bitmagnet_queries.length+' Bitmagnet / '+data.searxng_queries.length+' SearXNG queries';
   }

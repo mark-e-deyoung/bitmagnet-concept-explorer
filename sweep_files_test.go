@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -84,7 +85,7 @@ func TestSweepFilesConceptViewAndAvailabilityThroughHTTP(t *testing.T) {
 	t.Setenv("BCE_BITMAGNET_GRAPHQL", upstream.URL+"/graphql")
 	raw := `{"query":"collection","metadata_terms":[{"kind":"actor","term":"Alice O'Neil"}],
 		"filters":{"min_seeders":1,"genres":["Documentary"]},"group_by":"concept",
-		"file_inspection":{"max_torrents":2,"max_files_per_torrent":21},
+		"file_inspection":{"max_torrents":2,"max_files_per_torrent":21,"expected_extensions":[".NFO"]},
 		"concept_view":{"include":["fixture.portrait"],"exclude":["fixture.demo"]}}`
 	response := httptest.NewRecorder()
 	handler().ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/api/v1/sweeps/execute", strings.NewReader(raw)))
@@ -103,7 +104,8 @@ func TestSweepFilesConceptViewAndAvailabilityThroughHTTP(t *testing.T) {
 	}
 	torrent := result.FileInspection.Torrents[0]
 	if torrent.InfoHash != lower || torrent.Availability != "observed_seeders" || len(torrent.Files) != 21 ||
-		torrent.HasMore == nil || *torrent.HasMore {
+		torrent.HasMore == nil || *torrent.HasMore || torrent.ListingOutcome != "populated" ||
+		torrent.ExpectedFormat != "observed_in_sample" {
 		t.Fatalf("unexpected inspected files: %+v", torrent)
 	}
 	file := torrent.Files[20]
@@ -135,5 +137,50 @@ func TestSweepConceptGroupingKeepsUnmatchedEvidenceUnknown(t *testing.T) {
 		len(hits[1].MatchedConceptIDs) != 0 ||
 		!reflect.DeepEqual(result.ExternalConceptGroups, []ResultGroup{{Key: "fixture.portrait", Count: 1}, {Key: "unknown", Count: 1}}) {
 		t.Fatalf("observed exclusion or unknown grouping failed: %+v", result)
+	}
+}
+
+func TestFileInspectionRetainsEmptyAndMismatchedPackages(t *testing.T) {
+	empty, mismatch, match := strings.Repeat("a", 40), strings.Repeat("b", 40), strings.Repeat("c", 40)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Variables struct {
+				Input struct {
+					InfoHashes []string `json:"infoHashes"`
+				} `json:"input"`
+			} `json:"variables"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.Variables.Input.InfoHashes) != 1 {
+			http.Error(w, "bad fixture request", http.StatusBadRequest)
+			return
+		}
+		hash := req.Variables.Input.InfoHashes[0]
+		items := []map[string]any{}
+		if hash == mismatch {
+			items = append(items, map[string]any{"infoHash": hash, "index": 0, "path": "Fictional-Title.xci", "size": 1})
+		}
+		if hash == match {
+			items = append(items, map[string]any{"infoHash": hash, "index": 0, "path": "Fictional Title.mkv", "size": 1})
+		}
+		writeJSON(w, 200, map[string]any{"data": map[string]any{"torrent": map[string]any{"files": map[string]any{
+			"items": items, "hasNextPage": false,
+		}}}})
+	}))
+	defer upstream.Close()
+	t.Setenv("BCE_BITMAGNET_GRAPHQL", upstream.URL+"/graphql")
+	plan := SweepPlan{
+		Bitmagnet:      []SweepQuery{{Term: "Fictional Title"}},
+		FileInspection: &SweepFileOptions{MaxTorrents: 3, MaxFilesPerTorrent: 8, ExpectedExtensions: []string{"mkv"}},
+	}
+	result := inspectSweepFiles(context.Background(), plan, []Observation{{InfoHash: empty}, {InfoHash: mismatch}, {InfoHash: match}, {InfoHash: strings.Repeat("d", 40)}})
+	if len(result.Torrents) != 3 || result.OmittedTorrents != 1 {
+		t.Fatalf("inspection exceeded or misreported budget: %+v", result)
+	}
+	first, second, third := result.Torrents[0], result.Torrents[1], result.Torrents[2]
+	if first.ListingOutcome != "empty" || first.ExpectedFormat != "unknown" ||
+		second.ExpectedFormat != "not_observed_in_sample" || third.ExpectedFormat != "observed_in_sample" ||
+		len(second.Files) != 1 || len(second.Files[0].MatchedQueryIndexes) != 1 || len(second.Files[0].LiteralQueryIndexes) != 0 ||
+		len(third.Files) != 1 || len(third.Files[0].LiteralQueryIndexes) != 1 {
+		t.Fatalf("inspection conflated outcomes or normalized and literal matches: %+v", result.Torrents)
 	}
 }

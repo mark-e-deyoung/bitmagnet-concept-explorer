@@ -59,10 +59,12 @@ The HTTP sweep endpoints accept the same JSON as `bce -operation sweep-plan -inp
   "sort": "seeders_desc",
   "group_by": "concept",
   "filters": {"min_seeders": 1},
-  "file_inspection": {"max_torrents": 4, "max_files_per_torrent": 40},
+  "file_inspection": {"max_torrents": 4, "max_files_per_torrent": 40, "expected_extensions": ["mkv", "mp4"]},
   "concept_view": {"include": ["example.film"], "exclude": ["example.trailer"]}
 }
 ```
+
+The response carries the submitted query, the planned terms, completed per-term coverage and per-term failures. File inspection distinguishes empty, populated, capped, incomplete and unavailable lists. Optional expected extensions compare each sampled package with the requested format while keeping every package visible. Literal filename matches are reported separately from normalized matches.
 
 Replace example IDs with IDs from the loaded graph. `concept_ids` adds graph terms to retrieval. `concept_view` operates on observed matches among the returned results. Include keeps any selected concept match. Exclude removes an observed match and preserves an unmatched or unknown result unless inclusion was also required. `group_by: "concept"` groups by matched concepts in titles and inspected paths and uses an unknown group for unmatched evidence. A result can appear in more than one group. SearXNG hits use their returned title and have separate concept groups. File inspection runs after metadata sorting and filtering, so a file-based concept match outside the inspection budget can remain unknown.
 

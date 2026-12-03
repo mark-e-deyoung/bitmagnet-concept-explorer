@@ -13,7 +13,7 @@ const clearHelper = extract('function clearQueryEvidence(', '\nasync function ca
 const clearIDs = [
   'status', 'direct', 'concept', 'overlap', 'external', 'details',
   'observed-graph', 'observed-list', 'observed-items', 'observed-status',
-  'native-facet-data', 'native-facet-status', 'sweep-details', 'sweep-status',
+  'native-facet-data', 'native-facet-status', 'sweep-details', 'sweep-status', 'sweep-file-evidence',
 ];
 const makeElements = () => new Map([...clearIDs, 'minseeders', 'minleechers', 'adult', 'sweep-run', 'sweep-plan', 'sweep-limits', 'languages', 'media', 'query'].map(id => [id, {
   textContent: 'stale evidence from previous query', children: [], value: '', disabled: false,
@@ -53,7 +53,7 @@ async function proveLateResponseCannotRestore(widget, start, end, setup) {
     buildSweepRequest: () => ({ query: 'synthetic', include_searxng: false, external_consent: false }),
   };
   const invoke = vm.runInNewContext(`${setup}
-    let observedToken=0,facetToken=0,sweepToken=0,limitsToken=0,sweepDisplayToken=0,canExecute=true;
+    let observedToken=0,facetToken=0,sweepToken=0,limitsToken=0,sweepDisplayToken=0,canExecute=true; function renderSweepFiles(){}
     ${clearHelper}
     ${fn}
     ${widget === 'native facets' ? 'loadNativeFacets()' : 'sweepAction(false)'}`, context);
@@ -91,7 +91,7 @@ const limitsHandler = extract("$('sweep-limits').addEventListener('click',async(
   assert.equal(elements.get('sweep-status').textContent, 'new query', 'late limits response must stay cleared');
 }
 
-const sweepFunction = extract('async function sweepAction(execute)', "\n$('sweep-plan').addEventListener");
+const sweepFunction = 'function renderSweepFiles(){}\n' + extract('async function sweepAction(execute)', "\n$('sweep-plan').addEventListener");
 const limitsResponse = {
   remaining_searxng_json_requests: 2, max_searxng_json_requests_per_hour: 3,
   searxng_cooldown_seconds: 0, sweep_deadline_seconds: 55, client_timeout_seconds: 80,

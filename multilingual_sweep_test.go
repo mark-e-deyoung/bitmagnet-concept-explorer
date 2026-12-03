@@ -223,3 +223,14 @@ func TestSearXNGRetryAfterLargerThanDefaultIsHonored(t *testing.T) {
 		t.Fatalf("longer Retry-After not honored: %v", d)
 	}
 }
+
+func TestSweepRetainsSubmittedQueryWhenPinnedLabelDuplicatesIt(t *testing.T) {
+	setupFixtureGraph(t, `{"schema_version":"bce-graph-preview-v1","snapshot_id":"duplicate-literal-fixture","concepts":[{"id":"fixture.cue","label":"A・B"}]}`)
+	plan, err := makeSweepPlan(SweepRequest{Query: " A・B ", ConceptIDs: []string{"fixture.cue"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.SubmittedQuery != " A・B " || len(plan.Bitmagnet) != 1 || plan.Bitmagnet[0].Term != "A・B" {
+		t.Fatalf("submitted query and executable term not retained: %+v", plan)
+	}
+}

@@ -26,11 +26,13 @@ const fileListQuery = `query TorrentFiles($input: TorrentFilesQueryInput!) {
 }`
 
 type SweepFileOptions struct {
-	MaxTorrents        int `json:"max_torrents,omitempty"`
-	MaxFilesPerTorrent int `json:"max_files_per_torrent,omitempty"`
+	ExpectedExtensions []string `json:"expected_extensions,omitempty"`
+	MaxTorrents        int      `json:"max_torrents,omitempty"`
+	MaxFilesPerTorrent int      `json:"max_files_per_torrent,omitempty"`
 }
 
 type SweepFile struct {
+	LiteralQueryIndexes []int    `json:"literal_query_indexes,omitempty"`
 	MatchedConceptIDs   []string `json:"matched_concept_ids,omitempty"`
 	Index               int      `json:"index"`
 	Path                string   `json:"path"`
@@ -43,12 +45,14 @@ type SweepFile struct {
 }
 
 type TorrentFileInspection struct {
-	InfoHash     string      `json:"info_hash"`
-	Availability string      `json:"availability"`
-	Seeders      *int        `json:"seeders"`
-	State        string      `json:"state"`
-	HasMore      *bool       `json:"has_more"`
-	Files        []SweepFile `json:"files"`
+	ListingOutcome string      `json:"listing_outcome"`
+	ExpectedFormat string      `json:"expected_format,omitempty"`
+	InfoHash       string      `json:"info_hash"`
+	Availability   string      `json:"availability"`
+	Seeders        *int        `json:"seeders"`
+	State          string      `json:"state"`
+	HasMore        *bool       `json:"has_more"`
+	Files          []SweepFile `json:"files"`
 }
 
 type SweepFileInspection struct {
@@ -62,6 +66,21 @@ func fileOptions(options *SweepFileOptions) (*SweepFileOptions, error) {
 		return nil, nil
 	}
 	resolved := *options
+	if len(options.ExpectedExtensions) > 16 {
+		return nil, errors.New("file inspection allows up to 16 expected extensions")
+	}
+	resolved.ExpectedExtensions = nil
+	for _, value := range options.ExpectedExtensions {
+		extension := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(value)), ".")
+		if extension == "" || len(extension) > 16 || strings.ContainsFunc(extension, func(r rune) bool {
+			return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9')
+		}) {
+			return nil, errors.New("invalid expected file extension")
+		}
+		if !contains(resolved.ExpectedExtensions, extension) {
+			resolved.ExpectedExtensions = append(resolved.ExpectedExtensions, extension)
+		}
+	}
 	if resolved.MaxTorrents < 0 || resolved.MaxTorrents > maxInspectedTorrents ||
 		resolved.MaxFilesPerTorrent < 0 || resolved.MaxFilesPerTorrent > maxInspectedFiles {
 		return nil, errors.New("file inspection allows up to 8 torrents and 60 files per torrent")
@@ -242,6 +261,12 @@ func inspectSweepFiles(ctx context.Context, plan SweepPlan, rows []Observation) 
 					lastIndex = page[i].Index
 					text := normalizeFileText(page[i].Path)
 					page[i].MatchedQueryIndexes = matchFileTerms(text, queryTerms)
+					literalName := strings.ToLower(path.Base(strings.ReplaceAll(page[i].Path, "\\", "/")))
+					for index, query := range plan.Bitmagnet {
+						if strings.Contains(literalName, strings.ToLower(query.Term)) {
+							page[i].LiteralQueryIndexes = append(page[i].LiteralQueryIndexes, index)
+						}
+					}
 					page[i].MatchedTextIndexes = matchFileTerms(text, textTerms)
 				}
 				if torrent.State != "complete" {
@@ -250,6 +275,29 @@ func inspectSweepFiles(ctx context.Context, plan SweepPlan, rows []Observation) 
 				torrent.Files = append(torrent.Files, page...)
 				torrent.HasMore = more
 				if !*more {
+					break
+				}
+			}
+		}
+		torrent.ListingOutcome = torrent.State
+		if torrent.State == "complete" {
+			switch {
+			case len(torrent.Files) == 0:
+				torrent.ListingOutcome = "empty"
+			case torrent.HasMore != nil && *torrent.HasMore:
+				torrent.ListingOutcome = "capped"
+			default:
+				torrent.ListingOutcome = "populated"
+			}
+		}
+		if len(options.ExpectedExtensions) > 0 {
+			torrent.ExpectedFormat = "unknown"
+			if len(torrent.Files) > 0 {
+				torrent.ExpectedFormat = "not_observed_in_sample"
+			}
+			for _, file := range torrent.Files {
+				if contains(options.ExpectedExtensions, file.Extension) {
+					torrent.ExpectedFormat = "observed_in_sample"
 					break
 				}
 			}
