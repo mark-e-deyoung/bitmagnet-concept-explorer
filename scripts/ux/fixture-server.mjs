@@ -84,6 +84,13 @@ function send(res,code,body,type='application/json; charset=utf-8'){
 const server=http.createServer(async(req,res)=>{
  try{
   const url=new URL(req.url, 'http://127.0.0.1');
+  // Synthetic iOS harness only: route and UA classification, no user payload.
+  if(process.env.BCE_IOS_WITNESS==='1'&&req.method==='GET'){
+   const ua=String(req.headers['user-agent']||'');
+   if(/iPhone|iPad/.test(ua)&&/AppleWebKit/.test(ua)&&/Mobile/.test(ua)&&['/','/api/v1/capabilities','/api/v1/concepts'].includes(url.pathname)){
+    res.on('finish',()=>{if(res.statusCode===200)process.stdout.write('BCE_IOS_WITNESS '+url.pathname+' 200\n');});
+   }
+  }
   if(url.pathname==='/'&&req.method==='GET'){send(res,200,html,'text/html; charset=utf-8');return;}
   if(url.pathname==='/healthz'&&req.method==='GET'){send(res,200,{fixture:true,isolated:true});return;}
   if(url.pathname==='/robots.txt'&&req.method==='GET'){send(res,200,'User-agent: *\nDisallow: /\n','text/plain');return;}

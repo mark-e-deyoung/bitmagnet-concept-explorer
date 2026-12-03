@@ -1,0 +1,26 @@
+name: BCE R3 isolated iOS navigation witness
+on:
+  push:
+    branches: [rdte/bce-ios-witness-r3-20261203]
+permissions:
+  contents: read
+jobs:
+  native-ios:
+    runs-on: macos-15
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Syntax check and actual simulator navigation
+        run: |
+          bash -n scripts/ux/ios-simulator-qualification.sh
+          node --check scripts/ux/fixture-server.mjs
+          bash scripts/ux/ios-simulator-qualification.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: bce-ios-witness-${{ github.run_id }}
+          path: build/ios-simulator
+          if-no-files-found: warn
+          retention-days: 30

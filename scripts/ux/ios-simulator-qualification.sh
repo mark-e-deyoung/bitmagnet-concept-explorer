@@ -40,7 +40,7 @@ echo "==> Simulator booted successfully"
 
 # Start the UX fixture server
 echo "==> Starting local UX fixture server on port 4175..."
-UX_FIXTURE_PORT=4175 node scripts/ux/fixture-server.mjs > build/ios-simulator/fixture-server.log 2>&1 &
+BCE_IOS_WITNESS=1 UX_FIXTURE_PORT=4175 node scripts/ux/fixture-server.mjs > build/ios-simulator/fixture-server.log 2>&1 &
 SERVER_PID=$!
 
 # Wait for fixture server health check
@@ -61,38 +61,59 @@ if [ "$HEALTHY" -ne 1 ]; then
   exit 1
 fi
 
-# Launch Mobile Safari in the iOS simulator pointing to our fixture server
-echo "==> Launching Mobile Safari in iOS Simulator..."
-xcrun simctl openurl "$DEVICE_UUID" "http://127.0.0.1:4175/"
-
-# Wait for Mobile Safari to load page, execute JS, and complete initial DOM mount
-sleep 8
-
-# Capture framebuffer screenshot
-echo "==> Capturing screenshot from iOS Simulator framebuffer..."
-SCREENSHOT_PATH="build/ios-simulator/ios-safari-concept-explorer.png"
-xcrun simctl io "$DEVICE_UUID" screenshot "$SCREENSHOT_PATH"
-
-if [ -s "$SCREENSHOT_PATH" ]; then
-  SIZE=$(wc -c < "$SCREENSHOT_PATH" | tr -d ' ')
-  echo "==> SUCCESS: iOS Simulator Mobile Safari screenshot captured ($SIZE bytes at $SCREENSHOT_PATH)"
-else
-  echo "==> ERROR: Screenshot was not generated or is empty"
-  exit 1
+# Retain a diagnostic on both attempts. A screenshot alone can depict a
+# home screen or browser error; require actual Safari route witnesses.
+OUT=build/ios-simulator
+LOG="$OUT/fixture-server.log"
+URL="http://127.0.0.1:4175/"
+OPEN_OK=0
+WITNESS_OK=0
+# Explicitly launch the native browser before dispatch. Not a real AT test.
+xcrun simctl launch "$DEVICE_UUID" com.apple.mobilesafari >"$OUT/safari-launch.log" 2>&1 || true
+for attempt in 1 2; do
+  echo "==> Mobile Safari attempt $attempt (maximum two)"
+  if xcrun simctl openurl "$DEVICE_UUID" "$URL" >"$OUT/openurl-$attempt.log" 2>&1; then
+    OPEN_OK=1
+  else
+    cat "$OUT/openurl-$attempt.log"
+  fi
+  for i in $(seq 1 15); do
+    if grep -Fq 'BCE_IOS_WITNESS / 200' "$LOG" &&
+       grep -Fq 'BCE_IOS_WITNESS /api/v1/capabilities 200' "$LOG" &&
+       grep -Fq 'BCE_IOS_WITNESS /api/v1/concepts 200' "$LOG"; then
+      WITNESS_OK=1
+      break
+    fi
+    sleep 1
+  done
+  xcrun simctl io "$DEVICE_UUID" screenshot "$OUT/attempt-$attempt.png" || true
+  if [ "$OPEN_OK" -eq 1 ] && [ "$WITNESS_OK" -eq 1 ]; then break; fi
+done
+# Read back only isolated synthetic navigation evidence.
+grep -F 'BCE_IOS_WITNESS ' "$LOG" >"$OUT/route-witnesses.txt" || true
+xcrun simctl spawn "$DEVICE_UUID" log show --last 90s --style compact --predicate 'process == "MobileSafari"' >"$OUT/safari-diagnostics.log" 2>&1 || true
+SCREENSHOT_PATH="$OUT/ios-safari-concept-explorer.png"
+xcrun simctl io "$DEVICE_UUID" screenshot "$SCREENSHOT_PATH" || true
+SIZE=0
+if [ -s "$SCREENSHOT_PATH" ]; then SIZE=$(wc -c <"$SCREENSHOT_PATH" | tr -d ' '); fi
+STATE=FAILED_NAVIGATION_WITNESS
+if [ "$OPEN_OK" -eq 1 ] && [ "$WITNESS_OK" -eq 1 ] && [ "$SIZE" -gt 0 ]; then
+  STATE=PASS_SYNTHETIC_NAVIGATION_ONLY
 fi
-
-# Write verification receipt
-cat <<EOF > build/ios-simulator/receipt.json
+cat >"$OUT/receipt.json" <<EOF
 {
   "device_uuid": "$DEVICE_UUID",
   "platform": "iOS Simulator",
   "browser": "Mobile Safari / WebKit",
-  "url": "http://127.0.0.1:4175/",
-  "captured_at": "$(date -u +'%Y-%m-%dT%H:%M:%SZ')",
-  "screenshot_file": "ios-safari-concept-explorer.png",
+  "source": "${GITHUB_SHA:-local-unpinned}",
+  "url": "$URL",
+  "openurl_ok": $OPEN_OK,
+  "fixture_route_witnesses_ok": $WITNESS_OK,
   "screenshot_bytes": $SIZE,
-  "status": "QUALIFIED"
+  "status": "$STATE",
+  "assistive_technology_qualified": false,
+  "physical_device_qualified": false
 }
 EOF
-
-echo "==> iOS Simulator qualification completed successfully."
+cat "$OUT/receipt.json"
+[ "$STATE" = PASS_SYNTHETIC_NAVIGATION_ONLY ]
