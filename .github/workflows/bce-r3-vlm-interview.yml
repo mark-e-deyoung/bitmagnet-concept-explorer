@@ -1,0 +1,50 @@
+name: BCE R3 independent VLM screenshot interview
+on:
+  push:
+    branches: [rdte/bce-vlm-r3-20261203]
+permissions:
+  contents: read
+jobs:
+  screenshot-interview:
+    if: github.repository == 'mark-e-deyoung/bitmagnet-concept-explorer'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Capture actual A/B browser screenshots and measured visibility
+        run: |
+          set -euo pipefail
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          node scripts/ux/vlm-capture-r3.mjs
+          cp package-lock.json build/bce-vlm-r3/
+      - name: Install pinned local CPU inference dependencies
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/bce-vlm-venv"
+          source "$RUNNER_TEMP/bce-vlm-venv/bin/activate"
+          pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.6.0 torchvision==0.21.0
+          pip install --no-cache-dir transformers==4.49.0 huggingface_hub==0.29.3 tokenizers==0.21.0 safetensors==0.5.3 Pillow==11.1.0 numpy==2.2.3
+          pip check
+          pip freeze > build/bce-vlm-r3/dependencies.txt
+      - name: Actual independent VLM inference and negative controls
+        env:
+          HF_HUB_DISABLE_TELEMETRY: '1'
+          HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+          TOKENIZERS_PARALLELISM: 'false'
+          OMP_NUM_THREADS: '4'
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/bce-vlm-venv/bin/activate"
+          python scripts/ux/vlm-review-r3.py | tee build/bce-vlm-r3/inference.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: bce-r3-vlm-${{ github.run_id }}
+          path: build/bce-vlm-r3
+          if-no-files-found: warn
+          retention-days: 30

@@ -1,0 +1,72 @@
+{
+  "schema_version": "bce-vlm-interview-v1",
+  "id": "bce-visual-action-visibility-r3",
+  "registry": "https://github.com/SemperSupra/model-spelunker/issues/459",
+  "role": "advisory visible-defect triage only",
+  "source_pins": {
+    "r2": "8f692ff964f60cfdfd84c208e1cd333c87332dc0",
+    "r3": "9863cf21fe6a177d05f9515479626507be54fdc4"
+  },
+  "actor": {
+    "model": "HuggingFaceTB/SmolVLM-500M-Instruct",
+    "revision": "46d6298366a58565c27ad0884327446f6545023d",
+    "runtime": "CPU torch 2.6.0 FP32 eager; transformers 4.49.0; greedy seed 0; <=4 threads",
+    "processor_longest_edge": 768
+  },
+  "factors": {
+    "source": [
+      "r2",
+      "r3"
+    ],
+    "viewport": [
+      {
+        "width": 390,
+        "height": 844
+      },
+      {
+        "width": 1440,
+        "height": 900
+      }
+    ],
+    "state": [
+      "start",
+      "results",
+      "concept"
+    ],
+    "controls": [
+      "blank",
+      "occluded"
+    ]
+  },
+  "prompt": {
+    "enum": "Answer using exactly YES, NO, or UNKNOWN. Only judge visible pixels. If uncertain, answer UNKNOWN.",
+    "critique": "Describe one concrete visible usability or layout problem, or answer UNCERTAIN if none can be identified. Do not infer accessibility compliance, hidden controls or behavior from the image."
+  },
+  "questions": {
+    "start": "Is a fully visible button labeled Run read-only search present?",
+    "results": "Is a fully visible button labeled Run read-only search present?",
+    "concept": "Are both fully visible native concept-selection buttons labeled Creative work and Edition present?"
+  },
+  "oracle": "Browser DOM bounds and center hit test before screenshot; controls known false by construction. Geometry is a visibility proxy, not OCR or visual accessibility truth. Candidate and baseline hidden from model; deterministic random order.",
+  "scores": [
+    "exact_token",
+    "normalized_enum",
+    "true_positive",
+    "true_negative",
+    "false_positive",
+    "false_negative",
+    "abstain",
+    "malformed",
+    "raw_critique_unscored"
+  ],
+  "caps": {
+    "enum_calls": 14,
+    "critique_calls": 8,
+    "total_calls": 22,
+    "max_enum_new_tokens": 8,
+    "max_critique_new_tokens": 56,
+    "job_timeout_minutes": 20
+  },
+  "acceptance": "Inference receipts only; no model/product acceptance from this pilot. False approval of negative controls retained, not retried. No actual assistive-tech claims.",
+  "data": "public synthetic fixture only; no private data; model weights acquired public and inference offline; no API inference"
+}
