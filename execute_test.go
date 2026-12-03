@@ -217,6 +217,14 @@ func TestDuplicateInfohashConflictsAreConservativeAndOrderIndependent(t *testing
 		if len(unfiltered.Groups) != 1 || unfiltered.Groups[0].Key != "unknown" || unfiltered.Groups[0].Count != 1 {
 			t.Fatalf("group did not preserve unknown: %#v", unfiltered.Groups)
 		}
+		for i, term := range unfiltered.Coverage {
+			if term.CaptureStartedAt.IsZero() || term.CaptureCompletedAt.Before(term.CaptureStartedAt) {
+				t.Fatalf("invalid capture window: %+v", term)
+			}
+			// Compare deterministic evidence independently of the capture clock.
+			unfiltered.Coverage[i].CaptureStartedAt = time.Time{}
+			unfiltered.Coverage[i].CaptureCompletedAt = time.Time{}
+		}
 		encoded, err := json.Marshal(unfiltered)
 		if err != nil {
 			t.Fatal(err)
