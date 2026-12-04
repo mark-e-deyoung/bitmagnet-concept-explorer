@@ -58,9 +58,9 @@ h1{font-size:clamp(2rem,4vw,3.55rem);margin:.35rem 0 .75rem}
 h2{font-size:clamp(1.32rem,2.6vw,1.62rem);margin:0 0 .65rem}
 h3{font-size:1.06rem}
 .shell{width:min(1160px,100%);padding-inline:clamp(16px,3.2vw,36px);margin-inline:auto}
-.skip-link{position:fixed;top:8px;left:8px;z-index:999;transform:translateY(-160%);
+.skip-link{position:fixed;top:8px;left:8px;z-index:999;transform:translateY(-160%);clip-path:inset(50%);
   padding:.65rem 1rem;background:var(--surface);border:2px solid var(--focus);
-  border-radius:8px;font-weight:750}.skip-link:focus{transform:translateY(0)}
+  border-radius:8px;font-weight:750}.skip-link:focus{transform:translateY(0);clip-path:none}
 .site-header{background:var(--surface);border-bottom:1px solid var(--line)}
 @media(min-width:881px){.site-header{position:sticky;top:0;z-index:50}}
 .site-nav{display:flex;gap:1rem;justify-content:space-between;align-items:center;flex-wrap:wrap;padding-block:.7rem}
@@ -202,6 +202,7 @@ code{font-family:ui-monospace,Consolas,monospace}
 .viz-scroller .graph{display:block;min-width:560px;width:100%;max-width:none;min-height:0;height:auto;
  overflow:visible;background:var(--viz-bg);border:0;border-radius:0}
 .viz-scroller .graph:empty{display:none}
+.viz-scroller #concept-graph[data-sparse="true"]{min-width:0}
 .graph-link{stroke:var(--viz-edge);stroke-linecap:round}
 .graph-node-shape{fill:var(--viz-node);stroke:var(--viz-stroke);stroke-width:2;transition:fill .15s ease}
 .graph-node[data-evidence="observed"] .graph-node-shape{fill:var(--viz-observed)}
@@ -241,16 +242,122 @@ code{font-family:ui-monospace,Consolas,monospace}
  .graph-link{stroke:CanvasText}
  .viz-dot{forced-color-adjust:auto}
 }
+
+/* R1 recovery: task hierarchy, scan-friendly groups, no new retrieval behavior. */
+:root{--control-border:#778e92}
+:root[data-theme="dark"]{--control-border:#78959d}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--control-border:#78959d}}
+html{scroll-padding-top:1rem}
+@media(min-width:881px){.site-header{position:static}}
+.shell{width:min(1280px,100%);padding-inline:clamp(16px,3vw,32px)}
+.site-nav{gap:.65rem}
+.product-brand small{letter-spacing:.04em;text-transform:none;font-weight:500}
+.hero{display:block;padding-block:1.15rem .65rem}
+.hero h1{font-size:clamp(1.6rem,2.4vw,2.25rem);margin:0 0 .25rem}
+.hero .lead{max-width:none;font-size:1rem;margin:.15rem 0}
+.scope-line{font-size:.84rem;margin:.3rem 0;color:var(--subtle)}
+.section-card,.panel{border-radius:12px;box-shadow:none;padding:clamp(16px,2vw,24px)}
+.section-card{border-top:1px solid var(--line);margin-bottom:1.1rem}
+.section-space{margin-top:1.5rem}
+.search-form{display:block}
+.search-form .search-primary{max-width:none}
+.search-primary>label{margin-top:.55rem}
+.search-input-row{display:flex;gap:.65rem;align-items:stretch}
+.search-input-row input{min-width:0;flex:1}
+.search-input-row .search-actions{margin:0;flex:none}
+.search-input-row button{min-height:100%}
+.search-input-row button,.search-input-row input{border-radius:8px}
+.search-input-row button{white-space:normal}
+#mode{font-size:.85rem;padding:.45rem .7rem;margin:0 0 .45rem}
+.examples{margin-top:.35rem}
+.examples button,.hash-copy{min-height:44px}
+.quick-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem 1rem;margin-top:.7rem}
+.quick-filters label{margin:.25rem 0}
+.quick-filters>div{min-width:0}
+input:not([type=checkbox]):not([type=radio]),select,textarea,button{border-color:var(--control-border)}
+.track-picker{display:flex;flex-wrap:wrap;gap:.25rem .55rem;margin:.65rem 0;padding:.3rem .6rem;border-color:var(--line)}
+.track-picker label{display:flex;align-items:center;gap:.35rem;min-height:44px;padding:.2rem .55rem;margin:0;border-radius:6px;cursor:pointer}
+.track-picker label:has(input:checked){background:var(--raised);outline:2px solid var(--strong);outline-offset:-2px}
+.track-picker input{accent-color:var(--action);flex:none}
+[hidden]{display:none!important}
+.cols{display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem}
+.cols .panel{border-top:1px solid var(--line);padding:.9rem 1rem}
+.cols .panel h3{margin:0 0 .25rem;font-size:1.1rem}
+.cols .panel .helper{margin:.2rem 0 .55rem;font-size:.84rem}
+.item{padding:.75rem 0}
+.item strong{font-size:1.05rem}
+.metadata-list{display:flex;flex-wrap:wrap;gap:.4rem 1rem;margin:.45rem 0}
+.metadata-list>div{padding:.25rem 0;background:none;min-width:0;max-width:100%}
+.metadata-list dt{font-size:.74rem;letter-spacing:0;text-transform:none}
+.metadata-list dd{font-size:.86rem}
+.hash-row{overflow-wrap:anywhere}
+.match-reason{margin:.3rem 0}
+.status-banner,.note{overflow-wrap:anywhere}
+section,fieldset,form{min-width:0}
+@media(max-width:680px){
+ .search-input-row{flex-direction:column}
+ .search-input-row .search-actions,.search-input-row button{width:100%}
+ .quick-filters{grid-template-columns:minmax(0,1fr)}
+ .track-picker{gap:.2rem;align-items:flex-start}
+ .track-picker label{flex:1 1 124px}
+ .primary-nav a{padding:.25rem .5rem}
+}
+@media(forced-colors:active){.track-picker label:has(input:checked){outline:2px solid Highlight}}
+
+
+/* R2: submit moves to the result workspace; the submitted context is immutable. */
+.results-header{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin-bottom:.3rem}.results-header h2{margin:0}.results-header a{display:inline-flex;align-items:center;min-height:44px;font-weight:650}.request-context{margin:.25rem 0 .4rem;color:var(--subtle);overflow-wrap:anywhere;font-size:.92rem}.results-intro{margin:.2rem 0 .65rem;font-size:.88rem}#results-heading{scroll-margin-top:.75rem}#results .status-banner{margin:.5rem 0}.track-picker{margin:.5rem 0}.track-picker label{font-size:.92rem}@media(max-width:520px){.results-header{gap:.3rem}.results-header h2{font-size:1.35rem}.results-intro{font-size:.82rem}.track-picker{padding:.35rem .5rem}.track-picker label{font-size:.88rem}}
+
+/* R3 native text-first concept inspection. Visual maps remain optional. */
+#concept-list,#observed-list{display:flex;flex-wrap:wrap;gap:.45rem;margin:.5rem 0 1rem}#concept-list button,#observed-list button{min-height:44px;max-width:100%;overflow-wrap:anywhere;text-align:start}#concept-list button[aria-pressed=true],#observed-list button[aria-pressed=true]{background:var(--raised);outline:2px solid var(--strong);outline-offset:-2px}#concept-list button:focus-visible,#observed-list button:focus-visible{outline:3px solid var(--focus);outline-offset:3px}#concept-detail,#concept-filter-status,#observed-selection{overflow-wrap:anywhere}#concept-relations ul,#concept-lexemes ul{padding-inline-start:1.35rem;overflow-wrap:anywhere}#concept-relations h4,#concept-lexemes h4{margin:.75rem 0 .25rem}.panel h3{margin:1rem 0 .4rem}#concept-prepare{min-height:44px;text-align:start}#concept-visual,#observed-visual{margin-top:1rem}
+@media(forced-colors:active){#concept-list button[aria-pressed=true],#observed-list button[aria-pressed=true]{border:2px solid Highlight}#concept-list button:focus-visible,#observed-list button:focus-visible{outline:3px solid Highlight;outline-offset:3px}}
+
+/* R4: compact human task controls, inspect exact provenance on demand. */
+#graph-status{margin:.45rem 0;padding:.4rem .65rem;font-size:.88rem}.projection-meta{margin:.2rem 0 .45rem;font-size:.85rem}.projection-meta summary{display:list-item;cursor:pointer;min-height:44px;align-content:center;color:var(--subtle);font-weight:640}.projection-meta p{overflow-wrap:anywhere;white-space:pre-wrap;margin:.2rem 0}.prepare-concept{display:flex;flex-direction:column;align-items:flex-start;gap:.25rem;margin:.5rem 0 1rem}.prepare-concept button{background:var(--action);color:var(--action-text);border-color:var(--action);max-width:100%}.prepare-concept button:hover:not(:disabled){background:var(--strong);color:var(--surface)}.prepare-concept small{max-width:56ch}.panel #concept-detail{margin:.25rem 0 .5rem}#concepts .helper{margin:.3rem 0 .55rem}#concepts h3{margin:.65rem 0 .25rem}#concept-filter-status{font-size:.88rem;margin:.35rem 0}#concept-list{margin:.3rem 0 .6rem}
+
+/* R6 task workspaces: less exposition, native navigation and data-first rows. */
+[data-workspace][hidden]{display:none!important}
+.site-nav{align-items:center;gap:.7rem}.product-brand{min-width:0}.product-brand small{font-size:.77rem;letter-spacing:0}
+.primary-nav{display:flex;flex-wrap:wrap;gap:.25rem;align-items:center}.primary-nav a{min-height:44px;display:inline-flex;align-items:center;gap:.4rem;padding:.35rem .65rem;border-radius:.5rem;white-space:nowrap}.primary-nav a[aria-current="page"]{background:var(--raised);outline:2px solid var(--strong);outline-offset:-2px;font-weight:700}
+.nav-icon{width:1.15rem;height:1.15rem;flex:none;display:inline-block}
+.hero{padding-block:.65rem .3rem}.hero h1{font-size:clamp(1.35rem,2.1vw,1.9rem);margin:0}.scope-line{font-size:.8rem;margin:.25rem 0}
+#mode{display:flex;gap:.45rem;align-items:center;background:transparent;border:0;padding:0;margin:0 0 .45rem;font-size:.83rem;color:var(--subtle)}
+#mode::before{content:'';height:.55rem;width:.55rem;background:var(--subtle);border-radius:50%;flex:none}#mode[data-state=ready]::before{background:var(--action)}
+.section-card,.panel{padding:clamp(14px,2vw,24px)}
+html[data-workspace=search] #results{margin-top:1rem}
+.scope-tag{display:inline-flex;align-items:center;max-width:100%;font-size:.78rem;color:var(--subtle);border:1px solid var(--control-border);border-radius:.35rem;padding:.2rem .4rem;line-height:1.25;vertical-align:middle;font-weight:500;overflow-wrap:anywhere}
+#results .scope-tag{margin:.25rem 0}.request-context{margin:.35rem 0}
+#results .status-banner{margin:.5rem 0;padding:.6rem .75rem}
+#result-groups .panel{border:1px solid var(--control-border);border-radius:.6rem;padding:.65rem .85rem}
+#result-groups .panel h3{margin:.1rem 0 .4rem;font-size:.93rem;color:var(--subtle)}
+.item{padding:.75rem 0;border-top:1px solid var(--line);min-width:0}.item:first-child{border-top:0}.item strong{display:block;overflow-wrap:anywhere;font-size:1.06rem}
+.record-facts{display:flex;flex-wrap:wrap;gap:.25rem .4rem;margin:.45rem 0 0}.record-facts>div{display:flex;align-items:center;gap:.25rem;padding:.2rem .42rem;border-radius:.3rem;background:var(--raised);min-width:0;max-width:100%;overflow-wrap:anywhere}.record-facts dt{font-size:.73rem;font-weight:600;color:var(--subtle)}.record-facts dd{font-size:.8rem;margin:0;white-space:normal}
+.record-details{margin:.3rem 0 0}.record-details summary,.inline-help summary{display:list-item;cursor:pointer;min-height:44px;align-content:center;color:var(--action);font-size:.85rem;font-weight:650}.record-details[open]{border-top:1px solid var(--line)}
+#concepts .concept-buttons{gap:.4rem}#concept-lexemes ul{display:flex;gap:.4rem;flex-wrap:wrap;list-style:none;padding:0}#concept-lexemes li{padding:.35rem .55rem;border:1px solid var(--control-border);border-radius:.4rem}
+#concept-relations ul{list-style:none;padding:0;display:grid;gap:.45rem}.relation-row{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem;background:var(--raised);padding:.4rem .55rem;border:1px solid var(--line);border-radius:.5rem}.relation-predicate{font-size:.79rem;color:var(--subtle)}.relation-pivot{min-height:44px;padding:.3rem .6rem;font-weight:650;max-width:100%;overflow-wrap:anywhere}
+.research-context{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}.research-context p{margin:0;overflow-wrap:anywhere}.research-context a,.site-footer a{min-height:44px;display:inline-flex;align-items:center}
+@media(max-width:680px){.site-nav{align-items:flex-start}.nav-cluster{width:100%}.primary-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:.3rem}.primary-nav a{padding:.3rem .4rem;justify-content:center;white-space:normal;min-width:0;overflow-wrap:anywhere;font-size:.83rem}.nav-icon{width:1rem;height:1rem}.hero{padding-block:.35rem .25rem}.site-nav{gap:.45rem}.nav-cluster{gap:.4rem}.product-brand small{display:none}.record-facts{gap:.3rem}.item strong{font-size:1rem}}
+@media(forced-colors:active){.primary-nav a[aria-current="page"]{border:2px solid Highlight}.scope-tag,.record-facts>div,.relation-row{border:1px solid CanvasText}#mode::before{display:none}}
+
+/* R6 visual-critic follow-up: relationship pivots before secondary evidence. */
+#concepts .section-space{margin-top:0}#concepts #concept-detail{font-weight:650;font-size:.95rem;margin:.5rem 0}
+#concepts #graph-status{margin:.35rem 0;font-size:.83rem;padding:.4rem .55rem}
+#concepts label[for="concept-filter"]{margin:.5rem 0 .25rem}
+#concepts #concept-filter-status{margin:.35rem 0;color:var(--subtle);font-size:.85rem}
+#concepts .prepare-concept{margin:.45rem 0 .65rem}
+#concepts .prepare-concept small{font-size:.8rem}
+#concepts #concept-relations h4,#concepts #concept-lexemes h4{margin:.65rem 0 .35rem;font-size:.9rem}
+#concepts #concept-relations ul,#concepts #concept-lexemes ul{margin:.3rem 0}
 </style></head><body>
 <a class="skip-link" href="#main-content">Skip to main content</a>
 <header class="site-header">
   <div class="shell site-nav">
     <a class="product-brand" href="#top">
       <span class="product-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M4 7h8l12 9-12 9H4"/><path d="M4 16h20M4 25h8"/></svg></span>
-      <span>Concept Explorer<small>Bitmagnet · research workbench</small></span>
+      <span>Concept Explorer<small>Bitmagnet</small></span>
     </a>
     <div class="nav-cluster">
-      <nav class="primary-nav" aria-label="Primary"><a href="#search">Search</a><a href="#results">Results</a><a href="#concepts">Concepts</a><a href="#sweep">Sweep</a></nav>
+      <nav class="primary-nav" aria-label="Primary"><a href="#search" data-route><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><span>Search</span></a><a href="#results" data-route><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 6h14M5 12h14M5 18h14"/></svg><span>Results</span></a><a href="#concepts" data-route><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><circle cx="4" cy="5" r="2"/><circle cx="20" cy="5" r="2"/><circle cx="20" cy="19" r="2"/><path d="m6 7 4 3m4 0 4-3m-4 7 4 3"/></svg><span>Explore</span></a><a href="#observations" data-route><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="3" width="13" height="17" rx="2"/><path d="M8 7h5M8 11h5m5 5 3 3"/></svg><span>Inspect</span></a><a href="#sweep" data-route><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg><span>Research</span></a><a href="#technical-evidence" data-route><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 6-6 6 6 6m6-12 6 6-6 6"/></svg><span>Developer</span></a></nav>
       <fieldset class="theme-picker"><legend>Theme</legend>
         <label><input class="theme-choice" type="radio" name="bce-theme" value="system" checked aria-label="System theme">System</label>
         <label><input class="theme-choice" type="radio" name="bce-theme" value="light" aria-label="Light theme">Light</label>
@@ -260,87 +367,113 @@ code{font-family:ui-monospace,Consolas,monospace}
   </div>
 </header>
 <main id="main-content" class="shell" tabindex="-1">
-<section class="hero" id="top" aria-labelledby="page-title">
-  <div><div class="eyebrow">Explore · compare · inspect</div>
+<section class="hero" id="top" data-workspace="search" aria-labelledby="page-title">
+  <div>
     <h1 id="page-title">Find what's in the index.</h1>
-    <p class="lead">Search Bitmagnet metadata directly, compare optional concept terms, and inspect why records appeared. Every result stays an observation—not a content recommendation or accepted policy fact.</p>
-    <div class="trust-strip"><span>Read-only queries</span><span>Explicit source boundaries</span><span>Evidence before inference</span></div>
+    <p class="scope-line">Metadata only <span aria-hidden="true">·</span> Local by default</p>
   </div>
-  <div class="hero-signal" aria-hidden="true"><span class="route"></span><span class="route"></span><span class="route"></span><span class="junction"></span></div>
+  
 </section>
-<section id="search" class="section-card" aria-labelledby="search-heading">
-  <span class="section-kicker">01 / Start here</span><h2 id="search-heading">Search indexed metadata</h2>
-  <p class="section-intro">Enter a title, subject or phrase. The first pass checks literal records. Refinements and experimental concept expansion are optional.</p>
+<section id="search" data-workspace="search" class="section-card" aria-labelledby="search-heading">
+  <h2 id="search-heading" class="sr-only">Search indexed metadata</h2>
   <p class="status-banner" id="mode" role="status">Checking service capabilities…</p>
-<form class="search-form" id="q">
-  <div class="search-primary"><label for="query">Search phrase</label>
-    <input id="query" required maxlength="512" autocomplete="off" aria-describedby="search-hint" placeholder="e.g. A Princess of Mars">
-    <small id="search-hint">Searches indexed titles and metadata; no torrent payload is downloaded.</small><div class="examples" aria-label="Example search phrases"><span>Try a phrase:</span> <button type="button" class="example-query" data-query="Fedora">Fedora</button> <button type="button" class="example-query" data-query="A Princess of Mars">A Princess of Mars</button> <button type="button" class="example-query" data-query="Ubuntu">Ubuntu</button></div>
+<form class="search-form" id="q" role="search" aria-label="Search indexed metadata">
+  <div class="search-primary"><label for="query">Search phrase</label><div class="search-input-row">
+    <input id="query" required maxlength="512" autocomplete="off" aria-describedby="search-hint" placeholder="e.g. A Princess of Mars" dir="auto"><div class="search-actions"><button class="primary-action" type="submit" id="submit">Plan query</button></div></div>
+    <small id="search-hint" class="sr-only">Searches indexed titles and metadata; no torrent payload is downloaded.</small><div class="examples" aria-label="Example search phrases"><span>Try a phrase:</span> <button type="button" class="example-query" data-query="Fedora">Fedora</button> <button type="button" class="example-query" data-query="A Princess of Mars">A Princess of Mars</button> <button type="button" class="example-query" data-query="Ubuntu">Ubuntu</button></div>
   </div>
-  <details class="advanced" id="advanced-settings"><summary>Refine search · languages, concepts and filters</summary>
+  <div class="quick-filters" aria-label="Common search filters"><div><label for="languages">Languages (comma separated IDs)</label><input id="languages" placeholder="en, de, th"></div><div><label for="media">Bitmagnet media type</label><select id="media"><option value="">Any</option><option value="movie">Movie</option><option value="tv_show">TV show</option><option value="music">Music</option><option value="ebook">Ebook</option><option value="audiobook">Audiobook</option><option value="comic">Comic</option><option value="software">Software</option><option value="game">Game</option><option value="xxx">Adult-classified</option></select></div><div><label for="sort">Sort</label><select id="sort"><option value="info_hash">Stable identifier</option><option value="seeders_desc">Seeders high to low</option><option value="seeders_asc">Seeders low to high</option><option value="leechers_desc">Leechers high to low</option><option value="leechers_asc">Leechers low to high</option><option value="title_asc">Title A-Z</option><option value="title_desc">Title Z-A</option></select></div></div>
+<details class="advanced" id="advanced-settings"><summary>More filters &amp; sources</summary>
 <label for="terms">Exploratory concept expansions, one per line</label><textarea id="terms" rows="4" placeholder="Alternative phrases or multilingual terms"></textarea>
 <fieldset><legend>Filter and organize returned metadata</legend>
 <div class="facet-layout">
-<div><label for="languages">Languages (comma separated IDs)</label><input id="languages" placeholder="en, de, th"></div>
-<div><label for="media">Bitmagnet media type</label><select id="media"><option value="">Any</option><option value="movie">Movie</option><option value="tv_show">TV show</option><option value="music">Music</option><option value="ebook">Ebook</option><option value="audiobook">Audiobook</option><option value="comic">Comic</option><option value="software">Software</option><option value="game">Game</option><option value="xxx">Adult-classified</option></select></div>
+
+
 <div><label for="minseeders">Minimum seeders</label><input id="minseeders" type="number" min="0" step="1" placeholder="Not set"></div>
 <div><label for="minleechers">Minimum leechers</label><input id="minleechers" type="number" min="0" step="1" placeholder="Not set"></div>
 <div><label for="adult">Source adult metadata flag</label><select id="adult"><option value="any">Any / unknown retained</option><option value="yes">Explicit true</option><option value="no">Explicit false (not SFW proof)</option><option value="unknown">Unknown only</option></select></div>
-<div><label for="sort">Sort</label><select id="sort"><option value="info_hash">Stable identifier</option><option value="seeders_desc">Seeders high to low</option><option value="seeders_asc">Seeders low to high</option><option value="leechers_desc">Leechers high to low</option><option value="leechers_asc">Leechers low to high</option><option value="title_asc">Title A-Z</option><option value="title_desc">Title Z-A</option></select></div>
-<div><label for="group">Group by</label><select id="group"><option value="none">None</option><option value="media_type">Media type</option><option value="language">Language</option><option value="adult_metadata">Adult metadata flag</option><option value="track">Retrieval track</option></select></div></div>
+
+<div><label for="group">Group by</label><select id="group"><option value="none">None</option><option value="media_type">Media type</option><option value="language">Language</option><option value="adult_metadata">Adult metadata flag</option><option value="track">Retrieval track</option><option value="availability">Observed availability</option><option value="concept">Observed CPE concept (sweep)</option></select></div></div>
 <p><label><input type="checkbox" id="web" style="width:auto"> Include SearXNG web search (explicit opt-in; only query text is sent)</label></p>
 <p><small>Filters, sorts and groups apply to a bounded page, not the entire corpus. Source adult flags are not age ratings, SFW verdicts, or CPE policy decisions. Genre, aesthetic, ROM status and audience suitability require qualified mappings/evidence.</small></p></fieldset>
 </details>
-<div class="search-actions"><button class="primary-action" type="submit" id="submit">Plan query</button><small>Concept mappings are provisional and never change Bitmagnet data.</small></div></form></section>
-<section class="section-space" id="results" aria-labelledby="results-heading"><span class="section-kicker">02 / Compare evidence</span><h2 id="results-heading">Search results</h2><p class="section-intro">Compare direct matches, experimental concept-term matches, and records returned by both tracks. Empty output or a failed source is not proof of absence.</p>
-<p class="status-banner" id="status" role="status" aria-live="polite">Results are metadata observations, not concept validation or content recommendations.</p>
-<div class="cols">
-<section class="panel" aria-labelledby="direct-title"><h2 id="direct-title">Direct matches</h2><p class="helper">Found using your literal search phrase.</p><div id="direct">Run a search to see direct metadata matches.</div></section>
-<section class="panel" aria-labelledby="concept-title"><h2 id="concept-title">Concept-term matches</h2><p class="helper">Found through optional experimental expansions.</p><div id="concept">Run a search to see expanded-term matches.</div></section>
-<section class="panel" aria-labelledby="overlap-title"><h2 id="overlap-title">Shared matches</h2><p class="helper">Appeared in both independent retrieval tracks.</p><div id="overlap">Run a search to compare overlapping results.</div></section>
+</form></section>
+<section class="section-space" id="results" data-workspace="search" aria-labelledby="results-heading"><div class="results-header"><h2 id="results-heading" tabindex="-1">Search results</h2><a id="edit-search" href="#search">Edit search</a></div><p id="request-context" class="request-context" hidden></p><span class="scope-tag" aria-label="Results cover a bounded response, not the full corpus">Bounded results</span>
+<div id="query-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div><div id="panel-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div><p class="status-banner" id="status">Search to see matching records.</p>
+<fieldset class="track-picker" id="result-view"><legend>Show results</legend>
+<label><input type="radio" name="result-track" value="all" checked> All groups</label><label><input type="radio" name="result-track" value="direct"> Direct only</label><label><input type="radio" name="result-track" value="overlap"> Shared</label><label><input type="radio" name="result-track" value="concept"> Expanded only</label></fieldset>
+<div class="cols" id="result-groups">
+<section class="panel" aria-labelledby="direct-title" data-result-track="direct"><h3 id="direct-title">Direct-only matches</h3><div id="direct">Not searched</div></section>
+<section class="panel" aria-labelledby="overlap-title" data-result-track="overlap"><h3 id="overlap-title">Shared matches</h3><div id="overlap">Not searched</div></section>
+<section class="panel" aria-labelledby="concept-title" data-result-track="concept"><h3 id="concept-title">Expanded-only matches</h3><div id="concept">Not searched</div></section>
 </div></section>
-<section id="concepts" class="panel section-space"><span class="section-kicker">03 / Inspect concepts</span><h2>Concept map (pinned CPE projection preview)</h2><p id="graph-status" class="note">Checking configured concept projection…</p>
-<p><label><input type="checkbox" id="use-concept" style="width:auto"> Include the selected concept's pinned preview lexicalizations in the next query (explicit opt-in)</label></p><label for="concept-filter">Find a concept</label><input id="concept-filter" placeholder="Search concept labels and aliases">
+<section class="panel section-space" id="external-evidence" data-workspace="inspect"><h2>Web results <span class="scope-tag">External</span></h2><div id="external">Not requested.</div></section>
+<section id="concepts" data-workspace="explore" class="panel section-space" aria-labelledby="concept-heading"><h2 id="concept-heading">Explore related concepts</h2><p id="graph-status" class="note" role="status">Checking configured concept projection…</p>
+<label for="concept-filter">Find a concept</label><input id="concept-filter" dir="auto" placeholder="Search concept labels and aliases" aria-describedby="concept-filter-status">
+<p id="concept-filter-status" role="status">Waiting for the catalog.</p>
+<h3 class="sr-only">Concepts</h3><div id="concept-list" class="concept-buttons" role="group" aria-label="Accessible concept selector"></div>
+<p id="concept-detail" role="status" aria-atomic="true"></p>
+<div class="prepare-concept"><button type="button" id="concept-prepare" disabled aria-label="Prepare search from selected concept" aria-describedby="prepare-hint">Prepare search</button><small id="prepare-hint">Replaces draft; submit to run.</small></div>
+<div id="concept-relations"></div><div id="concept-lexemes"></div><details class="projection-meta" id="projection-provenance"><summary>Concept definition &amp; provenance</summary><p id="concept-definition"></p><p id="projection-identifiers">No snapshot loaded.</p></details>
+<p><label><input type="checkbox" id="use-concept" style="width:auto"> Include the selected concept's pinned preview lexicalizations in the next query (explicit opt-in)</label></p>
+<div aria-label="Concept branch actions">
+ <label><input id="concept-descendants" type="checkbox" style="width:auto"> Include narrower descendants</label>
+ <button id="concept-add-expansion" type="button" disabled>Add to search expansion</button>
+ <button id="concept-add-include" type="button" disabled>Include in sweep results</button>
+ <button id="concept-add-exclude" type="button" disabled>Exclude from sweep results</button>
+ <p id="concept-branch-status" role="status"></p>
+</div>
+<details class="advanced" id="concept-visual"><summary>Show visual relationship map (optional)</summary>
 <ul class="viz-key" aria-label="Concept map legend"><li><span class="viz-dot selected" aria-hidden="true"></span>Selected preview concept</li><li><span class="viz-dot" aria-hidden="true"></span>Other preview concept</li></ul>
-<p class="viz-help">When available, navigate the diagram with Tab and Enter. At narrow widths, scroll sideways or use the accessible concept buttons below. Preview relationships are not accepted CPE facts.</p>
-<div class="viz-scroller" tabindex="0" role="region" aria-label="Scrollable provisional concept diagram"><svg id="concept-graph" class="graph" viewBox="0 0 700 350" role="group" aria-label="Interactive provisional concept relationships"></svg></div>
-<p id="concept-detail" aria-live="polite"></p><div id="concept-list" class="concept-buttons" role="group" aria-label="Accessible concept selector"></div></section>
-<section id="observations" class="panel section-space" aria-labelledby="observed-title"><span class="section-kicker">04 / Investigate evidence</span><h2 id="observed-title">Concepts observed in the returned Bitmagnet metadata</h2>
-<p class="note">These are title-lexical evidence candidates from this query's bounded results, not the CPE ontology's related concepts or validated semantic classifications.</p>
-<p id="observed-status" aria-live="polite">Run a search to derive a separate observed graph.</p>
+
+<div class="viz-scroller" tabindex="0" role="region" aria-label="Scrollable provisional concept diagram"><svg id="concept-graph" class="graph" viewBox="0 0 700 350" role="group" aria-label="Interactive provisional concept relationships"></svg></div></details></section>
+<section id="observations" data-workspace="inspect" class="panel section-space" aria-labelledby="observed-title"><h2 id="observed-title">Inspect concepts found in these results</h2>
+<span class="scope-tag">Title matches · Unverified concepts</span>
+<p id="observed-status">Run a search to derive a separate observed graph.</p>
+<h3>Observed candidates</h3><div id="observed-list" class="concept-buttons" role="group" aria-label="Concept evidence selectors"></div>
+<p id="observed-selection"></p><div id="observed-items"></div>
+<details class="advanced" id="observed-visual"><summary>Show visual evidence map (optional)</summary>
 <ul class="viz-key" aria-label="Observed evidence diagram legend"><li><span class="viz-dot observed" aria-hidden="true"></span>Title-lexical candidate</li><li><span class="viz-dot selected" aria-hidden="true"></span>Selected evidence</li></ul>
-<p class="viz-help">Observed nodes are title-lexical candidates, not semantic classifications. Inspect using the graph or native evidence-selection buttons.</p>
-<div class="viz-scroller" tabindex="0" role="region" aria-label="Scrollable observed evidence diagram"><svg id="observed-graph" class="graph" viewBox="0 0 700 340" role="group" aria-label="Interactive observed title-lexical evidence"></svg></div>
-<div id="observed-list" class="concept-buttons" role="group" aria-label="Concept evidence selectors"></div>
-<div id="observed-items" aria-live="polite"></div></section>
-<section id="facets" class="panel" aria-labelledby="native-facet-title"><h2 id="native-facet-title">Native Bitmagnet corpus metadata facets</h2>
-<p>Optional native database aggregation. Counts can be estimates; these are not accepted CPE concepts.</p>
-<button type="button" id="native-facet-button">Load native corpus-side counts</button><p id="native-facet-status" aria-live="polite">Not requested.</p><div id="native-facet-data"></div></section>
-<section id="sweep" class="panel section-space" aria-labelledby="sweep-title"><h2 id="sweep-title">Bounded multilingual concept sweep</h2>
-<p>Search this query using the selected pinned-preview concept's language-specific terms. The private Bitmagnet index is queried first; external SearXNG searches require separate consent and operator permission.</p>
+
+<div class="viz-scroller" tabindex="0" role="region" aria-label="Scrollable observed evidence diagram"><svg id="observed-graph" class="graph" viewBox="0 0 700 340" role="group" aria-label="Interactive observed title-lexical evidence"></svg></div></details></section>
+<section id="facets" data-workspace="inspect" class="panel" aria-labelledby="native-facet-title"><h2 id="native-facet-title">Source facets <span class="scope-tag">Metadata</span></h2>
+<button type="button" id="native-facet-button">Load native corpus-side counts</button><p id="native-facet-status">Not requested.</p><div id="native-facet-data"></div></section>
+<section id="sweep" data-workspace="research" class="panel section-space" aria-labelledby="sweep-title"><h2 id="sweep-title">Explore across languages</h2>
+<div class="research-context"><span class="scope-tag">Local by default</span><p id="research-query">No search phrase prepared.</p><a href="#search" data-route>Edit search</a></div>
 <label for="sweep-languages">Sweep languages (comma-separated, for example en,de,th,ja,zh)</label>
 <input id="sweep-languages" value="en,de,th" maxlength="100">
 <label for="sweep-local-budget">Maximum Bitmagnet queries (1–12)</label><input id="sweep-local-budget" type="number" min="1" max="12" value="8">
 <label for="sweep-external-budget">Maximum SearXNG queries (1–3)</label><input id="sweep-external-budget" type="number" min="1" max="3" value="3">
+<fieldset><legend>Sweep evidence</legend>
+<label for="concept-expansion-ids">Search and sweep expansion concept IDs</label><input id="concept-expansion-ids" maxlength="1040" placeholder="Comma-separated concept IDs">
+<label for="sweep-include-concepts">Include observed concept IDs</label><input id="sweep-include-concepts" maxlength="1040" placeholder="Comma-separated concept IDs">
+<label for="sweep-exclude-concepts">Exclude observed concept IDs</label><input id="sweep-exclude-concepts" maxlength="1040" placeholder="Comma-separated concept IDs">
+<label for="sweep-genre">Bitmagnet genre values</label><input id="sweep-genre" maxlength="256" placeholder="Comma-separated values from native genre counts">
+<label for="sweep-metadata-kind">Metadata text kind</label><select id="sweep-metadata-kind"><option value="author">Author</option><option value="producer">Producer</option><option value="actor">Actor</option><option value="actress">Actress</option><option value="director">Director</option><option value="musician">Musician</option><option value="artist">Artist</option><option value="aesthetic">Aesthetic</option></select>
+<label for="sweep-metadata-term">Name or aesthetic description</label><input id="sweep-metadata-term" maxlength="120">
+<small class="muted">Text matches, not verified credits.</small>
+<p><label><input type="checkbox" id="sweep-inspect-files" style="width:auto"> Inspect torrent file lists for descriptors and concept matches</label></p>
+<label for="sweep-file-limit">Torrents to inspect (1–8)</label><input id="sweep-file-limit" type="number" min="1" max="8" value="4">
+<details class="inline-help"><summary>About sweep filters</summary><p>Sweeps use the search form’s sort, group, and peer-count controls. Set minimum seeders to 1 to require an observed seeder. With file inspection, stable identifier sort defaults to highest seeders first.</p></details>
+</fieldset>
 <p><label><input type="checkbox" id="sweep-web" style="width:auto"> Enable private SearXNG multilingual sweep</label></p>
 <p><label><input type="checkbox" id="sweep-consent" style="width:auto"> I explicitly authorize sending these selected query terms to the configured private SearXNG, whose engines may forward them to third-party providers</label></p>
 <p><button type="button" id="sweep-plan">Preview sweep plan</button> <button type="button" id="sweep-run">Execute bounded sweep</button> <button type="button" id="sweep-limits">View source budget</button></p>
-<p id="sweep-status" aria-live="polite">No sweep executed; external search is off by default.</p>
-<pre id="sweep-details"></pre></section>
-<section class="panel section-space" id="external-evidence"><h2>Separate SearXNG observations</h2><p class="section-intro">External results remain separate from indexed Bitmagnet evidence and require explicit opt-in.</p><div id="external">Not requested.</div></section>
-<section class="panel" id="technical-evidence"><h2>Request diagnostics</h2><details class="advanced"><summary>Show raw evidence, groups, coverage and failures</summary><pre id="details"></pre></details></section>
-<section class="machine-note" aria-label="Automation and agent access"><h2>For automation and agents</h2><p>Use the same read-only service contracts as this workbench. Prefer structured endpoints to scraping this page; authority remains research-only.</p><p><a href="/api/v1/capabilities">Service capabilities (JSON)</a> · <a href="/api/v1/concepts">Concept preview (JSON)</a></p></section>
-</main><footer class="site-footer"><div class="shell footer-inner"><span>Bitmagnet Concept Explorer · read-only research interface</span><span>Public observations are not CPE assessments or license determinations.</span></div></footer>
+<p id="sweep-status">No sweep executed; external search is off by default.</p>
+<div id="sweep-file-evidence"></div><pre id="sweep-details"></pre></section>
+<section class="panel" id="technical-evidence" data-workspace="developer"><h2>Request diagnostics</h2><details class="advanced"><summary>Show raw evidence, groups, coverage and failures</summary><pre id="details"></pre></details></section>
+<section class="machine-note" data-workspace="developer" aria-label="Automation and agent access"><details><summary>Developer and agent access</summary><p>Use the same read-only service contracts as this workbench. Prefer structured endpoints to scraping this page; authority remains research-only.</p><p><a href="/api/v1/capabilities">Service capabilities (JSON)</a> · <a href="/api/v1/concepts">Concept preview (JSON)</a></p></details></section>
+</main><footer class="site-footer"><div class="shell footer-inner"><span>Bitmagnet Concept Explorer · read-only research interface</span><span>Observations, not CPE assessments or license determinations.</span><a id="all-tools" href="#all-tools" data-route>All tools</a></div></footer>
 <script>
 const $=id=>document.getElementById(id);
 let canExecute=false,canInfer=false,queryToken=0,facetToken=0,sweepToken=0,limitsToken=0,sweepDisplayToken=0;
 function displayItems(id,items){
  const node=$(id);node.replaceChildren();
- if(items.length===0){node.textContent='No observed results in this bounded query.';return;}
+ if(items.length===0){node.textContent='No matches in this response.';return;}
  for(const x of items){
   const article=document.createElement('article');article.className='item';
-  const title=document.createElement('strong');title.textContent=x.title||'(untitled)';article.append(title);
-  const details=document.createElement('dl');details.className='metadata-list';
+  const title=document.createElement('strong');title.textContent=x.title||'(untitled)';title.dir='auto';article.append(title);
+  const details=document.createElement('dl');details.className='metadata-list record-facts';
   function datum(name,value){
    const pair=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');
    dt.textContent=name;dd.textContent=String(value);pair.append(dt,dd);details.append(pair);
@@ -349,11 +482,14 @@ function displayItems(id,items){
   datum('Languages',(x.languages||[]).join(', ')||'Unknown');
   datum('Seeders',x.seeders??'Unknown');
   datum('Leechers',x.leechers??'Unknown');
-  datum('Adult source flag',x.adult_metadata==null?'Unknown':String(x.adult_metadata)+' (not a suitability verdict)');
+  datum('Adult flag',x.adult_metadata==null?'Unknown':String(x.adult_metadata));
   article.append(details);
+  const disclosure=document.createElement('details');disclosure.className='record-details';
+  const summary=document.createElement('summary');summary.textContent='Match details';summary.setAttribute('aria-label','Match details for '+(x.title||'result'));disclosure.append(summary);
   const reason=document.createElement('p');reason.className='match-reason';
   reason.textContent='Matched query terms: '+((x.matched_queries||[]).join(', ')||'not supplied');
-  article.append(reason);
+  disclosure.append(reason);
+  const flagNote=document.createElement('p');flagNote.className='muted';flagNote.textContent='Adult flag is source metadata, not a suitability verdict.';disclosure.append(flagNote);
   const hash=typeof x.info_hash==='string'?x.info_hash:'';
   if(/^[a-f0-9]{40}$/i.test(hash)){
    const row=document.createElement('div');row.className='hash-row';
@@ -369,45 +505,99 @@ function displayItems(id,items){
      notice.textContent='Infohash copied';button.textContent='Copied';
     }catch(_){notice.textContent='Copy unavailable. Select the displayed infohash to copy manually.';button.textContent='Select text';}
    });
-   row.append(button,notice);article.append(row);
+   row.append(button,notice);disclosure.append(row);
   }
-  node.append(article);
+  article.append(disclosure);node.append(article);
  }
 }
 function clearQueryEvidence(message){
  observedToken++;facetToken++;sweepToken++;limitsToken++;sweepDisplayToken++;
- for(const id of ['direct','concept','overlap','external','details','observed-graph','observed-list','observed-items','observed-status','native-facet-data','native-facet-status','sweep-details','sweep-status']){
+ $('panel-announcement').textContent='';
+ for(const id of ['direct','concept','overlap','external','details','observed-graph','observed-list','observed-items','observed-selection','observed-status','native-facet-data','native-facet-status','sweep-details','sweep-status','sweep-file-evidence']){
   const node=$(id);node.replaceChildren();node.textContent=message;node.setAttribute?.('data-ui-state','idle');
  }
 }
+// Only explicit inspection actions use the secondary announcement channel.
+// Ordinary query invalidation and automatic derived evidence update visible text silently.
+function announcePanel(message){$('panel-announcement').textContent=message;}
+function setPanelStatus(id,message,state){
+ const node=$(id);node.textContent=message;node.setAttribute?.('data-ui-state',state);
+ announcePanel(message);
+}
+// Limits describe response evidence, not corpus-wide coverage. Keep the independent
+// pagination, row-rejection and view-filter facts rather than selecting one label.
+function nativeCoverageLimitations(coverage,beforeFilters,visibleCount){
+ const limits=[];
+ if(Array.isArray(coverage)){
+  const rejected=coverage.reduce((sum,row)=>sum+(Number.isInteger(row.rejected_records)&&row.rejected_records>0?row.rejected_records:0),0);
+  const capped=coverage.filter(row=>row.has_next_page===true).length;
+  const unknown=coverage.filter(row=>row.has_next_page==null).length;
+  if(rejected)limits.push(rejected+' native response '+(rejected===1?'row':'rows')+' rejected');
+  if(capped)limits.push(capped+' native '+(capped===1?'query has':'queries have')+' more pages');
+  if(unknown)limits.push(unknown+' native '+(unknown===1?'query has':'queries have')+' unknown pagination');
+ }
+ if(Number.isInteger(beforeFilters)&&beforeFilters>visibleCount){
+  const excluded=beforeFilters-visibleCount;
+  limits.push('Local view filters excluded '+excluded+' unique '+(excluded===1?'record':'records'));
+ }
+ return limits;
+}
+function queryOutcomeAnnouncement(state,count,externalCount=0,includeWeb=false,limits=[]){
+ if(includeWeb||limits.length){
+  const prefix=state==='complete'?'Search complete.':state==='failed'?'Search failed.':'Search incomplete.';
+  const local=count+' local '+(count===1?'record':'records');
+  const external=includeWeb?'; '+externalCount+' external '+(externalCount===1?'observation':'observations'):'';
+  return prefix+' '+local+external+'.'+(limits.length?' '+limits.join('; ')+'.':'')+' Absence not established.';
+ }
+ if(state==='complete')return count===0?'Search complete. No matches in this bounded response. Absence not established.':'Search complete. '+count+' '+(count===1?'record':'records')+' found in this bounded response.';
+ if(state==='failed')return 'Search failed. '+count+' '+(count===1?'record':'records')+' returned. Absence not established.';
+ return 'Search incomplete. '+count+' '+(count===1?'record':'records')+' returned. Absence not established.';
+}
 async function capabilities(){
- try{const r=await fetch('/api/v1/capabilities');const c=await r.json();canExecute=r.ok&&c.execute===true;canInfer=r.ok&&c.sovereign_inference_configured===true;$('mode').textContent=canExecute?'Read-only Bitmagnet execution configured. Concept terms are experimental and not CPE-validated.':'Planning only: Bitmagnet execution is not configured. No CPE writes or payload downloads.';$('submit').textContent=canExecute?'Run read-only search':'Plan query';}
- catch(e){$('mode').textContent='Capability check failed; query planning may still be available.';}
+ try{const r=await fetch('/api/v1/capabilities');const c=await r.json();canExecute=r.ok&&c.execute===true;canInfer=r.ok&&c.sovereign_inference_configured===true;$('mode').textContent=canExecute?'Index ready · Read-only':'Planning only · Index unavailable';$('mode').dataset.state=canExecute?'ready':'limited';$('submit').textContent=canExecute?'Run read-only search':'Plan query';}
+ catch(e){$('mode').textContent='Connection check failed · Planning may be available';$('mode').dataset.state='error';}
 }
 $('q').addEventListener('submit',async event=>{
  event.preventDefault();const token=++queryToken;clearQueryEvidence('Current query in progress; previous evidence cleared.');const expansions=$('terms').value.split('\n').map(s=>s.trim()).filter(Boolean).map(term=>({term,provenance:'manual-unverified'}));
  const filters={languages:$('languages').value.split(',').map(x=>x.trim()).filter(Boolean),content_types:$('media').value?[$('media').value]:[],adult_metadata:$('adult').value};
  if($('minseeders').value!=='')filters.min_seeders=Number($('minseeders').value);
  if($('minleechers').value!=='')filters.min_leechers=Number($('minleechers').value);
- const body={query:$('query').value,expansions,filters,sort:$('sort').value,group_by:$('group').value,include_web:$('web').checked,concept_ids:$('use-concept').checked&&focusConcept?[focusConcept.id]:[]};$('submit').disabled=true;$('status').textContent='Processing bounded request…';$('status').setAttribute?.('data-ui-state','busy');
+ const body={query:$('query').value,expansions,filters,sort:$('sort').value,group_by:$('group').value==='concept'?'none':$('group').value,include_web:$('web').checked,concept_ids:selectedExpansionIDs()};
+ const scope=$('request-context');scope.hidden=false;
+ const active=[filters.languages.length?'Languages: '+filters.languages.join(', '):'',filters.content_types.length?'Media: '+filters.content_types.join(', '):'',filters.min_seeders!==undefined?'Min seeders: '+filters.min_seeders:'',filters.min_leechers!==undefined?'Min leechers: '+filters.min_leechers:'',filters.adult_metadata&&filters.adult_metadata!=='any'?'Adult flag: '+filters.adult_metadata:'',expansions.length?'Expansion terms: '+expansions.length:'',body.concept_ids?.length?'Concept IDs: '+body.concept_ids.length:''].filter(Boolean);
+ scope.textContent='Submitted: '+body.query+' · '+(body.include_web?'Local + external requested':'Local only')+(active.length?' · '+active.join(' · '):'');
+ $('submit').disabled=true;$('query-announcement').textContent='';$('status').textContent='Processing bounded request…';$('status').setAttribute?.('data-ui-state','busy');
+ // Move once, on explicit submission, not on asynchronous response or filter edits.
+ const heading=$('results-heading');heading.focus({preventScroll:true});heading.scrollIntoView({block:'start',behavior:'instant'});
+ // Fast requests announce only their outcome; a genuinely slow request gets one progress notice.
+ const progressTimer=setTimeout(()=>{if(token===queryToken&&$('status').getAttribute('data-ui-state')==='busy')$('query-announcement').textContent='Searching the index.';},700);
  try{const route=canExecute?'/api/v1/query/execute':'/api/v1/query/plan';
  const response=await fetch(route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  const data=await response.json();if(token!==queryToken)return;if(!response.ok)throw Error(data.error||('HTTP '+response.status));
- if(!canExecute){displayItems('direct',[]);displayItems('concept',[]);displayItems('overlap',[]);$('status').textContent='Plan generated; execution not configured.';$('details').textContent=JSON.stringify(data,null,2);return;}
+ if(!canExecute){for(const id of ['direct','concept','overlap','external'])$(id).textContent='Not searched: planning only.';$('status').textContent='Plan generated; execution not configured.';$('status').setAttribute?.('data-ui-state','blocked');$('query-announcement').textContent='Search plan prepared. Execution is not configured. No records searched.';$('details').textContent=JSON.stringify(data,null,2);return;}
  const rows=data.results||[];displayItems('direct',rows.filter(x=>x.tracks?.includes('direct')&&!x.tracks?.includes('concept')));displayItems('concept',rows.filter(x=>x.tracks?.includes('concept')&&!x.tracks?.includes('direct')));displayItems('overlap',rows.filter(x=>x.tracks?.includes('concept')&&x.tracks?.includes('direct')));
- await renderObservedGraph(rows);
- if(token!==queryToken)return;
- $('status').textContent='State: '+data.state+' · Unique observed: '+rows.length+' · Direct matches: '+(data.track_counts?.direct??0)+' · Concept matches: '+(data.track_counts?.concept??0);$('status').setAttribute?.('data-ui-state','ready');
- $('details').textContent=JSON.stringify({failures:data.failures,warnings:data.warnings,track_counts:data.track_counts,scope:data.filter_scope,before_filters:data.before_filters,after_filters:data.after_filters,groups:data.groups,coverage:data.coverage},null,2);
+ // The primary retrieval result must not wait on a derived graph.
+ const state=data.state||'unknown';const complete=state==='complete';
+ const externalRows=Array.isArray(data.external_results)?data.external_results:[];
+ const limits=nativeCoverageLimitations(data.coverage,data.before_filters,rows.length);
+ const noLocal=body.include_web||limits.length?' · No eligible local records in this bounded view; absence not established.':' · No matches in this bounded response; absence not established.';
+ const outcome=complete?(rows.length?'':noLocal):' · Incomplete evidence; absence not established.';
+ $('status').textContent='State: '+state+' · Unique observed: '+rows.length+' (local) · Direct matches: '+(data.track_counts?.direct??0)+' · Concept matches: '+(data.track_counts?.concept??0)+(body.include_web?' · External observations: '+externalRows.length:'')+outcome+(limits.length?' · '+limits.join(' · '):'');
+ $('status').setAttribute?.('data-ui-state',complete?'ready':state==='failed'?'error':'blocked');
+ $('query-announcement').textContent=queryOutcomeAnnouncement(state,rows.length,externalRows.length,body.include_web,limits);
+ if(!complete&&!rows.length)for(const id of ['direct','concept','overlap'])$(id).textContent='No observations returned in this incomplete response; absence not established.';
+ $('details').textContent=JSON.stringify({failures:data.failures,warnings:data.warnings,track_counts:data.track_counts,scope:data.filter_scope,before_filters:data.before_filters,after_filters:data.after_filters,groups:data.groups,coverage:data.coverage,term_failures:data.term_failures},null,2);
  $('native-facet-status').textContent='Counts not requested for this search.';$('native-facet-status').setAttribute?.('data-ui-state','idle');
  $('native-facet-data').textContent='';
  $('sweep-status').textContent='No sweep run for this search. External web search is off by default.';$('sweep-status').setAttribute?.('data-ui-state','idle');
  $('sweep-details').textContent='';
  const external=$('external');external.replaceChildren();
  for(const x of data.external_results||[]){const article=document.createElement('article');article.className='item';const strong=document.createElement('strong');strong.textContent=x.title;const p=document.createElement('div');p.textContent=x.url+' · '+(x.engines||[]).join(', ');article.append(strong,p);external.append(article)}
- if(!(data.external_results||[]).length){external.textContent='No web observations returned. A failed or disabled adapter does not establish absence.'}
- }catch(e){if(token!==queryToken)return;clearQueryEvidence('Current query failed; prior evidence cleared. No absence inference can be drawn from this failure.');$('status').textContent='Query failed: '+e.message;$('status').setAttribute?.('data-ui-state','error');$('details').textContent='No absence inference can be drawn from this failure.';}
- finally{if(token===queryToken)$('submit').disabled=false;}
+ if(!(data.external_results||[]).length){external.textContent=body.include_web?'No web observations returned. A failed or disabled adapter does not establish absence.':'Not requested for this search.'}
+ // The renderer owns its generation guard and error state; no extra retrieval.
+ void renderObservedGraph(rows);
+ }catch(e){if(token!==queryToken)return;clearQueryEvidence('Current query failed; prior evidence cleared. No absence inference can be drawn from this failure.');$('status').textContent='Query failed: '+e.message;$('status').setAttribute?.('data-ui-state','error');$('query-announcement').textContent='Search failed. Absence not established. Review request diagnostics.';$('details').textContent='No absence inference can be drawn from this failure.';}
+ finally{clearTimeout(progressTimer);if(token===queryToken)$('submit').disabled=false;}
 });
 // The graph is read-only and uses only a local, digest-pinned provisional projection.
 let conceptCatalog=null,focusConcept=null;
@@ -417,7 +607,7 @@ const ns='http://www.w3.org/2000/svg';
 let observedToken=0;
 async function renderObservedGraph(rows){
  const token=++observedToken,graph=$('observed-graph'),list=$('observed-list'),items=$('observed-items'),status=$('observed-status');
- graph.replaceChildren();list.replaceChildren();items.replaceChildren();
+ graph.replaceChildren();list.replaceChildren();items.replaceChildren();$('observed-selection').textContent='';
  if(!rows.length){status.textContent='No returned records for an observed concept graph. This does not prove concept absence.';return;}
  const subset=rows.slice(0,200);
  status.textContent='Projecting lexical evidence from '+subset.length+' supplied results…';
@@ -432,7 +622,7 @@ async function renderObservedGraph(rows){
   const centerCircle=svgElem('circle',{cx:center.x,cy:center.y,r:48,class:'graph-center'});
   graph.append(centerCircle);
   const centerLabel=svgElem('text',{x:center.x,y:center.y+4,'text-anchor':'middle',class:'graph-center-label'});centerLabel.textContent='Results';graph.append(centerLabel);
-  function inspect(node){
+  function inspect(node,announce=true){
    items.replaceChildren();
    const matching=new Set(edges.filter(e=>e.concept_id===node.id).map(e=>e.info_hash));
    graph.querySelectorAll('.graph-node').forEach(el=>{
@@ -441,7 +631,8 @@ async function renderObservedGraph(rows){
   list.querySelectorAll('button').forEach(el=>{
    el.setAttribute('aria-pressed',String(el.dataset.conceptId===node.id));
   });
-  const h=document.createElement('h3');h.textContent=node.label+' — '+node.distinct_returned_torrents+' distinct returned torrents';items.append(h);
+  const h=document.createElement('h3');h.textContent=node.label+' — '+node.distinct_returned_torrents+' distinct returned torrents';h.dir='auto';items.append(h);$('observed-selection').textContent='Selected evidence: '+node.label+' · '+node.distinct_returned_torrents+' distinct returned records.';
+   if(announce)announcePanel($('observed-selection').textContent);
    const evidence=edges.filter(e=>e.concept_id===node.id);
    for(const e of evidence.slice(0,30)){
     const rec=subset.find(x=>x.info_hash===e.info_hash);if(!rec)continue;
@@ -477,25 +668,25 @@ async function renderObservedGraph(rows){
   });
   for(const node of concepts){
    const btn=document.createElement('button');btn.type='button';
-   btn.textContent=node.label+' ('+node.distinct_returned_torrents+')';btn.dataset.conceptId=node.id;btn.setAttribute('aria-pressed','false');btn.addEventListener('click',()=>inspect(node));list.append(btn);
+   btn.textContent=node.label+' ('+node.distinct_returned_torrents+')';btn.dir='auto';btn.dataset.conceptId=node.id;btn.setAttribute('aria-pressed','false');btn.addEventListener('click',()=>inspect(node));list.append(btn);
   }
-  inspect(concepts[0]);
+  inspect(concepts[0],false);
   if(concepts.length>selected.length)status.textContent+=' · Diagram shows first 16; all available as buttons';
  }catch(e){if(token===observedToken)status.textContent='Observed evidence graph unavailable: '+e.message+'; no concept-absence inference is possible.';}
 }
 async function loadNativeFacets(){
  const token=++facetToken;
  const status=$('native-facet-status'),node=$('native-facet-data');node.replaceChildren();
- if(!canExecute){status.textContent='Bitmagnet target is not configured.';status.setAttribute?.('data-ui-state','blocked');return;}
+ if(!canExecute){setPanelStatus('native-facet-status','Bitmagnet target is not configured.','blocked');return;}
  if($('minseeders').value!==''||$('minleechers').value!==''||$('adult').value!=='any'){
-  status.textContent='Clear min-peer and source-adult filters first; those cannot be pushed into this native corpus-wide aggregation without changing semantics.';status.setAttribute?.('data-ui-state','blocked');return;
+  setPanelStatus('native-facet-status','Clear min-peer and source-adult filters first; those cannot be pushed into this native corpus-wide aggregation without changing semantics.','blocked');return;
  }
- status.textContent='Requesting bounded Bitmagnet-native metadata aggregations…';status.setAttribute?.('data-ui-state','busy');
+ setPanelStatus('native-facet-status','Requesting bounded Bitmagnet-native metadata aggregations…','busy');
  const filters={languages:$('languages').value.split(',').map(x=>x.trim()).filter(Boolean),content_types:$('media').value?[$('media').value]:[]};
  try{
   const r=await fetch('/api/v1/query/facets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:$('query').value,filters,groups:['contentType','language','genre']})});
   const x=await r.json();if(token!==facetToken)return;if(!r.ok)throw Error(x.error||'native aggregation failed');
-  status.textContent='Native query total: '+x.total_count+(x.total_count_is_estimate?' (estimate)':' (reported exact)')+'. These are source metadata aggregates, not CPE semantic counts.';status.setAttribute?.('data-ui-state','ready');
+  setPanelStatus('native-facet-status','Native query total: '+x.total_count+(x.total_count_is_estimate?' (estimate)':' (reported exact)')+'. These are source metadata aggregates, not CPE semantic counts.','ready');
   // Buckets are provider metadata, not CPE policy categories.
   // Expose original values/estimate qualifiers through native disclosures.
   const groupNames={contentType:'Content type',language:'Language',genre:'Genre'};
@@ -514,103 +705,384 @@ async function loadNativeFacets(){
    }
    details.append(ul);node.append(details);
   }
- }catch(e){if(token===facetToken){status.textContent='Native aggregate unavailable: '+e.message+'; no absence inference.';status.setAttribute?.('data-ui-state','error');}}
+ }catch(e){if(token===facetToken){setPanelStatus('native-facet-status','Native aggregate unavailable: '+e.message+'; no absence inference.','error');}}
 }
 $('native-facet-button').addEventListener('click',loadNativeFacets);
 function svgElem(tag,attrs){const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));return el;}
+function conceptIDsFromInput(id){
+ return $(id).value.split(',').map(value=>value.trim()).filter(Boolean);
+}
+function selectedExpansionIDs(){
+ const picked=conceptIDsFromInput('concept-expansion-ids');
+ return picked.length?picked:($('use-concept').checked&&focusConcept?[focusConcept.id]:[]);
+}
+function conceptBranchIDs(concepts,root,withDescendants){
+ const known=new Set(concepts.map(node=>node.id));
+ if(!known.has(root))return [];
+ if(!withDescendants)return [root];
+ const children=new Map();
+ function add(parent,child){
+  if(!known.has(parent)||!known.has(child))return;
+  if(!children.has(parent))children.set(parent,[]);
+  children.get(parent).push(child);
+ }
+ for(const node of concepts){
+  for(const relation of node.relations||[]){
+   if(['subclass_of','broader','skos:broader'].includes(relation.predicate)){
+    add(relation.target_id,node.id);
+   }else if(['narrower','skos:narrower'].includes(relation.predicate)){
+    add(node.id,relation.target_id);
+   }
+  }
+ }
+ const visited=new Set([root]);
+ for(const id of visited){
+  for(const child of children.get(id)||[])visited.add(child);
+ }
+ return [...visited];
+}
+function stageConceptBranch(destination){
+ if(!focusConcept||!conceptCatalog)return;
+ const ids=conceptBranchIDs(conceptCatalog.concepts,focusConcept.id,$('concept-descendants').checked);
+ const conflict=destination==='sweep-include-concepts'?'sweep-exclude-concepts':
+  (destination==='sweep-exclude-concepts'?'sweep-include-concepts':null);
+ const next=[...new Set([...conceptIDsFromInput(destination),...ids])];
+ const opposite=conflict?conceptIDsFromInput(conflict).filter(id=>!ids.includes(id)):[];
+ if(next.length+opposite.length>8){
+  $('concept-branch-status').textContent='This selection exceeds eight concepts. Choose a smaller branch or remove IDs.';
+  return;
+ }
+ $(destination).value=next.join(', ');
+ if(conflict)$(conflict).value=opposite.join(', ');
+ $('concept-branch-status').textContent='Staged '+ids.length+' concept'+(ids.length===1?'':'s')+' for '+({
+  'concept-expansion-ids':'search and sweep expansion',
+  'sweep-include-concepts':'sweep inclusion',
+  'sweep-exclude-concepts':'sweep exclusion'
+ })[destination]+'.';
+}
+for(const [button,destination] of [
+ ['concept-add-expansion','concept-expansion-ids'],['concept-add-include','sweep-include-concepts'],
+ ['concept-add-exclude','sweep-exclude-concepts']
+])$(button).addEventListener('click',()=>stageConceptBranch(destination));
+function resetConceptConsent(){
+ $('web').checked=false;
+ $('sweep-web').checked=false;
+ $('sweep-consent').checked=false;
+}
+function prepareSelectedConcept(){
+ if(!focusConcept)return;
+ $('query').value=focusConcept.search_form||focusConcept.label;
+ $('terms').value=(focusConcept.lexicalizations||[]).filter(x=>x.term&&x.term!==focusConcept.label).slice(0,31).map(x=>x.search_form||x.term).join('\n');
+ resetConceptConsent();
+ $('concept-branch-status').textContent='Pending search prepared. External search is off. No query was executed.';
+ if(document.documentElement.dataset.workspace!=='all')navigateWorkspace('#search',false);
+ const input=$('query');input.focus({preventScroll:true});$('search').scrollIntoView({block:'start',behavior:'instant'});
+}
+$('concept-prepare').addEventListener('click',prepareSelectedConcept);
+function renderConceptText(){
+ const n=focusConcept,lexemes=$('concept-lexemes'),relations=$('concept-relations');
+ lexemes.replaceChildren();relations.replaceChildren();
+ if(!n||!conceptCatalog)return;
+ const addList=(parent,heading,values,makeItem)=>{
+  const label=document.createElement('h4');label.textContent=heading;parent.append(label);
+  if(!values.length){const p=document.createElement('p');p.textContent='None shown in this preview.';parent.append(p);return;}
+  const ul=document.createElement('ul');
+  values.forEach(value=>{const li=document.createElement('li');makeItem(li,value);ul.append(li);});
+  parent.append(ul);
+ };
+ addList(lexemes,'Lexical forms',n.lexicalizations||[],(li,x)=>{
+  const span=document.createElement('span');span.textContent=x.term||'';span.dir='auto';
+  if(typeof x.language==='string'&&/^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/.test(x.language))span.lang=x.language;
+  li.append(span,document.createTextNode(' ('+(x.language||'unknown language')+')'));
+ });
+ const labels=new Map(conceptCatalog.concepts.map(node=>[node.id,node.label]));
+ const outgoing=(n.relations||[]).map(r=>({from:n.id,fromLabel:n.label,predicate:r.predicate,to:r.target_id,toLabel:labels.get(r.target_id)||r.target_id}));
+ const incoming=conceptCatalog.concepts.flatMap(node=>(node.relations||[]).filter(r=>r.target_id===n.id&&node.id!==n.id).map(r=>({from:node.id,fromLabel:node.label,predicate:r.predicate,to:n.id,toLabel:n.label})));
+ const names={'subclass_of':'is a kind of','broader':'has broader concept','skos:broader':'has broader concept','narrower':'has narrower concept','skos:narrower':'has narrower concept','related':'related to'};
+ addList(relations,'Relationships · Preview',[...outgoing,...incoming],(li,r)=>{
+  li.dir='auto';li.className='relation-row';
+  const endpoint=(id,label)=>{
+   if(id===n.id||!labels.has(id)){const span=document.createElement('span');span.textContent=label;return span;}
+   const b=document.createElement('button');b.type='button';b.className='relation-pivot';b.dataset.conceptId=id;b.textContent=label;b.setAttribute('aria-label',label+' — explore concept');b.addEventListener('click',()=>{$('concept-filter').value='';chooseConcept(id,'list');});return b;
+  };
+  const predicate=document.createElement('span');predicate.className='relation-predicate';predicate.textContent=names[r.predicate]||r.predicate;
+  const raw=document.createElement('span');raw.className='sr-only';raw.textContent=' ('+r.predicate+')';predicate.append(raw);
+  li.append(endpoint(r.from,r.fromLabel),predicate,endpoint(r.to,r.toLabel));
+ });
+}
+function renderConceptList(){
+ const list=$('concept-list');list.replaceChildren();if(!conceptCatalog||!focusConcept)return;
+ const all=conceptCatalog.concepts,query=$('concept-filter').value.trim().toLocaleLowerCase();
+ const connected=new Set([focusConcept.id]);
+ for(const rel of focusConcept.relations||[])connected.add(rel.target_id);
+ for(const n of all)if((n.relations||[]).some(e=>e.target_id===focusConcept.id))connected.add(n.id);
+ const candidates=query?all.filter(n=>n.label.toLocaleLowerCase().includes(query)||(n.lexicalizations||[]).some(x=>(x.term||'').toLocaleLowerCase().includes(query))):all.filter(n=>connected.has(n.id));
+ const shown=candidates.slice(0,50);
+ $('concept-filter-status').textContent=candidates.length?(shown.length+' of '+candidates.length+(query?' matches':' connected concepts')+(shown.length<candidates.length?' Refine the concept finder for more.':'')):'No matching concept labels or aliases. Selected concept is unchanged.';
+ for(const n of shown){
+  const btn=document.createElement('button');btn.type='button';btn.textContent=n.label;btn.dir='auto';btn.dataset.conceptId=n.id;
+  btn.setAttribute('aria-pressed',String(n.id===focusConcept.id));btn.addEventListener('click',()=>chooseConcept(n.id,'list'));list.append(btn);
+ }
+}
 function chooseConcept(id,focusOrigin){
  if(!conceptCatalog)return;
- focusConcept=conceptCatalog.concepts.find(n=>n.id===id)||null;if(!focusConcept)return;
- const n=focusConcept;
- $('concept-detail').textContent='Selected provisional concept: '+n.label+' — '+(n.definition||'No description')+' · '+n.id+' · relations: '+(n.relations||[]).map(r=>r.predicate+' → '+r.target_id).join(', ')+' · Search input has been prepared but no query was executed.';
- $('query').value=n.label;
- $('terms').value=(n.lexicalizations||[]).filter(x=>x.term&&x.term!==n.label).slice(0,31).map(x=>x.term).join('\n');
- renderConceptMap();
- // Rendering replaces SVG groups and selector buttons. Restore the exact
- // keyboard/pointer selection target so another Tab/Enter can continue the
- // same workflow; catalog/filter programmatic updates do not steal focus.
+ const next=conceptCatalog.concepts.find(n=>n.id===id);if(!next)return;
+ if(focusConcept&&focusConcept.id!==id&&$('use-concept').checked){$('use-concept').checked=false;resetConceptConsent();}
+ focusConcept=next;
+ for(const id of ['concept-prepare','concept-add-expansion','concept-add-include','concept-add-exclude'])$(id).disabled=false;
+ $('concept-detail').textContent='Selected: '+next.label;
+ $('concept-definition').textContent=next.definition||'No description';
+ $('projection-identifiers').textContent='Snapshot: '+conceptCatalog.snapshot_id+' · Digest: '+conceptCatalog.digest+' · Selected concept ID: '+next.id;
+ renderConceptText();renderConceptMap();renderConceptList();
+ // Restore focus only for an explicitly activated control, not a catalog load.
  if(focusOrigin==='graph'){
-  Array.from($('concept-graph').querySelectorAll('.graph-node'))
-   .find(el=>el.getAttribute('data-id')===id)?.focus();
+  Array.from($('concept-graph').querySelectorAll('.graph-node')).find(el=>el.getAttribute('data-id')===id)?.focus();
  }else if(focusOrigin==='list'){
-  Array.from($('concept-list').querySelectorAll('button'))
-   .find(el=>el.dataset.conceptId===id)?.focus();
+  Array.from($('concept-list').querySelectorAll('button')).find(el=>el.dataset.conceptId===id)?.focus();
  }
 }
 function renderConceptMap(){
- const graph=$('concept-graph'),list=$('concept-list');graph.replaceChildren();list.replaceChildren();
+ const graph=$('concept-graph');graph.replaceChildren();
  if(!conceptCatalog||!focusConcept)return;
  const all=conceptCatalog.concepts;
  const related=new Set([focusConcept.id]);
  for(const e of focusConcept.relations||[])related.add(e.target_id);
  for(const n of all){if((n.relations||[]).some(e=>e.target_id===focusConcept.id))related.add(n.id)}
- const nodes=all.filter(n=>related.has(n.id)).slice(0,17),position=new Map();
+ const visible=new Set([focusConcept.id,...all.filter(n=>n.id!==focusConcept.id&&related.has(n.id)).slice(0,16).map(n=>n.id)]);
+ const nodes=all.filter(n=>visible.has(n.id)),position=new Map();
+ graph.setAttribute('data-sparse',String(nodes.length<=3));
+ graph.setAttribute('viewBox',nodes.length<=3?'150 0 400 350':'0 0 700 350');
  const others=nodes.filter(n=>n.id!==focusConcept.id);
  position.set(focusConcept.id,{x:350,y:175});
  others.forEach((n,i)=>{const a=2*Math.PI*i/Math.max(1,others.length)-Math.PI/2;position.set(n.id,{x:350+250*Math.cos(a),y:175+125*Math.sin(a)})});
  for(const n of nodes){for(const rel of n.relations||[]){if(!position.has(rel.target_id))continue;const a=position.get(n.id),b=position.get(rel.target_id);
- const line=svgElem('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,class:'graph-link','stroke-width':2});graph.append(line)}}
+ const line=svgElem('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,class:'graph-link','stroke-width':2});
+ const title=svgElem('title',{});title.textContent=rel.predicate;line.append(title);graph.append(line)}}
  for(const n of nodes){const p=position.get(n.id);const group=svgElem('g',{tabindex:'0',role:'button','aria-label':'Explore '+n.label,class:'graph-node','data-id':n.id,'aria-pressed':String(n.id===focusConcept.id)});
  const circle=svgElem('circle',{cx:p.x,cy:p.y,r:n.id===focusConcept.id?51:40,class:'graph-node-shape'});
  const label=svgElem('text',{x:p.x,y:p.y+4,'text-anchor':'middle',class:'graph-node-label'});
  label.textContent=n.label.length>16?n.label.slice(0,14)+'…':n.label;group.append(circle,label);
  group.addEventListener('click',()=>chooseConcept(n.id,'graph'));group.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();chooseConcept(n.id,'graph')}});
- graph.append(group);
- const btn=document.createElement('button');btn.type='button';btn.textContent=n.label;btn.dataset.conceptId=n.id;btn.setAttribute('aria-pressed',String(n.id===focusConcept.id));btn.addEventListener('click',()=>chooseConcept(n.id,'list'));list.append(btn);}
+ graph.append(group);}
 }
 async function loadCatalog(){
  try{const r=await fetch('/api/v1/concepts');const data=await r.json();if(!r.ok)throw Error(data.error||'projection unavailable');
  conceptCatalog=data;
- $('graph-status').textContent='Preview only · Snapshot: '+data.snapshot_id+' · Digest: '+data.digest.slice(0,22)+'… · Not verified CPE authority';
- const first=data.concepts[0];if(first)chooseConcept(first.id);else $('graph-status').textContent+=' · No concepts';
- }catch(e){ $('graph-status').textContent='No pinned concept graph available: '+e.message; }
+ $('graph-status').textContent='Preview only — not verified CPE authority.';
+ $('projection-identifiers').textContent='Snapshot: '+data.snapshot_id+' · Digest: '+data.digest;
+ const first=data.concepts[0];if(first)chooseConcept(first.id,'initial');else {$('graph-status').textContent+=' · No concepts';$('concept-filter-status').textContent='No concepts available.';}
+ }catch(e){ $('graph-status').textContent='No pinned concept graph available: '+e.message;$('concept-filter-status').textContent='Concept finder unavailable.'; }
 }
 $('concept-filter').addEventListener('input',()=>{
  if(!conceptCatalog)return;
- const q=$('concept-filter').value.toLocaleLowerCase();
- const match=conceptCatalog.concepts.find(n=>n.label.toLocaleLowerCase().includes(q)||(n.lexicalizations||[]).some(x=>x.term.toLocaleLowerCase().includes(q)));
- if(match)chooseConcept(match.id);
+ renderConceptList();
 });
 function buildSweepRequest(){
- const langs=$('sweep-languages').value.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
- return {query:$('query').value.trim(),concept_ids:($('use-concept').checked&&focusConcept)?[focusConcept.id]:[],
- languages:langs,max_bitmagnet_queries:Number($('sweep-local-budget').value),max_searxng_queries:Number($('sweep-external-budget').value),
- include_searxng:$('sweep-web').checked,external_consent:$('sweep-consent').checked,
- filters:{languages:$('languages').value.split(',').map(x=>x.trim()).filter(Boolean),content_types:$('media').value?[$('media').value]:[]}};
+ const list=id=>$(id).value.split(',').map(value=>value.trim()).filter(Boolean);
+ const filters={languages:list('languages'),content_types:$('media').value?[$('media').value]:[],genres:list('sweep-genre')};
+ if($('minseeders').value!=='')filters.min_seeders=Number($('minseeders').value);
+ if($('minleechers').value!=='')filters.min_leechers=Number($('minleechers').value);
+ const include=list('sweep-include-concepts'),exclude=list('sweep-exclude-concepts');
+ const metadata=$('sweep-metadata-term').value.trim();
+ const inspect=$('sweep-inspect-files').checked;
+ const sort=$('sort').value;
+ return {query:$('query').value.trim(),concept_ids:selectedExpansionIDs(),
+ languages:list('sweep-languages').map(value=>value.toLowerCase()),
+ max_bitmagnet_queries:Number($('sweep-local-budget').value),max_searxng_queries:Number($('sweep-external-budget').value),
+ include_searxng:$('sweep-web').checked,external_consent:$('sweep-consent').checked,filters,
+ sort:inspect&&sort==='info_hash'?undefined:sort,group_by:$('group').value,
+ concept_view:include.length||exclude.length?{include,exclude}:undefined,
+ metadata_terms:metadata?[{kind:$('sweep-metadata-kind').value,term:metadata}]:undefined,
+ file_inspection:inspect?{max_torrents:Number($('sweep-file-limit').value)}:undefined};
+}
+function renderSweepFiles(inspection, rows, bitmagnet, plan, executionCoverage){
+ const output=$('sweep-file-evidence');if(!output)return;
+ output.replaceChildren();
+ const receipts=executionCoverage?.queries;
+ const outcomes=Array.isArray(receipts)?receipts.map(row=>{
+  const query=(row.source==='bitmagnet'?plan?.bitmagnet_queries:plan?.searxng_queries)?.[row.query_index];
+  const acceptedLabel=row.result_state==='empty'?'Zero rows':row.returned+' eligible rows';
+  const scopes=[];
+  if(row.result_state==='capped')scopes.push('bounded cap');
+  if(row.result_state==='filtered')scopes.push('filtered records');
+  if(row.result_state==='pagination_unknown'||(row.source==='bitmagnet'&&row.status==='accepted'&&row.has_next_page==null&&row.result_state!=='empty'))scopes.push('pagination unknown');
+  const scope=scopes.length?' ('+scopes.join('; ')+')':'';
+  const rejected=row.rejected_records>0?' · '+row.rejected_records+' rejected of '+row.response_records+' response records':'';
+  const unexamined=row.unexamined_records>0?' · '+row.unexamined_records+' unexamined response records':'';
+  const outcome=row.status==='accepted'?acceptedLabel+scope+rejected+unexamined:
+   row.status==='not_reached'?'Not reached':row.status==='not_started'?'Not started':row.status==='failed'?'Query failed':'Outcome unknown';
+  return [(row.source==='bitmagnet'?'Bitmagnet':'SearXNG')+' · '+(query?.term||'query '+(row.query_index+1)),outcome];
+ }):[
+  ...(bitmagnet?.coverage||[]).map(row=>[row.term,row.returned===0?'Zero rows':row.returned+' returned rows']),
+  ...(bitmagnet?.term_failures||[]).map(row=>[row.term,'Query failed or canceled'])
+ ];
+ if(outcomes.length){
+  const list=document.createElement('ul');
+  list.setAttribute('aria-label',Array.isArray(receipts)?'Sweep query outcomes':'Bitmagnet query outcomes');
+  for(const [term,outcome] of outcomes){
+   const item=document.createElement('li');
+   item.textContent=term+' · '+outcome;
+   list.append(item);
+  }
+  output.append(list);
+ }
+ if(!inspection)return;
+ const summary=document.createElement('p');
+ summary.textContent='File inspection: '+(executionCoverage?.files?.state||inspection.state)
+  +' · '+inspection.torrents.length+' displayed torrents · '+inspection.omitted_torrents+' beyond the inspection budget';
+ output.append(summary);
+ if(inspection.capture_summary){
+  const capture=document.createElement('p'), original=inspection.capture_summary;
+  capture.textContent='Original capture: '+original.inspected_torrents+' inspected · '+original.omitted_torrents+' omitted · '+original.state+'; counts below describe the displayed view.';
+  output.append(capture);
+ }
+ if(inspection.omitted_torrents>0&&plan?.file_inspection?.max_torrents<3){
+  const stage=document.createElement('button');
+  stage.type='button';
+  stage.textContent='Stage inspection of up to 3 packages';
+  stage.addEventListener('click',()=>{
+   $('sweep-inspect-files').checked=true;
+   $('sweep-file-limit').value='3';
+   setPanelStatus('sweep-status','Inspection budget set to 3 packages. Execute the sweep to inspect again.','ready');
+  });
+  output.append(stage);
+ }
+ if(inspection.format_coverage){
+  const formatCoverage=document.createElement('p'), counts=inspection.format_coverage;
+  formatCoverage.textContent='Expected file extension in sampled packages: '+counts.observed_in_sample
+   +' observed · '+counts.not_observed_in_sample+' not observed · '+counts.unknown+' unknown'
+   +(counts.observed_with_literal_filename==null?'':' · '+counts.observed_with_literal_filename+' with a literal filename match')
+   +(counts.observed_with_normalized_filename==null?'':' · '+counts.observed_with_normalized_filename+' with a normalized filename match');
+  output.append(formatCoverage);
+ }
+ const titles=new Map((rows||[]).map(row=>[row.info_hash,row.title]));
+ for(const torrent of inspection.torrents){
+  const heading=document.createElement('h3');
+  heading.textContent=(titles.get(torrent.info_hash)||torrent.info_hash)+' · '
+   +(torrent.seeders==null?'seeder count unknown':torrent.seeders+' observed seeders');
+  output.append(heading);
+  if(torrent.expected_format&&torrent.expected_format!=='unknown'){
+   const format=document.createElement('p');
+   format.textContent=torrent.expected_format==='observed_in_sample'?
+    'Expected extension observed in sampled files.':'Expected extension not observed in sampled files.';
+   output.append(format);
+  }
+  const files=torrent.files.filter(file=>file.descriptor_kind||file.matched_query_indexes?.length
+   ||file.matched_text_indexes?.length||file.matched_concept_ids?.length);
+  if(files.length){
+   const list=document.createElement('ul');
+   for(const file of files){
+    const item=document.createElement('li');
+    item.textContent=file.path+' · '+(file.descriptor_kind||'metadata match').replaceAll('_',' ')+' · '+file.size+' bytes';
+    list.append(item);
+   }
+   output.append(list);
+  }
+  if(!files.length||torrent.state!=='complete'||torrent.has_more){
+   const note=document.createElement('p');
+   note.textContent=torrent.state!=='complete'?'File list incomplete or unavailable.':
+    (torrent.has_more?'File list reached the inspection limit.':
+     (torrent.files.length===0?'The returned package has an empty file list.':'No descriptor or matching path observed in this list.'));
+   output.append(note);
+  }
+ }
 }
 async function sweepAction(execute){
  const token=++sweepToken,displayToken=++sweepDisplayToken;
  const status=$('sweep-status'),details=$('sweep-details'),btn=$('sweep-run'),preview=$('sweep-plan');
  let clientDeadline;
- btn.disabled=true;preview.disabled=true;details.textContent='';
+ btn.disabled=true;preview.disabled=true;details.textContent='';renderSweepFiles(null);
  try{
   const req=buildSweepRequest();
   if(req.include_searxng&&!req.external_consent)throw Error('External multilingual sweep requires a separate consent checkbox.');
-  status.textContent=execute?'Executing permitted bounded sweep…':'Preparing bounded sweep plan…';status.setAttribute?.('data-ui-state','busy');
+  setPanelStatus('sweep-status',execute?'Executing permitted bounded sweep…':'Preparing bounded sweep plan…','busy');
   const path=execute?'/api/v1/sweeps/execute':'/api/v1/sweeps/plan';
   const controller=new AbortController();
   clientDeadline=setTimeout(()=>controller.abort(),80000);
   const res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(req),signal:controller.signal});
   const data=await res.json();if(token!==sweepToken||displayToken!==sweepDisplayToken)return;if(!res.ok)throw Error(data.error||'sweep request refused');
-  status.textContent=execute?'Sweep state: '+data.state+' · local read-only and candidate evidence only':'Plan ready; '+data.bitmagnet_queries.length+' Bitmagnet / '+data.searxng_queries.length+' SearXNG queries';status.setAttribute?.('data-ui-state','ready');
+  if(execute){
+   const planned=data.plan?.bitmagnet_queries?.length||0;
+   const coverage=data.bitmagnet?.coverage||[];
+   const completed=coverage.length;
+   const empty=coverage.filter(query=>query.returned===0).length;
+   const failed=data.bitmagnet?.term_failures?.length||0;
+   const receipt=data.execution_coverage;
+   status.textContent=receipt?
+    'Sweep state: '+data.state+' · '+receipt.accepted_queries+'/'+receipt.planned_queries+' queries accepted · '+receipt.empty_queries+' with zero rows · '+receipt.capped_queries+' capped · '+receipt.failed_queries+' failed · '+(receipt.not_started_queries+receipt.not_reached_queries)+' not started/reached · '+receipt.unknown_queries+' unknown'+(receipt.files?' · files: '+receipt.files.state:''):
+    'Sweep state: '+data.state+' · '+completed+'/'+planned+' Bitmagnet queries completed · '+empty+' with zero rows · '+failed+' failed or canceled';
+  }else{
+   status.textContent='Plan ready; '+data.bitmagnet_queries.length+' Bitmagnet / '+data.searxng_queries.length+' SearXNG queries';
+  }
+  status.setAttribute?.('data-ui-state',execute?(data.state==='failed'?'error':data.state==='partial'?'blocked':'ready'):'ready');announcePanel(status.textContent);
   details.textContent=JSON.stringify(data,null,2);
- }catch(e){if(token===sweepToken&&displayToken===sweepDisplayToken){status.textContent='Sweep blocked, canceled, or failed: '+e.message+'; no absence conclusion or automatic retry.';status.setAttribute?.('data-ui-state','error');}}
+  if(execute)renderSweepFiles(data.file_inspection,data.bitmagnet?.results,data.bitmagnet,data.plan,data.execution_coverage);
+ }catch(e){if(token===sweepToken&&displayToken===sweepDisplayToken){setPanelStatus('sweep-status','Sweep blocked, canceled, or failed: '+e.message+'; no absence conclusion or automatic retry.','error');}}
  finally{clearTimeout(clientDeadline);if(token===sweepToken){btn.disabled=false;preview.disabled=false}}
 }
 $('sweep-plan').addEventListener('click',()=>sweepAction(false));
 $('sweep-run').addEventListener('click',()=>sweepAction(true));
 $('sweep-limits').addEventListener('click',async()=>{
  const token=++limitsToken,displayToken=++sweepDisplayToken;
- $('sweep-status').textContent='Reading local sweep limits…';$('sweep-status').setAttribute?.('data-ui-state','busy');
+ setPanelStatus('sweep-status','Reading local sweep limits…','busy');
  try{
   const res=await fetch('/api/v1/sweeps/limits');const data=await res.json();if(token!==limitsToken||displayToken!==sweepDisplayToken)return;
   if(!res.ok)throw Error(data.error||'limits unavailable');
   $('sweep-status').textContent='SearXNG JSON budget: '+data.remaining_searxng_json_requests+'/'+data.max_searxng_json_requests_per_hour+' remaining in current local window · cooldown: '+data.searxng_cooldown_seconds+'s · sweep deadline: '+data.sweep_deadline_seconds+'s · caller wait: '+data.client_timeout_seconds+'s · active sweep cap: '+data.max_concurrent_sweeps+' · external sweep admitted: '+String(data.searxng_sweep_admitted);
-  $('sweep-status').setAttribute?.('data-ui-state','ready');
+  $('sweep-status').setAttribute?.('data-ui-state','ready');announcePanel($('sweep-status').textContent);
   $('sweep-details').textContent=JSON.stringify(data,null,2);
- }catch(e){if(token===limitsToken&&displayToken===sweepDisplayToken){$('sweep-status').textContent='Local provider limit status unavailable: '+e.message;$('sweep-status').setAttribute?.('data-ui-state','error');}}
+ }catch(e){if(token===limitsToken&&displayToken===sweepDisplayToken){$('sweep-status').textContent='Local provider limit status unavailable: '+e.message;$('sweep-status').setAttribute?.('data-ui-state','error');announcePanel($('sweep-status').textContent);}}
 });
 
+$('edit-search').addEventListener('click',event=>{event.preventDefault();const query=$('query');query.focus({preventScroll:true});$('search').scrollIntoView({block:'start',behavior:'instant'});});
+// This presentation-only selector never re-executes a query or mutates evidence.
+document.querySelectorAll('input[name="result-track"]').forEach(input=>{
+ input.addEventListener('change',()=>{
+  if(!input.checked)return;
+  document.querySelectorAll('[data-result-track]').forEach(panel=>{
+   panel.hidden=input.value!=='all'&&panel.dataset.resultTrack!==input.value;
+  });
+ });
+});
+// Restore all groups on each explicit submission, before asynchronous execution.
+$('q').addEventListener('submit',()=>{
+ const all=document.querySelector('input[name="result-track"][value="all"]');
+ if(all){all.checked=true;document.querySelectorAll('[data-result-track]').forEach(panel=>panel.hidden=false);}
+});
+// A view is presentation only. Keep the same DOM, pending query, evidence and API.
+const workspaceRoutes={'#top':'search','#search':'search','#results':'search','#concepts':'explore','#observations':'inspect','#external-evidence':'inspect','#facets':'inspect','#sweep':'research','#technical-evidence':'developer','#all-tools':'all'};
+const workspaceAnchors={search:'#search',explore:'#concepts',inspect:'#observations',research:'#sweep',developer:'#technical-evidence'};
+function renderWorkspace(hash,focus=false){
+ const ws=workspaceRoutes[hash]||'search';
+ document.documentElement.dataset.workspace=ws;
+ document.querySelectorAll('main > [data-workspace]').forEach(node=>{node.hidden=ws!=='all'&&node.dataset.workspace!==ws;});
+ const primary=hash==='#results'?'#results':workspaceAnchors[ws];
+ document.querySelectorAll('.primary-nav [data-route]').forEach(a=>{
+  if(a.getAttribute('href')===primary)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+ });
+ if(ws==='all')$('all-tools').setAttribute('aria-current','page');else $('all-tools').removeAttribute('aria-current');
+ if(ws==='research'||ws==='all')$('research-query').textContent=$('query').value?'Query: '+$('query').value:'No search phrase prepared.';
+ if(focus){
+  const target=$(hash.slice(1))||$(workspaceAnchors[ws]?.slice(1))||$('main-content');
+  const heading=hash==='#search'?$('query'):(target.querySelector('h2,h1')||target);
+  if(!heading.hasAttribute('tabindex'))heading.setAttribute('tabindex','-1');
+  heading.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:'instant'});
+ }
+}
+function navigateWorkspace(hash,focus=true){
+ if(!Object.hasOwn(workspaceRoutes,hash))return;
+ if(location.hash!==hash)history.pushState(null,'',hash);
+ renderWorkspace(hash,focus);
+}
+document.querySelectorAll('[data-route],.product-brand').forEach(a=>a.addEventListener('click',event=>{
+ if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+ const hash=a.getAttribute('href');if(!Object.hasOwn(workspaceRoutes,hash))return;
+ event.preventDefault();navigateWorkspace(hash);
+}));
+window.addEventListener('hashchange',()=>{if(Object.hasOwn(workspaceRoutes,location.hash)||!location.hash)renderWorkspace(location.hash||'#search',true);});
+window.addEventListener('popstate',()=>{if(Object.hasOwn(workspaceRoutes,location.hash)||!location.hash)renderWorkspace(location.hash||'#search',false);});
+$('query').addEventListener('input',()=>{$('research-query').textContent=$('query').value?'Query: '+$('query').value:'No search phrase prepared.';});
+renderWorkspace(Object.hasOwn(workspaceRoutes,location.hash)?location.hash:'#search');
 // Example phrases fill the search field without silently executing a query.
 document.querySelectorAll('.example-query').forEach(button=>{
  button.addEventListener('click',()=>{const query=$('query');query.value=button.dataset.query||'';query.focus();});
