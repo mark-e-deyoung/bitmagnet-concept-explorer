@@ -116,14 +116,21 @@ fi
 # infohash and size is deliberately fabricated as an isolated test identifier.
 CATALOG_URL="https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv.gz"
 CATALOG_MIRROR="https://dev.gutenberg.org/cache/epub/feeds/pg_catalog.csv.gz"
-if curl -fsSL --retry 1 --connect-timeout 12 --max-time 180 --max-filesize 15000000 \
-  "$CATALOG_URL" -o "$OUT/pg_catalog.csv.gz"; then
+# Bound wall time across transfers and Retry-After delays so fallback and
+# diagnostics can finish even when the origin requests a long retry delay.
+fetch_catalog() {
+  timeout --kill-after=5s 60s curl -fsSL --retry 1 --connect-timeout 12 --max-time 45 \
+    --max-filesize 15000000 "$1" -o "$OUT/pg_catalog.csv.gz"
+}
+if fetch_catalog "$CATALOG_URL"; then
   echo "PUBLIC-GUTENBERG-CATALOG: official bulk metadata acquired from $CATALOG_URL"
 else
-  echo "::warning::Official Gutenberg bulk catalog origin unavailable; trying one official dev mirror"
+  echo "::warning::Official Gutenberg bulk catalog origin unavailable within the download budget; trying one official dev mirror"
   rm -f "$OUT/pg_catalog.csv.gz"
-  curl -fsSL --retry 1 --connect-timeout 12 --max-time 180 --max-filesize 15000000 \
-    "$CATALOG_MIRROR" -o "$OUT/pg_catalog.csv.gz"
+  if ! fetch_catalog "$CATALOG_MIRROR"; then
+    echo "::error::Public Gutenberg catalog unavailable from both official endpoints within the download budgets"
+    exit 1
+  fi
   echo "PUBLIC-GUTENBERG-CATALOG: official bulk metadata acquired from $CATALOG_MIRROR"
 fi
 
@@ -356,7 +363,7 @@ fi
 echo "PUBLIC-CPE: real Bitmagnet indexed official bulk eBook #62; Barsoom source-candidate expansion retrieved matching catalog anchor, authority remains research-only"
 
 # Native, real indexed torrent identity: prove that the actual Bitmagnet
-# GraphQL→Explorer FTS returns a true publisher torrent infohash. Do not use
+# GraphQLâ†’Explorer FTS returns a true publisher torrent infohash. Do not use
 # the Gutenberg catalog's deliberately synthetic identifiers for this check.
 UBUNTU_HASH="$(jq -r '[.entries[] | select(.source == "ubuntu:official")][0].infohash' "$RDTE_DIR/manifest.json")"
 if [[ -z "$UBUNTU_HASH" || "$UBUNTU_HASH" == "null" ]]; then
