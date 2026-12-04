@@ -338,6 +338,16 @@ html[data-workspace=search] #results{margin-top:1rem}
 .research-context{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}.research-context p{margin:0;overflow-wrap:anywhere}.research-context a,.site-footer a{min-height:44px;display:inline-flex;align-items:center}
 @media(max-width:680px){.site-nav{align-items:flex-start}.nav-cluster{width:100%}.primary-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:.3rem}.primary-nav a{padding:.3rem .4rem;justify-content:center;white-space:normal;min-width:0;overflow-wrap:anywhere;font-size:.83rem}.nav-icon{width:1rem;height:1rem}.hero{padding-block:.35rem .25rem}.site-nav{gap:.45rem}.nav-cluster{gap:.4rem}.product-brand small{display:none}.record-facts{gap:.3rem}.item strong{font-size:1rem}}
 @media(forced-colors:active){.primary-nav a[aria-current="page"]{border:2px solid Highlight}.scope-tag,.record-facts>div,.relation-row{border:1px solid CanvasText}#mode::before{display:none}}
+
+/* R6 visual-critic follow-up: relationship pivots before secondary evidence. */
+#concepts .section-space{margin-top:0}#concepts #concept-detail{font-weight:650;font-size:.95rem;margin:.5rem 0}
+#concepts #graph-status{margin:.35rem 0;font-size:.83rem;padding:.4rem .55rem}
+#concepts label[for="concept-filter"]{margin:.5rem 0 .25rem}
+#concepts #concept-filter-status{margin:.35rem 0;color:var(--subtle);font-size:.85rem}
+#concepts .prepare-concept{margin:.45rem 0 .65rem}
+#concepts .prepare-concept small{font-size:.8rem}
+#concepts #concept-relations h4,#concepts #concept-lexemes h4{margin:.65rem 0 .35rem;font-size:.9rem}
+#concepts #concept-relations ul,#concepts #concept-lexemes ul{margin:.3rem 0}
 </style></head><body>
 <a class="skip-link" href="#main-content">Skip to main content</a>
 <header class="site-header">
@@ -398,13 +408,13 @@ html[data-workspace=search] #results{margin-top:1rem}
 <section class="panel" aria-labelledby="concept-title" data-result-track="concept"><h3 id="concept-title">Expanded-only matches</h3><div id="concept">Not searched</div></section>
 </div></section>
 <section class="panel section-space" id="external-evidence" data-workspace="inspect"><h2>Web results <span class="scope-tag">External</span></h2><div id="external">Not requested.</div></section>
-<section id="concepts" data-workspace="explore" class="panel section-space" aria-labelledby="concept-heading"><h2 id="concept-heading">Explore related concepts</h2><p id="graph-status" class="note" role="status">Checking configured concept projection…</p><details class="projection-meta" id="projection-provenance"><summary>Projection provenance and identifiers</summary><p id="projection-identifiers">No snapshot loaded.</p></details>
+<section id="concepts" data-workspace="explore" class="panel section-space" aria-labelledby="concept-heading"><h2 id="concept-heading">Explore related concepts</h2><p id="graph-status" class="note" role="status">Checking configured concept projection…</p>
 <label for="concept-filter">Find a concept</label><input id="concept-filter" dir="auto" placeholder="Search concept labels and aliases" aria-describedby="concept-filter-status">
 <p id="concept-filter-status" role="status">Waiting for the catalog.</p>
-<h3>Concepts</h3><div id="concept-list" class="concept-buttons" role="group" aria-label="Accessible concept selector"></div>
-<h3>Selected concept</h3><p id="concept-detail" role="status" aria-atomic="true"></p>
-<div class="prepare-concept"><button type="button" id="concept-prepare" disabled aria-describedby="prepare-hint">Prepare search from selected concept</button><small id="prepare-hint">Replaces the pending phrase and terms. Runs only when submitted.</small></div>
-<div id="concept-lexemes"></div><div id="concept-relations"></div>
+<h3 class="sr-only">Concepts</h3><div id="concept-list" class="concept-buttons" role="group" aria-label="Accessible concept selector"></div>
+<p id="concept-detail" role="status" aria-atomic="true"></p>
+<div class="prepare-concept"><button type="button" id="concept-prepare" disabled aria-label="Prepare search from selected concept" aria-describedby="prepare-hint">Prepare search</button><small id="prepare-hint">Replaces draft; submit to run.</small></div>
+<div id="concept-relations"></div><div id="concept-lexemes"></div><details class="projection-meta" id="projection-provenance"><summary>Concept definition &amp; provenance</summary><p id="concept-definition"></p><p id="projection-identifiers">No snapshot loaded.</p></details>
 <p><label><input type="checkbox" id="use-concept" style="width:auto"> Include the selected concept's pinned preview lexicalizations in the next query (explicit opt-in)</label></p>
 <div aria-label="Concept branch actions">
  <label><input id="concept-descendants" type="checkbox" style="width:auto"> Include narrower descendants</label>
@@ -472,13 +482,14 @@ function displayItems(id,items){
   datum('Languages',(x.languages||[]).join(', ')||'Unknown');
   datum('Seeders',x.seeders??'Unknown');
   datum('Leechers',x.leechers??'Unknown');
-  datum('Adult source flag',x.adult_metadata==null?'Unknown':String(x.adult_metadata)+' (not a suitability verdict)');
+  datum('Adult flag',x.adult_metadata==null?'Unknown':String(x.adult_metadata));
   article.append(details);
   const disclosure=document.createElement('details');disclosure.className='record-details';
   const summary=document.createElement('summary');summary.textContent='Match details';summary.setAttribute('aria-label','Match details for '+(x.title||'result'));disclosure.append(summary);
   const reason=document.createElement('p');reason.className='match-reason';
   reason.textContent='Matched query terms: '+((x.matched_queries||[]).join(', ')||'not supplied');
   disclosure.append(reason);
+  const flagNote=document.createElement('p');flagNote.className='muted';flagNote.textContent='Adult flag is source metadata, not a suitability verdict.';disclosure.append(flagNote);
   const hash=typeof x.info_hash==='string'?x.info_hash:'';
   if(/^[a-f0-9]{40}$/i.test(hash)){
    const row=document.createElement('div');row.className='hash-row';
@@ -529,8 +540,8 @@ $('q').addEventListener('submit',async event=>{
  if($('minleechers').value!=='')filters.min_leechers=Number($('minleechers').value);
  const body={query:$('query').value,expansions,filters,sort:$('sort').value,group_by:$('group').value==='concept'?'none':$('group').value,include_web:$('web').checked,concept_ids:selectedExpansionIDs()};
  const scope=$('request-context');scope.hidden=false;
- const active=[filters.languages.length?'Languages: '+filters.languages.join(', '):'',filters.content_types.length?'Media: '+filters.content_types.join(', '):'',filters.min_seeders!==undefined?'Min seeders: '+filters.min_seeders:'',filters.min_leechers!==undefined?'Min leechers: '+filters.min_leechers:'',filters.adult_metadata?'Adult flag: '+filters.adult_metadata:'',expansions.length?'Expansion terms: '+expansions.length:'',body.concept_ids?.length?'Concept IDs: '+body.concept_ids.length:''].filter(Boolean);
- scope.textContent='Submitted: '+body.query+' · '+(body.include_web?'Local + external requested':'Local only')+' · '+(active.length?active.join(' · '):'No additional filters');
+ const active=[filters.languages.length?'Languages: '+filters.languages.join(', '):'',filters.content_types.length?'Media: '+filters.content_types.join(', '):'',filters.min_seeders!==undefined?'Min seeders: '+filters.min_seeders:'',filters.min_leechers!==undefined?'Min leechers: '+filters.min_leechers:'',filters.adult_metadata&&filters.adult_metadata!=='any'?'Adult flag: '+filters.adult_metadata:'',expansions.length?'Expansion terms: '+expansions.length:'',body.concept_ids?.length?'Concept IDs: '+body.concept_ids.length:''].filter(Boolean);
+ scope.textContent='Submitted: '+body.query+' · '+(body.include_web?'Local + external requested':'Local only')+(active.length?' · '+active.join(' · '):'');
  $('submit').disabled=true;$('query-announcement').textContent='';$('status').textContent='Processing bounded request…';$('status').setAttribute?.('data-ui-state','busy');
  // Move once, on explicit submission, not on asynchronous response or filter edits.
  const heading=$('results-heading');heading.focus({preventScroll:true});heading.scrollIntoView({block:'start',behavior:'instant'});
@@ -780,7 +791,7 @@ function renderConceptList(){
  for(const n of all)if((n.relations||[]).some(e=>e.target_id===focusConcept.id))connected.add(n.id);
  const candidates=query?all.filter(n=>n.label.toLocaleLowerCase().includes(query)||(n.lexicalizations||[]).some(x=>(x.term||'').toLocaleLowerCase().includes(query))):all.filter(n=>connected.has(n.id));
  const shown=candidates.slice(0,50);
- $('concept-filter-status').textContent=candidates.length?('Showing '+shown.length+' of '+candidates.length+(query?' matching concepts.':' connected concepts.')+(shown.length<candidates.length?' Refine the concept finder for more.':'')):'No matching concept labels or aliases. Selected concept is unchanged.';
+ $('concept-filter-status').textContent=candidates.length?(shown.length+' of '+candidates.length+(query?' matches':' connected concepts')+(shown.length<candidates.length?' Refine the concept finder for more.':'')):'No matching concept labels or aliases. Selected concept is unchanged.';
  for(const n of shown){
   const btn=document.createElement('button');btn.type='button';btn.textContent=n.label;btn.dir='auto';btn.dataset.conceptId=n.id;
   btn.setAttribute('aria-pressed',String(n.id===focusConcept.id));btn.addEventListener('click',()=>chooseConcept(n.id,'list'));list.append(btn);
@@ -792,7 +803,8 @@ function chooseConcept(id,focusOrigin){
  if(focusConcept&&focusConcept.id!==id&&$('use-concept').checked){$('use-concept').checked=false;resetConceptConsent();}
  focusConcept=next;
  for(const id of ['concept-prepare','concept-add-expansion','concept-add-include','concept-add-exclude'])$(id).disabled=false;
- $('concept-detail').textContent='Selected provisional concept: '+next.label+' — '+(next.definition||'No description')+'. Pending search unchanged.';
+ $('concept-detail').textContent='Selected: '+next.label;
+ $('concept-definition').textContent=next.definition||'No description';
  $('projection-identifiers').textContent='Snapshot: '+conceptCatalog.snapshot_id+' · Digest: '+conceptCatalog.digest+' · Selected concept ID: '+next.id;
  renderConceptText();renderConceptMap();renderConceptList();
  // Restore focus only for an explicitly activated control, not a catalog load.

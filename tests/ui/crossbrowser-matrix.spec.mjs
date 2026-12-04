@@ -227,7 +227,7 @@ test('concept filter input, inclusion checkbox opt-in, and keyboard node selecti
  await expect(page.locator('#concept-list button')).toHaveCount(1);
  await expect(page.locator('#query')).toHaveValue('');
  await page.locator('#concept-list button').first().click();
- await expect(page.locator('#concept-detail')).toContainText('Selected provisional concept: Edition');
+ await expect(page.locator('#concept-detail')).toHaveText('Selected: Edition');
  await expect(page.locator('#query')).toHaveValue('');
  await page.locator('#concept-prepare').click();
  await expect(page.locator('#query')).toHaveValue('Edition');
@@ -657,6 +657,7 @@ test('R6 visually discoverable task workspaces and exact evidence on demand [dis
  await expect(page.locator('#concept-list button').first()).toBeVisible();
  await expect(page.locator('.primary-nav a[href="#concepts"]')).toHaveAttribute('aria-current','page');
  await expect(page.locator('#concept-heading')).toBeFocused();
+ await expect(page.locator('#concept-relations .relation-pivot').first()).toBeInViewport();
  await page.screenshot({path:info.outputPath('r6-explore.png'),fullPage:false});
  await page.locator('#concept-relations .relation-pivot').first().click();
  await expect(page.locator('#concept-detail')).toContainText('Edition');
