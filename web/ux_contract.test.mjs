@@ -13,21 +13,26 @@ assert.equal(matchCount(beforeScript,/<footer\b/gi),1,'research-only footer');
 assert.match(beforeScript,/<a class="skip-link" href="#main-content">/);
 assert.doesNotMatch(beforeScript,/<a class="product-brand"[^>]*aria-label=/,'brand link must use its visible content as accessible name (WCAG 2.5.3)');
 assert.match(beforeScript,/<html lang="en">/);
-assert.match(beforeScript,/<form class="search-form" id="q">/);
+assert.match(beforeScript,/<form class="search-form" id="q" role="search" aria-label="Search indexed metadata">/);
 assert.match(beforeScript,/<input id="query" required maxlength="512"/);
 assert.match(beforeScript,/<details class="advanced" id="advanced-settings"><summary>/);
 assert.ok(beforeScript.indexOf('id="query"')<beforeScript.indexOf('id="advanced-settings"'),'primary search precedes advanced options');
 assert.ok(!beforeScript.includes('<details class="advanced" id="advanced-settings" open'),'advanced controls initially collapsed');
 assert.match(beforeScript,/id="results"[^>]*aria-labelledby="results-heading"/);
+assert.match(beforeScript,/id="all-tools" href="#all-tools"/);
 for(const id of ['concepts','observations','sweep','technical-evidence']) assert.ok(beforeScript.includes('id="'+id+'"'));
 assert.match(beforeScript,/id="mode" role="status"/);
-assert.match(beforeScript,/id="status" role="status" aria-live="polite"/);
+assert.match(beforeScript,/id="query-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"/);
+assert.match(beforeScript,/id="panel-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"/);
+assert.doesNotMatch(beforeScript,/id="(?:status|observed-status|observed-selection|native-facet-status|sweep-status)"[^>]*(?:role="status"|aria-live=)/);
 assert.doesNotMatch(beforeScript,/max="3 value="3"/);
 assert.match(beforeScript,/no torrent payload is downloaded/i);
 assert.match(beforeScript,/not CPE assessments or license determinations/);
 assert.match(beforeScript,/\/api\/v1\/capabilities/);
 assert.match(beforeScript,/\/api\/v1\/concepts/);
-assert.match(beforeScript,/class="hero-signal" aria-hidden="true"/);
+assert.doesNotMatch(beforeScript,/class="hero-signal" aria-hidden="true"/,"decorative hero must not crowd search");
+assert.ok(beforeScript.indexOf('id="submit"')<beforeScript.indexOf('id="advanced-settings"'),"primary action precedes optional refinements");
+assert.match(beforeScript,/id="result-view"/);
 assert.match(beforeScript,/prefers-reduced-motion:reduce/);
 assert.match(beforeScript,/forced-colors:active/);
 assert.match(beforeScript,/@media\(max-width:520px\)/);
@@ -42,7 +47,7 @@ for(const id of ['query','terms','languages','media','minseeders','minleechers',
  assert.ok(idMatches.includes(id),'missing source contract id: '+id);
  assert.ok(beforeScript.includes('for="'+id+'"'),'missing label for: '+id);
 }
-for(const anchor of ['#search','#results','#concepts','#sweep'])
+for(const anchor of ['#search','#results','#concepts','#sweep','#observations','#technical-evidence','#all-tools'])
  assert.ok(beforeScript.includes('href="'+anchor+'"'),'missing internal task navigation: '+anchor);
 
 const radios=[...beforeScript.matchAll(/<input class="theme-choice" type="radio" name="bce-theme" value="([^"]+)"[^>]*aria-label="([^"]+)"/g)];

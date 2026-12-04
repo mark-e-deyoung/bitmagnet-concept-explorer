@@ -29,13 +29,14 @@ type Expansion struct {
 	Provenance string `json:"provenance"`
 }
 type Request struct {
-	Query      string       `json:"query"`
-	Expansions []Expansion  `json:"expansions,omitempty"`
-	ConceptIDs []string     `json:"concept_ids,omitempty"`
-	Filters    QueryFilters `json:"filters,omitempty"`
-	Sort       string       `json:"sort,omitempty"`
-	GroupBy    string       `json:"group_by,omitempty"`
-	IncludeWeb bool         `json:"include_web,omitempty"`
+	localTextPhrases []string
+	Query            string       `json:"query"`
+	Expansions       []Expansion  `json:"expansions,omitempty"`
+	ConceptIDs       []string     `json:"concept_ids,omitempty"`
+	Filters          QueryFilters `json:"filters,omitempty"`
+	Sort             string       `json:"sort,omitempty"`
+	GroupBy          string       `json:"group_by,omitempty"`
+	IncludeWeb       bool         `json:"include_web,omitempty"`
 }
 type Track struct {
 	Name  string   `json:"name"`
@@ -88,9 +89,9 @@ func makePlan(q Request) (Plan, error) {
 			if node == nil {
 				return Plan{}, errors.New("selected concept not in pinned projection")
 			}
-			resolved = append(resolved, Expansion{Term: node.Label, ConceptID: node.ID, Provenance: "digest-pinned-preview:" + graph.SnapshotID})
+			resolved = append(resolved, Expansion{Term: preferredSearchForm(node.Label, node.SearchForm), ConceptID: node.ID, Provenance: "digest-pinned-preview:" + graph.SnapshotID})
 			for _, lex := range node.Lexicalizations {
-				resolved = append(resolved, Expansion{Term: lex.Term, Language: lex.Language, ConceptID: node.ID, Provenance: "digest-pinned-preview:" + graph.SnapshotID})
+				resolved = append(resolved, Expansion{Term: preferredSearchForm(lex.Term, lex.SearchForm), Language: lex.Language, ConceptID: node.ID, Provenance: "digest-pinned-preview:" + graph.SnapshotID})
 			}
 		}
 	}

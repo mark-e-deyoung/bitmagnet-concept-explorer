@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sweep evidence</title>
+<style>
+:root{color-scheme:light dark;font:100%/1.5 system-ui;background:#f2f5f4;color:#142c35}
+body{margin:0;padding:clamp(1rem,4vw,2.5rem)}
+main{max-width:49rem;margin:auto}
+h1{font-size:clamp(1.7rem,5vw,2.8rem);line-height:1.12;margin:0}
+h2{font-size:1.1rem;margin:0}
+p{margin:.4rem 0 1rem}
+.layout{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1rem}
+ul{list-style:none;padding:0;margin:.6rem 0}
+li{margin:.4rem 0}
+button{font:inherit;min-height:44px;background:#fff;color:inherit;border:1px solid #53676c;border-radius:.5rem;padding:.45rem .65rem}
+button:focus-visible{outline:3px solid #065878;outline-offset:2px}
+li button{width:100%;display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left;gap:.45rem}
+li button[aria-pressed="true"]{border:2px solid #136361;background:#e4f2ee;padding:calc(.45rem - 1px) calc(.65rem - 1px)}
+li button span:last-child{font-size:.88rem;color:#385159;text-align:right}
+section{min-width:0}
+#detail{padding:.8rem;border:1px solid #53676c;border-radius:.6rem;background:#fff;margin:.6rem 0}
+#detail p{margin:0 0 .45rem}
+#detail p:last-child{margin:0}
+#deeper{background:#005e5c;color:#fff}
+#deeper:disabled{background:#dce7e4;color:#355155}
+.note{color:#385159}
+@media(prefers-color-scheme:dark){
+ :root{background:#16282f;color:#f0f7f5}
+ button,#detail{background:#223a44}
+ li button[aria-pressed="true"]{border-color:#9bd7d1;background:#24464b}
+ li button span:last-child,.note{color:#bed5dc}
+ button:focus-visible{outline-color:#a9e3ff}
+ #deeper:disabled{background:#263c43;color:#b1c8cc}
+}
+</style>
+<main>
+<h1>Sweep evidence</h1>
+<p class="note">Synthetic comparison · 5 query outcomes</p>
+<div class="layout">
+<section aria-labelledby="outcomes-title">
+<h2 id="outcomes-title">Query outcomes</h2>
+<ul id="queries"></ul>
+</section>
+<section aria-labelledby="selected-title">
+<h2 id="selected-title">Selected query</h2>
+<div id="detail" role="status"></div>
+<button id="deeper" type="button" disabled>Inspect up to 3 packages</button>
+</section>
+</div>
+</main>
+<script>
+const queries=[
+ {name:'Publisher alias',state:'Query failed',summary:'Upstream request failed. It returned no usable search evidence.'},
+ {name:'Exact product code',state:'Zero rows',summary:'Search completed with zero rows.'},
+ {name:'Archive special',state:'Empty file list',summary:'Empty file list for the returned package.'},
+ {name:'Unresolved film',state:'Format unresolved',summary:'Expected video format absent from sampled files.',alternate:true},
+ {name:'Companion manga',state:'Format and filename',summary:'Expected extension and filename cue occurred on the same sampled file.'}
+];
+const list=document.getElementById('queries'),detail=document.getElementById('detail'),deeper=document.getElementById('deeper');
+let selected=0,expanded=false;
+const controls=queries.map((query,index)=>{
+ const item=document.createElement('li'),button=document.createElement('button');
+ const label=document.createElement('span'),state=document.createElement('span');
+ button.type='button';
+ button.setAttribute('aria-label',query.name);
+ button.setAttribute('aria-describedby','query-state-'+index);
+ label.textContent=query.name;state.textContent=query.state;state.id='query-state-'+index;
+ button.append(label,state);
+ button.addEventListener('click',()=>{selected=index;render()});
+ item.append(button);list.append(item);return button;
+});
+function render(){
+ controls.forEach((button,index)=>button.setAttribute('aria-pressed',String(index===selected)));
+ const query=queries[selected];
+ const second=query.alternate&&expanded;
+ detail.replaceChildren();
+ const heading=document.createElement('p');heading.textContent=query.name;
+ const state=document.createElement('p');state.textContent=second?'1 format and filename candidate. Edition identity remains unverified.':query.summary;
+ detail.append(heading,state);
+ if(query.alternate){
+  const count=document.createElement('p');count.textContent=second?'3 packages inspected':'1 package inspected';detail.append(count);
+ }
+ deeper.disabled=!query.alternate||expanded;
+}
+deeper.addEventListener('click',()=>{if(!queries[selected].alternate||expanded)return;expanded=true;controls[selected].lastElementChild.textContent='Format and filename';render();controls[selected].focus()});
+render();
+</script>
+</html>

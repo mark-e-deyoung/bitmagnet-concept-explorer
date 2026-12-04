@@ -29,13 +29,18 @@ async function test(mode){
   flow=await startFlow(page,{name:'Bitmagnet Concept Explorer '+mode+' localhost synthetic UX',
    ...(isDesktop?{config:desktopConfig}:{})});
   await flow.navigate(url,{stepName:'Initial read-only research UI'});
+  await page.click('.primary-nav a[href="#concepts"]');
   await page.waitForSelector('#concept-list button',{timeout:12000});
   await flow.startTimespan({stepName:'Explore concept then query and inspect source facets'});
   await page.click('#concept-list button:last-child');
+  await page.click('#concept-visual > summary');
+  await page.click('#concept-prepare');
   await page.focus('#query');
   await page.click('#submit');
   await page.waitForFunction(()=>document.querySelector('#status')?.textContent?.includes('Unique observed: 2'),
    {timeout:12000});
+  await page.click('.primary-nav a[href="#observations"]');
+  await page.click('#observed-visual > summary');
   await page.click('#native-facet-button');
   await page.waitForSelector('#native-facet-data details.facet-group',{timeout:12000});
   await page.click('#native-facet-data details.facet-group summary');
