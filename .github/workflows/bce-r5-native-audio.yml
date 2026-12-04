@@ -1,0 +1,36 @@
+name: BCE R5 native NVDA speech and actual output audio
+on:
+  push:
+    branches: [rdte/bce-native-audio-r5-20261204]
+permissions:
+  contents: read
+jobs:
+  native-audio:
+    runs-on: windows-2025
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Pinned native assistive technology and audio capture dependencies
+        run: |
+          npm install --save-dev --save-exact --ignore-scripts --no-audit --no-fund @guidepup/guidepup@0.40.0 @guidepup/playwright@0.19.1 @guidepup/setup@0.29.3
+          npx playwright install chromium
+          npx @guidepup/setup setup --ci
+          npx @guidepup/setup install nvda
+          python -m pip install SoundCard==0.4.5 numpy==2.2.3
+          python -m pip check
+          New-Item -ItemType Directory -Force build/native-at | Out-Null
+          python -m pip freeze | Set-Content build/native-at/audio-dependencies.txt
+      - name: Actual NVDA journey and independent output-loopback attempt
+        shell: pwsh
+        run: ./scripts/ux/native-audio-r5.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: bce-r5-native-audio-${{ github.run_id }}
+          path: |
+            build/native-at
+            package-lock.json
+          if-no-files-found: warn
+          retention-days: 30
