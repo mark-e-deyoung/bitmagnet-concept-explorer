@@ -71,3 +71,24 @@ func TestFiltersRejectInvalidAndJSON(t *testing.T) {
 		t.Fatalf("bad typed input %#v %v", q, err)
 	}
 }
+
+func TestNameFormatFilterAndGrouping(t *testing.T) {
+	rows := []Observation{
+		{InfoHash: "a", NameFormat: nameFormat("Example.Title-Group")},
+		{InfoHash: "b", NameFormat: nameFormat("Example_Title")},
+		{InfoHash: "c"},
+	}
+	filtered, groups := viewResults(rows, Request{
+		Filters: QueryFilters{NameSeparator: "dot"},
+		GroupBy: "name_format",
+	})
+	if len(filtered) != 1 || filtered[0].InfoHash != "a" || len(groups) != 1 ||
+		groups[0] != (ResultGroup{Key: "dot+hyphen", Count: 1}) {
+		t.Fatalf("unexpected rows or groups: %+v %+v", filtered, groups)
+	}
+	mergeObservationMetadata(&rows[0], Observation{NameFormat: "underscore"})
+	unknown, _ := viewResults(rows, Request{Filters: QueryFilters{NameSeparator: "unknown"}})
+	if len(unknown) != 2 {
+		t.Fatalf("expected conflicting and missing name formats, got %+v", unknown)
+	}
+}

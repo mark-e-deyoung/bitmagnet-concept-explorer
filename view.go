@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -14,6 +15,7 @@ type QueryFilters struct {
 	MinSeeders    *int     `json:"min_seeders,omitempty"`
 	MinLeechers   *int     `json:"min_leechers,omitempty"`
 	AdultMetadata string   `json:"adult_metadata,omitempty"`
+	NameSeparator string   `json:"name_separator,omitempty"`
 }
 
 type ResultGroup struct {
@@ -26,7 +28,38 @@ var knownMediaTypes = map[string]bool{
 	"comic": true, "audiobook": true, "game": true, "software": true, "xxx": true,
 }
 
+var nameSeparators = []struct {
+	key     string
+	pattern *regexp.Regexp
+}{
+	{"dot", regexp.MustCompile(`[\pL\pN_]\.[\pL\pN_]`)},
+	{"underscore", regexp.MustCompile(`_`)},
+	{"space", regexp.MustCompile(`[[:space:]\pZ]`)},
+	{"hyphen", regexp.MustCompile(`-`)},
+}
+
+func nameFormat(name string) string {
+	if strings.TrimSpace(name) == "" {
+		return "unknown"
+	}
+	var separators []string
+	for _, separator := range nameSeparators {
+		if separator.pattern.MatchString(name) {
+			separators = append(separators, separator.key)
+		}
+	}
+	if len(separators) == 0 {
+		return "none"
+	}
+	return strings.Join(separators, "+")
+}
+
 func validateView(q Request) error {
+	switch q.Filters.NameSeparator {
+	case "", "dot", "underscore", "space", "hyphen", "none", "unknown":
+	default:
+		return errors.New("invalid name separator")
+	}
 	if len(q.Filters.Languages) > 16 || len(q.Filters.ContentTypes) > 9 {
 		return errors.New("too many facet selections")
 	}
@@ -57,7 +90,7 @@ func validateView(q Request) error {
 		return errors.New("invalid sort")
 	}
 	switch q.GroupBy {
-	case "", "none", "media_type", "language", "adult_metadata", "track":
+	case "", "none", "media_type", "language", "adult_metadata", "track", "name_format":
 	default:
 		return errors.New("invalid grouping")
 	}
@@ -109,6 +142,12 @@ func viewResults(rows []Observation, q Request) ([]Observation, []ResultGroup) {
 		if v := q.Filters.AdultMetadata; v != "" && v != "any" && metadataAdult(r.AdultMetadata) != v {
 			continue
 		}
+		if r.NameFormat == "" {
+			r.NameFormat = "unknown"
+		}
+		if q.Filters.NameSeparator != "" && !contains(strings.Split(r.NameFormat, "+"), q.Filters.NameSeparator) {
+			continue
+		}
 		out = append(out, r)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
@@ -158,6 +197,8 @@ func viewResults(rows []Observation, q Request) ([]Observation, []ResultGroup) {
 			}
 		case "adult_metadata":
 			keys = []string{metadataAdult(r.AdultMetadata)}
+		case "name_format":
+			keys = []string{r.NameFormat}
 		case "track":
 			keys = append(keys, r.Tracks...)
 		}

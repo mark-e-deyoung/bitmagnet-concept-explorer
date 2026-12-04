@@ -27,6 +27,7 @@ const gqlSearch = `query Search($input: TorrentContentSearchQueryInput!) { torre
 type Observation struct {
 	InfoHash            string   `json:"info_hash"`
 	Title               string   `json:"title"`
+	NameFormat          string   `json:"name_format,omitempty"`
 	ContentType         string   `json:"content_type,omitempty"`
 	Seeders             *int     `json:"seeders"`
 	Leechers            *int     `json:"leechers"`
@@ -155,7 +156,7 @@ func fetchTerm(ctx context.Context, client *http.Client, ep, term string, q Requ
 		if item.Content != nil {
 			adult = item.Content.Adult
 		}
-		out = append(out, Observation{InfoHash: hash, Title: item.Title, ContentType: item.ContentType, Seeders: item.Seeders, Leechers: item.Leechers, Languages: langs, AdultMetadata: adult})
+		out = append(out, Observation{InfoHash: hash, Title: item.Title, NameFormat: nameFormat(item.Torrent.Name), ContentType: item.ContentType, Seeders: item.Seeders, Leechers: item.Leechers, Languages: langs, AdultMetadata: adult})
 	}
 	return out, parsed.Data.TorrentContent.Search.HasNextPage, nil
 }
@@ -292,6 +293,9 @@ func execute(ctx context.Context, q Request) (Execution, error) {
 // unknown representation and latches that state so a later observation cannot
 // make an arbitrary arrival-order value eligible for filtering.
 func mergeObservationMetadata(dst *Observation, src Observation) {
+	if dst.NameFormat != src.NameFormat {
+		dst.NameFormat = "unknown"
+	}
 	markConflict := func(field string) {
 		if contains(dst.ConflictingMetadata, field) {
 			return
