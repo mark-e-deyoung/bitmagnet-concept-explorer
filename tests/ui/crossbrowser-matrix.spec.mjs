@@ -5,7 +5,8 @@ import AxeBuilder from '@axe-core/playwright';
 async function open(page){
  const errors=[];
  page.on('pageerror',err=>errors.push(err.message));
- await page.goto('/',{waitUntil:'domcontentloaded'});
+ // Explicit all-tools compatibility mode covers the complete legacy control matrix.
+ await page.goto('/#all-tools',{waitUntil:'domcontentloaded'});
  await page.addStyleTag({content:'html{scroll-behavior:auto!important}'});
  await expect(page.locator('#concept-list button')).toHaveCount(2);
  await page.locator('#concept-visual > summary').click();
@@ -226,7 +227,7 @@ test('concept filter input, inclusion checkbox opt-in, and keyboard node selecti
  await expect(page.locator('#concept-list button')).toHaveCount(1);
  await expect(page.locator('#query')).toHaveValue('');
  await page.locator('#concept-list button').first().click();
- await expect(page.locator('#concept-detail')).toContainText('Selected provisional concept: Edition');
+ await expect(page.locator('#concept-detail')).toHaveText('Selected: Edition');
  await expect(page.locator('#query')).toHaveValue('');
  await page.locator('#concept-prepare').click();
  await expect(page.locator('#query')).toHaveValue('Edition');
@@ -265,6 +266,7 @@ test('infohash clipboard copy success, fallback permission handling, and soverei
  await page.locator('#submit').click();
  await expect(page.locator('#status')).toContainText('Unique observed: 2');
 
+ await page.locator('.record-details summary').first().click();
  const copyBtn=page.locator('.hash-copy').first();
  await expect(copyBtn).toBeVisible();
 
@@ -528,7 +530,7 @@ test('R2 partial and failed receipts never masquerade as successful empty search
 
 
 test('native concept journey without diagram or implicit query changes [assistive-text-route-r3]',async({page},info)=>{
- await page.setViewportSize({width:390,height:844});await page.goto('/',{waitUntil:'domcontentloaded'});
+ await page.setViewportSize({width:390,height:844});await page.goto('/#all-tools',{waitUntil:'domcontentloaded'});
  await expect(page.locator('#concept-list button')).toHaveCount(2);
  await expect(page.locator('#concept-visual')).not.toHaveAttribute('open','');
  await expect(page.locator('#observed-visual')).not.toHaveAttribute('open','');
@@ -581,7 +583,7 @@ test('native concept journey without diagram or implicit query changes [assistiv
 
 
 test('R5 primary result announcement is independent of graph latency and background resets [sonic-feedback-r5]',async({page},info)=>{
- await page.goto('/',{waitUntil:'domcontentloaded'});
+ await page.goto('/#all-tools',{waitUntil:'domcontentloaded'});
  await expect(page.locator('#submit')).toHaveText('Run read-only search');
  let releaseGraph;const held=new Promise(resolve=>releaseGraph=resolve);
  let seen=false;
@@ -623,4 +625,65 @@ test('R5 primary result announcement is independent of graph latency and backgro
   const a=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22a','wcag22aa']).analyze();
   expect(a.violations,a.violations.map(v=>v.id).join(',')).toEqual([]);
  }finally{releaseGraph();}
+});
+
+
+test('R6 visually discoverable task workspaces and exact evidence on demand [discoverable-workspaces-r6]',async({page},info)=>{
+ await page.goto('/',{waitUntil:'domcontentloaded'});
+ await expect(page.locator('#submit')).toHaveText('Run read-only search');
+ await expect(page.locator('html')).toHaveAttribute('data-workspace','search');
+ await expect(page.locator('.primary-nav a[href="#search"]')).toHaveAttribute('aria-current','page');
+ for(const id of ['concepts','observations','facets','sweep','technical-evidence'])await expect(page.locator('#'+id)).toBeHidden();
+ const post=[];page.on('request',req=>{if(req.method()==='POST')post.push(new URL(req.url()).pathname)});
+ await page.locator('#query').fill('creative work');
+ await page.screenshot({path:info.outputPath('r6-search.png'),fullPage:false});
+ await page.locator('#submit').click();
+ await expect(page.locator('#status')).toContainText('Unique observed: 2');
+ await expect(page.locator('#direct article strong').first()).toBeInViewport();
+ const detail=page.locator('#direct .record-details').first();
+ await expect(detail).not.toHaveAttribute('open','');
+ await expect(detail.locator('.hash-row')).toBeHidden();
+ await page.screenshot({path:info.outputPath('r6-results.png'),fullPage:false});
+ await detail.locator('summary').click();
+ await expect(detail.locator('.hash-row code')).toBeVisible();
+ await expect(detail.locator('.match-reason')).toContainText('Matched query terms');
+ await detail.locator('summary').click();
+ await expect(page.locator('#observed-list button')).toHaveCount(2);
+ const before=post.slice();
+ await page.locator('.primary-nav a[href="#concepts"]').click();
+ await expect(page.locator('html')).toHaveAttribute('data-workspace','explore');
+ await expect(page.locator('#search')).toBeHidden();await expect(page.locator('#results')).toBeHidden();
+ await expect(page.locator('#concepts')).toBeVisible();
+ await expect(page.locator('#concept-list button').first()).toBeVisible();
+ await expect(page.locator('.primary-nav a[href="#concepts"]')).toHaveAttribute('aria-current','page');
+ await expect(page.locator('#concept-heading')).toBeFocused();
+ await expect(page.locator('#concept-relations .relation-pivot').first()).toBeInViewport();
+ await page.screenshot({path:info.outputPath('r6-explore.png'),fullPage:false});
+ await page.locator('#concept-relations .relation-pivot').first().click();
+ await expect(page.locator('#concept-detail')).toContainText('Edition');
+ await expect(page.locator('#query')).toHaveValue('creative work');
+ await page.locator('.primary-nav a[href="#observations"]').click();
+ await expect(page.locator('#observations')).toBeVisible();await expect(page.locator('#concepts')).toBeHidden();
+ await expect(page.locator('#observed-list button')).toHaveCount(2);
+ await page.locator('.primary-nav a[href="#sweep"]').click();
+ await expect(page.locator('#research-query')).toContainText('creative work');
+ await expect(page.locator('#observations')).toBeHidden();
+ await page.locator('.primary-nav a[href="#technical-evidence"]').click();
+ await expect(page.locator('#technical-evidence')).toBeVisible();await expect(page.locator('#sweep')).toBeHidden();
+ await expect(page.locator('#details')).toContainText('track_counts');
+ await page.goBack();await expect(page.locator('#sweep')).toBeVisible();
+ await page.locator('.primary-nav a[href="#results"]').click();
+ await expect(page.locator('#direct article')).toHaveCount(1);await expect(page.locator('#query')).toHaveValue('creative work');
+ expect(post).toEqual(before);
+ await page.locator('#all-tools').click();
+ await expect(page.locator('html')).toHaveAttribute('data-workspace','all');
+ await expect(page.locator('#sweep')).toBeVisible();
+ await page.locator('.primary-nav a[href="#concepts"]').click();
+ await page.locator('#concept-prepare').click();
+ await expect(page.locator('html')).toHaveAttribute('data-workspace','search');await expect(page.locator('#query')).toBeFocused();
+ expect(post).toEqual(before);
+ await page.setViewportSize({width:320,height:700});
+ await reflow(page,'R6 default at 320px');
+ const a=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22a','wcag22aa']).analyze();
+ expect(a.violations,a.violations.map(v=>v.id).join(',')).toEqual([]);
 });

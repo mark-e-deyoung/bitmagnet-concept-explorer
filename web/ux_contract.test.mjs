@@ -19,6 +19,7 @@ assert.match(beforeScript,/<details class="advanced" id="advanced-settings"><sum
 assert.ok(beforeScript.indexOf('id="query"')<beforeScript.indexOf('id="advanced-settings"'),'primary search precedes advanced options');
 assert.ok(!beforeScript.includes('<details class="advanced" id="advanced-settings" open'),'advanced controls initially collapsed');
 assert.match(beforeScript,/id="results"[^>]*aria-labelledby="results-heading"/);
+assert.match(beforeScript,/id="all-tools" href="#all-tools"/);
 for(const id of ['concepts','observations','sweep','technical-evidence']) assert.ok(beforeScript.includes('id="'+id+'"'));
 assert.match(beforeScript,/id="mode" role="status"/);
 assert.match(beforeScript,/id="query-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"/);
@@ -46,7 +47,7 @@ for(const id of ['query','terms','languages','media','minseeders','minleechers',
  assert.ok(idMatches.includes(id),'missing source contract id: '+id);
  assert.ok(beforeScript.includes('for="'+id+'"'),'missing label for: '+id);
 }
-for(const anchor of ['#search','#results','#concepts','#sweep'])
+for(const anchor of ['#search','#results','#concepts','#sweep','#observations','#technical-evidence','#all-tools'])
  assert.ok(beforeScript.includes('href="'+anchor+'"'),'missing internal task navigation: '+anchor);
 
 const radios=[...beforeScript.matchAll(/<input class="theme-choice" type="radio" name="bce-theme" value="([^"]+)"[^>]*aria-label="([^"]+)"/g)];

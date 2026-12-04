@@ -56,7 +56,7 @@ async function setup(page){
    :{state:'complete',bitmagnet_queries:[],searxng_queries:[]};
   await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(response)});
  });
- await page.goto('/',{waitUntil:'domcontentloaded'});
+ await page.goto('/#all-tools',{waitUntil:'domcontentloaded'});
  await expect(page.locator('#concept-list button')).toHaveCount(2);
  await page.locator('#concept-visual > summary').click();await page.locator('#observed-visual > summary').click();
 }
@@ -105,7 +105,7 @@ test('both graph selections stay native, keyboard-accessible and visually theme-
  await nativeEdition.focus();
  await page.keyboard.press('Enter');
  await expect(nativeEdition,'re-created native selector must retain keyboard focus').toBeFocused();
- await expect(page.locator('#concept-detail')).toContainText('Pending search unchanged');
+ await expect(page.locator('#concept-detail')).toContainText('Selected: Edition');
  await expect(page.locator('#query')).toHaveValue('');
  await expect(page.locator('#terms')).toHaveValue('');
  expect(endpointCalls.filter(p=>p==='/api/v1/query/execute')).toHaveLength(0);

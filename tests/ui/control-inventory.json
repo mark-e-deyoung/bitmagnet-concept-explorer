@@ -3,7 +3,7 @@
   "authority": "mark-e-deyoung/bitmagnet-concept-explorer",
   "generated_at": "2026-10-31T20:30:00Z",
   "audit_reference": "bitmagnet-tools#18 comment 6546349724",
-  "total_controls": 65,
+  "total_controls": 70,
   "controls": [
     {
       "control_id": "skip-link",
@@ -1187,6 +1187,96 @@
       "testcase_ids": [
         "assistive-text-route-r3",
         "real-synthetic-journey"
+      ]
+    },
+    {
+      "control_id": "nav-inspect",
+      "category": "navigation",
+      "type": "static",
+      "tag": "a",
+      "selector": ".primary-nav a[href=\"#observations\"]",
+      "action": "activate",
+      "expected_semantic_result": "Open source and observation inspection workspace",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "discoverable-workspaces-r6"
+      ]
+    },
+    {
+      "control_id": "nav-developer",
+      "category": "navigation",
+      "type": "static",
+      "tag": "a",
+      "selector": ".primary-nav a[href=\"#technical-evidence\"]",
+      "action": "activate",
+      "expected_semantic_result": "Open developer evidence workspace",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "discoverable-workspaces-r6"
+      ]
+    },
+    {
+      "control_id": "all-tools",
+      "category": "navigation",
+      "type": "static",
+      "tag": "a",
+      "selector": "#all-tools",
+      "action": "activate",
+      "expected_semantic_result": "Explicitly reveal full tool surface without request",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "discoverable-workspaces-r6"
+      ]
+    },
+    {
+      "control_id": "record-details",
+      "category": "navigation",
+      "type": "dynamic",
+      "tag": "summary",
+      "selector": ".record-details summary",
+      "action": "activate",
+      "expected_semantic_result": "Disclose exact record match evidence and copy control",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "discoverable-workspaces-r6"
+      ]
+    },
+    {
+      "control_id": "relation-pivot",
+      "category": "navigation",
+      "type": "dynamic",
+      "tag": "button",
+      "selector": ".relation-pivot",
+      "action": "activate",
+      "expected_semantic_result": "Explore a known related endpoint without mutating query or retrieving",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "discoverable-workspaces-r6"
       ]
     }
   ]
