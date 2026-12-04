@@ -314,13 +314,13 @@ test('multilingual sweep planning, bounded execution, budget limits, and consent
 
  // Execution with external search and consent
  await page.route('**/api/v1/sweeps/execute',route=>route.fulfill({json:{
-  state:'partial',plan:{bitmagnet_queries:[{term:'film'},{term:'other title'},{term:'failed title'}]},
+  state:'partial',plan:{file_inspection:{max_torrents:2},bitmagnet_queries:[{term:'film'},{term:'other title'},{term:'failed title'}]},
   bitmagnet:{
    results:[{info_hash:'fixture',title:'Fictional film'},{info_hash:'empty',title:'Fictional package'}],
    coverage:[{term:'film',returned:2},{term:'other title',returned:0}],
    term_failures:[{term:'failed title',reason:'upstream_error'}]
   },
-  file_inspection:{state:'complete',omitted_torrents:0,torrents:[
+  file_inspection:{state:'complete',omitted_torrents:2,torrents:[
    {info_hash:'fixture',seeders:5,state:'complete',has_more:false,
     files:[{path:'Fictional/DETAILS.NFO',size:64,descriptor_kind:'release_notes'}]},
    {info_hash:'empty',state:'complete',has_more:false,listing_outcome:'empty',files:[]}
@@ -336,6 +336,12 @@ test('multilingual sweep planning, bounded execution, budget limits, and consent
  await expect(page.locator('#sweep-file-evidence')).toContainText('The returned package has an empty file list.');
  await expect(page.locator('#sweep-file-evidence')).toContainText('DETAILS.NFO');
  await expect(page.locator('#sweep-file-evidence')).toContainText('5 observed seeders');
+ await expect(page.getByRole('list',{name:'Bitmagnet query outcomes'})).toContainText('other title · Zero rows');
+ await expect(page.getByRole('list',{name:'Bitmagnet query outcomes'})).toContainText('failed title · Query failed or canceled');
+ await page.getByRole('button',{name:'Stage inspection of up to 3 packages'}).click();
+ await expect(page.locator('#sweep-file-limit')).toHaveValue('3');
+ await expect(page.locator('#sweep-status')).toContainText('Execute the sweep to inspect again.');
+
  const graph=page.locator('#concept-graph');
  const fits=await graph.evaluate(svg=>svg.getBoundingClientRect().width <= svg.parentElement.clientWidth+1);
  expect(fits).toBe(true);

@@ -674,14 +674,39 @@ function buildSweepRequest(){
  metadata_terms:metadata?[{kind:$('sweep-metadata-kind').value,term:metadata}]:undefined,
  file_inspection:inspect?{max_torrents:Number($('sweep-file-limit').value)}:undefined};
 }
-function renderSweepFiles(inspection, rows){
+function renderSweepFiles(inspection, rows, bitmagnet, plan){
  const output=$('sweep-file-evidence');if(!output)return;
  output.replaceChildren();
+ const outcomes=[
+  ...(bitmagnet?.coverage||[]).map(row=>[row.term,row.returned===0?'Zero rows':row.returned+' returned rows']),
+  ...(bitmagnet?.term_failures||[]).map(row=>[row.term,'Query failed or canceled'])
+ ];
+ if(outcomes.length){
+  const list=document.createElement('ul');
+  list.setAttribute('aria-label','Bitmagnet query outcomes');
+  for(const [term,outcome] of outcomes){
+   const item=document.createElement('li');
+   item.textContent=term+' · '+outcome;
+   list.append(item);
+  }
+  output.append(list);
+ }
  if(!inspection)return;
  const summary=document.createElement('p');
  summary.textContent='File inspection: '+inspection.state
   +' · '+inspection.torrents.length+' displayed torrents · '+inspection.omitted_torrents+' beyond the inspection budget';
  output.append(summary);
+ if(inspection.omitted_torrents>0&&plan?.file_inspection?.max_torrents<3){
+  const stage=document.createElement('button');
+  stage.type='button';
+  stage.textContent='Stage inspection of up to 3 packages';
+  stage.addEventListener('click',()=>{
+   $('sweep-inspect-files').checked=true;
+   $('sweep-file-limit').value='3';
+   $('sweep-status').textContent='Inspection budget set to 3 packages. Execute the sweep to inspect again.';
+  });
+  output.append(stage);
+ }
  if(inspection.format_coverage){
   const formatCoverage=document.createElement('p'), counts=inspection.format_coverage;
   formatCoverage.textContent='Expected file extension in sampled packages: '+counts.observed_in_sample
@@ -748,7 +773,7 @@ async function sweepAction(execute){
   }
   status.setAttribute?.('data-ui-state','ready');
   details.textContent=JSON.stringify(data,null,2);
-  if(execute)renderSweepFiles(data.file_inspection,data.bitmagnet?.results);
+  if(execute)renderSweepFiles(data.file_inspection,data.bitmagnet?.results,data.bitmagnet,data.plan);
  }catch(e){if(token===sweepToken&&displayToken===sweepDisplayToken){status.textContent='Sweep blocked, canceled, or failed: '+e.message+'; no absence conclusion or automatic retry.';status.setAttribute?.('data-ui-state','error');}}
  finally{clearTimeout(clientDeadline);if(token===sweepToken){btn.disabled=false;preview.disabled=false}}
 }

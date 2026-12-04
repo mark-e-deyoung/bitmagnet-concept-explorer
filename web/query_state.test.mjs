@@ -131,7 +131,7 @@ for (const newer of ['limits', 'sweep']) {
 
 console.log('PASS: query clears invalidate pending facet, sweep, and limits evidence; late facet/sweep responses cannot restore stale output');
 
-const renderFiles = extract('function renderSweepFiles(inspection, rows)', 'async function sweepAction');
+const renderFiles = extract('function renderSweepFiles(inspection, rows, bitmagnet, plan)', 'async function sweepAction');
 {
   const elements = makeElements();
   const context = {
