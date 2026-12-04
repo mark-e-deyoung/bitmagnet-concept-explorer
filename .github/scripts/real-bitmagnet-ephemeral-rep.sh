@@ -114,36 +114,77 @@ fi
 # catalogs for automation. This is ONE bulk download, NOT web page scraping.
 # The real Bitmagnet importer receives catalog-derived titles/authors, but each
 # infohash and size is deliberately fabricated as an isolated test identifier.
-CATALOG_URL="https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv.gz"
-CATALOG_MIRROR="https://dev.gutenberg.org/cache/epub/feeds/pg_catalog.csv.gz"
-# Bound wall time across transfers and Retry-After delays so fallback and
-# diagnostics can finish even when the origin requests a long retry delay.
-fetch_catalog() {
-  timeout --kill-after=5s 60s curl -fsSL --retry 1 --connect-timeout 12 --max-time 45 \
-    --max-filesize 15000000 "$1" -o "$OUT/pg_catalog.csv.gz"
-}
-if fetch_catalog "$CATALOG_URL"; then
-  echo "PUBLIC-GUTENBERG-CATALOG: official bulk metadata acquired from $CATALOG_URL"
-else
-  echo "::warning::Official Gutenberg bulk catalog origin unavailable within the download budget; trying one official dev mirror"
-  rm -f "$OUT/pg_catalog.csv.gz"
-  if ! fetch_catalog "$CATALOG_MIRROR"; then
-    echo "::error title=Gutenberg catalog acquisition failed::Both official endpoints failed within their download budgets. Catalog import and downstream search assertions were not executed."
+PACK_DIR="testdata/public-cpe-packs/gutenberg-lore-v0"
+GRAPH="$PWD/$PACK_DIR/graph-preview.json"
+EVIDENCE="$PWD/$PACK_DIR/catalog-evidence.json"
+CATALOG_MODE=repository-evidence
+if [[ "${BCE_RDTE_LIVE_GUTENBERG:-0}" == 1 ]]; then
+  CATALOG_MODE=live-bulk-catalog
+  CATALOG_URL="https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv.gz"
+  CATALOG_MIRROR="https://dev.gutenberg.org/cache/epub/feeds/pg_catalog.csv.gz"
+  # Bound wall time across transfers and Retry-After delays so fallback and
+  # diagnostics can finish even when the origin requests a long retry delay.
+  fetch_catalog() {
+    timeout --kill-after=5s 60s curl -fsSL --retry 1 --connect-timeout 12 --max-time 45 \
+      --max-filesize 15000000 "$1" -o "$OUT/pg_catalog.csv.gz"
+  }
+  if fetch_catalog "$CATALOG_URL"; then
+    echo "PUBLIC-GUTENBERG-CATALOG: official bulk metadata acquired from $CATALOG_URL"
+  else
+    echo "::warning::Official Gutenberg bulk catalog origin unavailable within the download budget; trying one official dev mirror"
+    rm -f "$OUT/pg_catalog.csv.gz"
+    if ! fetch_catalog "$CATALOG_MIRROR"; then
+      echo "::error title=Gutenberg catalog acquisition failed::Both official endpoints failed within their download budgets. Catalog import and downstream search assertions were not executed."
+      exit 1
+    fi
+    echo "PUBLIC-GUTENBERG-CATALOG: official bulk metadata acquired from $CATALOG_MIRROR"
+  fi
+
+  python3 .github/scripts/sample-public-gutenberg-catalog.py \
+    --catalog "$OUT/pg_catalog.csv.gz" \
+    --output "$OUT/public-catalog-only.ndjson" \
+    --manifest "$OUT/public-catalog-manifest.json"
+  CATALOG_ROWS="$(jq -r '.selected' "$OUT/public-catalog-manifest.json")"
+  if [[ "$CATALOG_ROWS" -lt 180 ]]; then
+    echo "::error::Real public catalog sample failed minimum corpus-size admission"
     exit 1
   fi
-  echo "PUBLIC-GUTENBERG-CATALOG: official bulk metadata acquired from $CATALOG_MIRROR"
-fi
+else
+  python3 - "$EVIDENCE" "$OUT" <<'PYTHON'
+import hashlib
+import json
+from pathlib import Path
+import sys
 
-python3 .github/scripts/sample-public-gutenberg-catalog.py \
-  --catalog "$OUT/pg_catalog.csv.gz" \
-  --output "$OUT/public-catalog-only.ndjson" \
-  --manifest "$OUT/public-catalog-manifest.json"
-CATALOG_ROWS="$(jq -r '.selected' "$OUT/public-catalog-manifest.json")"
-if [[ "$CATALOG_ROWS" -lt 180 ]]; then
-  echo "::error::Real public catalog sample failed minimum corpus-size admission"
-  exit 1
+evidence = Path(sys.argv[1]).read_bytes()
+out = Path(sys.argv[2])
+works = json.loads(evidence)["works"]
+expected_ids = {11, 35, 55, 62}
+ids = [int(work["source_record_id"].removeprefix("gutenberg:")) for work in works]
+if len(ids) != len(expected_ids) or set(ids) != expected_ids:
+    raise ValueError("unexpected Gutenberg evidence anchors")
+
+items = []
+with (out / "public-catalog-only.ndjson").open("w", encoding="utf-8") as seed:
+    for ebook_id, work in zip(ids, works, strict=True):
+        artificial_hash = hashlib.sha1(f"BCE-NOT-A-REAL-TORRENT:{ebook_id}".encode()).hexdigest()
+        title = work["title"]
+        items.append({"gutenberg_ebook_id": ebook_id,
+                      "artificial_infohash_for_disposable_test_only": artificial_hash})
+        seed.write(json.dumps({"source": "bce-public-gutenberg-repository-evidence",
+                               "infoHash": artificial_hash, "name": f"CATALOG-ONLY / NOT A TORRENT | {title}",
+                               "size": len(title.encode("utf-8")) + 4096,
+                               "contentType": "ebook", "title": title}) + "\n")
+(out / "public-catalog-manifest.json").write_text(json.dumps({
+    "evidence_sha256": hashlib.sha256(evidence).hexdigest(),
+    "selected": len(items),
+    "items": items,
+}) + "\n", encoding="utf-8")
+PYTHON
+  CATALOG_ROWS="$(jq -er '.selected' "$OUT/public-catalog-manifest.json")"
+  echo "PUBLIC-GUTENBERG-CATALOG: remote acquisition disabled; using checked-in research evidence"
 fi
-echo "PUBLIC-GUTENBERG-CATALOG: import real metadata ($CATALOG_ROWS distinct source records), never actual torrents"
+echo "PUBLIC-GUTENBERG-CATALOG: import $CATALOG_MODE ($CATALOG_ROWS records), never actual torrents"
 curl --noproxy '*' -fsS --max-time 150 \
   -H 'Content-Type: application/json' -H 'Connection: close' \
   --data-binary @"$OUT/public-catalog-only.ndjson" \
@@ -153,13 +194,10 @@ if ! grep -qF "$CATALOG_ROWS items imported" "$OUT/public-catalog-import.txt" ||
   cat "$OUT/public-catalog-import.txt"
   exit 1
 fi
-echo "PUBLIC-GUTENBERG-CATALOG: real Bitmagnet importer acknowledged $CATALOG_ROWS actual catalog-derived titles"
+echo "PUBLIC-GUTENBERG-CATALOG: real Bitmagnet importer acknowledged $CATALOG_ROWS $CATALOG_MODE titles"
 
 # This public draft pack is a digest-pinned RESEARCH vocabulary, not CPE-accepted
 # concepts or facts. The separate evidence JSON supplies attributed work data.
-PACK_DIR="testdata/public-cpe-packs/gutenberg-lore-v0"
-GRAPH="$PWD/$PACK_DIR/graph-preview.json"
-EVIDENCE="$PWD/$PACK_DIR/catalog-evidence.json"
 test -s "$GRAPH" && test -s "$EVIDENCE"
 GRAPH_SHA="$(sha256sum "$GRAPH" | cut -d' ' -f1)"
 echo "PUBLIC-CPE: candidate pack=$PACK_DIR sha256=$GRAPH_SHA"
@@ -360,7 +398,7 @@ if [[ "$found" != "1" ]]; then
   jq '{state,track_counts,results,failures,coverage}' "$OUT/public-cpe-real-retrieval.json" || true
   exit 1
 fi
-echo "PUBLIC-CPE: real Bitmagnet indexed official bulk eBook #62; Barsoom source-candidate expansion retrieved matching catalog anchor, authority remains research-only"
+echo "PUBLIC-CPE: real Bitmagnet indexed eBook #62 from $CATALOG_MODE; Barsoom source-candidate expansion retrieved matching catalog anchor, authority remains research-only"
 
 # Native, real indexed torrent identity: prove that the actual Bitmagnet
 # GraphQLâ†’Explorer FTS returns a true publisher torrent infohash. Do not use
@@ -495,8 +533,8 @@ if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
     echo "- **Bitmagnet real GraphQL version:** $(jq -r '.data.version' "$OUT/version.json")"
     echo "- **Bitmagnet OCI pulled identity:** \`$BITMAGNET_IDENTITY\`"
     echo "- **Postgres OCI pulled identity:** \`$POSTGRES_IDENTITY\`"
-    echo "- **Seed:** 5 invented negative/overlap cases + $CATALOG_ROWS real public Gutenberg catalog-derived metadata records (only artificial torrent hashes)"
-    echo "- **Public Gutenberg bulk SHA-256:** \`$(jq -r '.catalog_gzip_sha256' "$OUT/public-catalog-manifest.json")\`"
+    echo "- **Seed:** 5 invented negative/overlap cases + $CATALOG_ROWS Gutenberg records from $CATALOG_MODE (only artificial torrent hashes)"
+    echo "- **Gutenberg input SHA-256 ($CATALOG_MODE):** \`$(jq -r '.catalog_gzip_sha256 // .evidence_sha256' "$OUT/public-catalog-manifest.json")\`"
     echo "- **Public CPE research graph SHA-256:** \`$GRAPH_SHA\` (10 types, not CPE-authorized)"
     echo "- **Native source-candidate retrieval:** Gutenberg #62 anchor indexed and found using Barsoom research expansion"
     echo "- **Actual publisher .torrent files:** $REAL_TORRENT_ROWS retained by SHA-256 in Actions evidence; original exact v1 infohash verified through Bitmagnet FTS"

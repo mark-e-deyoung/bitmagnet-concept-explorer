@@ -8,6 +8,11 @@ on:
     paths-ignore:
       - "research/**"
   workflow_dispatch:
+    inputs:
+      live_gutenberg:
+        description: Probe the paused Gutenberg bulk feed and import its live catalog sample
+        type: boolean
+        default: false
   # Scheduled only AFTER this draft is independently accepted onto main.
   # A schedule in an open PR branch is not active on GitHub.
   schedule:
@@ -45,6 +50,8 @@ jobs:
           cache: false
       - name: Real upstream Bitmagnet and Explorer live isolated integration
         shell: bash
+        env:
+          BCE_RDTE_LIVE_GUTENBERG: ${{ inputs.live_gutenberg == true && '1' || '0' }}
         run: bash .github/scripts/real-bitmagnet-ephemeral-rep.sh
       - name: Preserve authentic public metainfo and source provenance for limited RDTE replay
         if: always()
