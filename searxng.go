@@ -211,7 +211,7 @@ func searchSearXNGDetailed(ctx context.Context, query, language string) (SearXNG
 		Suggestions         []json.RawMessage `json:"suggestions"`
 		UnresponsiveEngines json.RawMessage   `json:"unresponsive_engines"`
 		Errors              json.RawMessage   `json:"errors"`
-		Results     []struct {
+		Results             []struct {
 			Title   string   `json:"title"`
 			URL     string   `json:"url"`
 			Engine  string   `json:"engine"`
