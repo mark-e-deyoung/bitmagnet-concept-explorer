@@ -166,14 +166,28 @@ func applySweepConceptView(result *SweepResult, request SweepRequest) {
 		} else if request.GroupBy != "" {
 			_, result.Bitmagnet.Groups = viewResults(kept, Request{Filters: request.Filters, GroupBy: request.GroupBy})
 		}
-		if result.FileInspection != nil {
-			files := result.FileInspection.Torrents[:0]
+		if result.FileInspection != nil && request.ConceptView != nil {
+			inspection := result.FileInspection
+			// Preserve the original acquisition summary before projecting the view.
+			if inspection.CaptureSummary == nil {
+				inspection.CaptureSummary = &SweepFileCaptureSummary{
+					FormatCoverage: inspection.FormatCoverage, State: inspection.State,
+					InspectedTorrents: len(inspection.Torrents), OmittedTorrents: inspection.OmittedTorrents,
+				}
+			}
+			files := inspection.Torrents[:0]
 			for _, torrent := range result.FileInspection.Torrents {
 				if keptHashes[torrent.InfoHash] {
 					files = append(files, torrent)
 				}
 			}
-			result.FileInspection.Torrents = files
+			inspection.Torrents = files
+			inspection.OmittedTorrents = max(0, len(kept)-len(files))
+			// State still describes the actual capture; view filtering must not
+			// hide acquisition failures or imply omitted rows were inspected.
+			if inspection.FormatCoverage != nil && result.Plan.FileInspection != nil {
+				inspection.FormatCoverage = summarizeFileFormatCoverage(files, result.Plan.FileInspection.ExpectedExtensions)
+			}
 		}
 	}
 	var matches [][]string

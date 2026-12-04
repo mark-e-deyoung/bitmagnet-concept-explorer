@@ -66,11 +66,21 @@ type FileFormatCoverage struct {
 	Unknown                        int `json:"unknown"`
 }
 
+// SweepFileCaptureSummary preserves the original sampled cohort when a
+// concept view subsequently projects a subset. No second acquisition occurs.
+type SweepFileCaptureSummary struct {
+	FormatCoverage    *FileFormatCoverage `json:"format_coverage,omitempty"`
+	State             string              `json:"state"`
+	InspectedTorrents int                 `json:"inspected_torrents"`
+	OmittedTorrents   int                 `json:"omitted_torrents"`
+}
+
 type SweepFileInspection struct {
-	FormatCoverage  *FileFormatCoverage     `json:"format_coverage,omitempty"`
-	State           string                  `json:"state"`
-	OmittedTorrents int                     `json:"omitted_torrents"`
-	Torrents        []TorrentFileInspection `json:"torrents"`
+	CaptureSummary  *SweepFileCaptureSummary `json:"capture_summary,omitempty"`
+	FormatCoverage  *FileFormatCoverage      `json:"format_coverage,omitempty"`
+	State           string                   `json:"state"`
+	OmittedTorrents int                      `json:"omitted_torrents"`
+	Torrents        []TorrentFileInspection  `json:"torrents"`
 }
 
 func fileOptions(options *SweepFileOptions) (*SweepFileOptions, error) {
@@ -318,35 +328,44 @@ func inspectSweepFiles(ctx context.Context, plan SweepPlan, rows []Observation) 
 				}
 			}
 		}
-		if out.FormatCoverage != nil {
-			switch torrent.ExpectedFormat {
-			case "observed_in_sample":
-				out.FormatCoverage.ObservedInSample++
-				literal, normalized := false, false
-				for _, file := range torrent.Files {
-					if !contains(options.ExpectedExtensions, file.Extension) {
-						continue
-					}
-					literal = literal || len(file.LiteralQueryIndexes) > 0
-					normalized = normalized || len(file.NormalizedFilenameQueryIndexes) > 0
-				}
-				if literal {
-					out.FormatCoverage.ObservedWithLiteralFilename++
-				}
-				if normalized {
-					out.FormatCoverage.ObservedWithNormalizedFilename++
-				}
-			case "not_observed_in_sample":
-				out.FormatCoverage.NotObservedInSample++
-			default:
-				out.FormatCoverage.Unknown++
-			}
-		}
 		if torrent.State != "complete" {
 			out.State = "partial"
 		}
 		torrent.CaptureCompletedAt = time.Now().UTC().Truncate(time.Microsecond)
 		out.Torrents = append(out.Torrents, torrent)
 	}
+	if out.FormatCoverage != nil {
+		out.FormatCoverage = summarizeFileFormatCoverage(out.Torrents, options.ExpectedExtensions)
+	}
 	return out
+}
+
+// Compute a single cohort's counters from its retained observations.
+func summarizeFileFormatCoverage(torrents []TorrentFileInspection, expectedExtensions []string) *FileFormatCoverage {
+	coverage := &FileFormatCoverage{}
+	for _, torrent := range torrents {
+		switch torrent.ExpectedFormat {
+		case "observed_in_sample":
+			coverage.ObservedInSample++
+			literal, normalized := false, false
+			for _, file := range torrent.Files {
+				if !contains(expectedExtensions, file.Extension) {
+					continue
+				}
+				literal = literal || len(file.LiteralQueryIndexes) > 0
+				normalized = normalized || len(file.NormalizedFilenameQueryIndexes) > 0
+			}
+			if literal {
+				coverage.ObservedWithLiteralFilename++
+			}
+			if normalized {
+				coverage.ObservedWithNormalizedFilename++
+			}
+		case "not_observed_in_sample":
+			coverage.NotObservedInSample++
+		default:
+			coverage.Unknown++
+		}
+	}
+	return coverage
 }
