@@ -982,7 +982,7 @@ async function sweepAction(execute){
   }else{
    status.textContent='Plan ready; '+data.bitmagnet_queries.length+' Bitmagnet / '+data.searxng_queries.length+' SearXNG queries';
   }
-  status.setAttribute?.('data-ui-state',execute&&data.state==='failed'?'error':'ready');announcePanel(status.textContent);
+  status.setAttribute?.('data-ui-state',execute?(data.state==='failed'?'error':data.state==='partial'?'blocked':'ready'):'ready');announcePanel(status.textContent);
   details.textContent=JSON.stringify(data,null,2);
   if(execute)renderSweepFiles(data.file_inspection,data.bitmagnet?.results,data.bitmagnet,data.plan,data.execution_coverage);
  }catch(e){if(token===sweepToken&&displayToken===sweepDisplayToken){setPanelStatus('sweep-status','Sweep blocked, canceled, or failed: '+e.message+'; no absence conclusion or automatic retry.','error');}}

@@ -693,3 +693,58 @@ test('R6 visually discoverable task workspaces and exact evidence on demand [dis
  const a=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22a','wcag22aa']).analyze();
  expect(a.violations,a.violations.map(v=>v.id).join(',')).toEqual([]);
 });
+
+test('CQE composition preserves source search forms and distinct receipt outcomes [cqe-ux-receipt-composition]',async({page},info)=>{
+ await page.route('**/api/v1/concepts',route=>route.fulfill({json:{
+  schema_version:'bce-graph-preview-v1',snapshot_id:'synthetic-cqe-ux',digest:'a'.repeat(64),authority_status:'pinned-preview-not-normative',
+  concepts:[{id:'public:synthetic',label:"Editor's work",search_form:'Editor s work',definition:'Synthetic display-only label',
+   lexicalizations:[{language:'fr',term:"l'œuvre",search_form:'l œuvre'}],relations:[]}]
+ }}));
+ await page.goto('/#all-tools',{waitUntil:'domcontentloaded'});
+ await expect(page.locator('#submit')).toHaveText('Run read-only search');
+ const posts=[];page.on('request',req=>{if(req.method()==='POST')posts.push(new URL(req.url()).pathname)});
+ await page.locator('#query').fill('keep pending');
+ await page.locator('#web').check();
+ await page.locator('#concept-list button').first().click();
+ await expect(page.locator('#query')).toHaveValue('keep pending');
+ await expect(page.locator('#concept-detail')).toContainText("Editor's work");
+ await expect(page.locator('#concept-lexemes')).toContainText("l'œuvre");
+ await page.locator('#concept-prepare').click();
+ await expect(page.locator('#query')).toHaveValue('Editor s work');
+ await expect(page.locator('#terms')).toHaveValue('l œuvre');
+ await expect(page.locator('#web')).not.toBeChecked();
+ expect(posts).toEqual([]);
+
+ const receipt={version:'sweep-execution-coverage-v1',planned_queries:4,accepted_queries:3,empty_queries:1,capped_queries:0,
+  failed_queries:1,not_started_queries:0,not_reached_queries:0,unknown_queries:0,
+  queries:[
+   {source:'bitmagnet',query_index:0,status:'accepted',returned:0,result_state:'empty',response_records:0,rejected_records:0,has_next_page:false},
+   {source:'bitmagnet',query_index:1,status:'accepted',returned:0,result_state:'filtered',response_records:2,rejected_records:2,has_next_page:false},
+   {source:'bitmagnet',query_index:2,status:'accepted',returned:0,result_state:'pagination_unknown',response_records:0,rejected_records:0},
+   {source:'bitmagnet',query_index:3,status:'failed'}
+  ],files:{state:'unavailable'}};
+ await page.route('**/api/v1/sweeps/execute',route=>route.fulfill({json:{
+  state:'partial',plan:{bitmagnet_queries:[{term:'confirmed empty'},{term:'invalid rows'},{term:'pagination missing'},{term:'failed query'}],searxng_queries:[]},
+  bitmagnet:{results:[]},execution_coverage:receipt,
+  file_inspection:{state:'partial',omitted_torrents:0,torrents:[],capture_summary:{state:'partial',inspected_torrents:2,omitted_torrents:1}}
+ }}));
+ await page.locator('#sweep-run').click();
+ const status=page.locator('#sweep-status');
+ await expect(status).toContainText('Sweep state: partial');
+ await expect(status).toHaveAttribute('data-ui-state','blocked');
+ await expect(status).toContainText('1 with zero rows');
+ await expect(page.locator('#panel-announcement')).toHaveText(await status.textContent());
+ const outcomes=page.getByRole('list',{name:'Sweep query outcomes'});
+ await expect(outcomes.getByRole('listitem')).toHaveCount(4);
+ await expect(outcomes).toContainText('confirmed empty · Zero rows');
+ await expect(outcomes).toContainText('invalid rows · 0 eligible rows (filtered records) · 2 rejected of 2 response records');
+ await expect(outcomes).toContainText('pagination missing · 0 eligible rows (pagination unknown)');
+ await expect(outcomes).toContainText('failed query · Query failed');
+ await expect(page.locator('#sweep-file-evidence')).toContainText('Original capture: 2 inspected · 1 omitted · partial');
+ await expect(page.locator('#sweep-file-evidence')).toContainText('File inspection: unavailable');
+ expect(posts).toEqual(['/api/v1/sweeps/execute']);
+ await page.locator('#sweep-file-evidence').screenshot({path:info.outputPath('cqe-receipt-composition.png')});
+ const ax=await outcomes.ariaSnapshot();
+ await info.attach('cqe-sweep-outcomes-aria',{body:ax,contentType:'text/plain'});
+ await reflow(page,'CQE composed receipt');
+});
