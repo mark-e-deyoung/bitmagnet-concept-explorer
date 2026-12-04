@@ -4,7 +4,7 @@ import "testing"
 
 func TestConceptViewFileCoverageUsesVisibleCohort(t *testing.T) {
 	plan := SweepPlan{
-		conceptRules: []sweepConceptRule{{id: "fixture.keep", terms: []string{"keep"}}},
+		conceptRules:   []sweepConceptRule{{id: "fixture.keep", terms: []string{"keep"}}},
 		FileInspection: &SweepFileOptions{ExpectedExtensions: []string{"pdf"}},
 	}
 	result := SweepResult{
@@ -40,7 +40,7 @@ func TestConceptViewFileCoverageUsesVisibleCohort(t *testing.T) {
 
 func TestConceptViewEmptyCohortDoesNotEraseCaptureFailure(t *testing.T) {
 	result := SweepResult{
-		Plan: SweepPlan{conceptRules: []sweepConceptRule{{id: "fixture.keep", terms: []string{"keep"}}}, FileInspection: &SweepFileOptions{ExpectedExtensions: []string{"pdf"}}},
+		Plan:      SweepPlan{conceptRules: []sweepConceptRule{{id: "fixture.keep", terms: []string{"keep"}}}, FileInspection: &SweepFileOptions{ExpectedExtensions: []string{"pdf"}}},
 		Bitmagnet: &Execution{Results: []Observation{{InfoHash: "a", Title: "other"}}},
 		FileInspection: &SweepFileInspection{State: "partial", FormatCoverage: &FileFormatCoverage{Unknown: 1},
 			Torrents: []TorrentFileInspection{{InfoHash: "a", State: "unavailable", ExpectedFormat: "unknown"}}},

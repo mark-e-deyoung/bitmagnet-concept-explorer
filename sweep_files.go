@@ -77,10 +77,10 @@ type SweepFileCaptureSummary struct {
 
 type SweepFileInspection struct {
 	CaptureSummary  *SweepFileCaptureSummary `json:"capture_summary,omitempty"`
-	FormatCoverage  *FileFormatCoverage     `json:"format_coverage,omitempty"`
-	State           string                  `json:"state"`
-	OmittedTorrents int                     `json:"omitted_torrents"`
-	Torrents        []TorrentFileInspection `json:"torrents"`
+	FormatCoverage  *FileFormatCoverage      `json:"format_coverage,omitempty"`
+	State           string                   `json:"state"`
+	OmittedTorrents int                      `json:"omitted_torrents"`
+	Torrents        []TorrentFileInspection  `json:"torrents"`
 }
 
 func fileOptions(options *SweepFileOptions) (*SweepFileOptions, error) {
