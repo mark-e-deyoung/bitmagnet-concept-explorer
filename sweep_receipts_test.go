@@ -143,3 +143,41 @@ func TestSweepRelayAdmissionRefusalDoesNotClaimRequest(t *testing.T) {
 		t.Fatalf("invalid blocked receipt: %+v", r.ExecutionCoverage)
 	}
 }
+
+func TestBitmagnetSweepReceiptPreservesRejectedRowsAndPagination(t *testing.T) {
+	for _, tc := range []struct {
+		name, search, resultState           string
+		returned, response, rejected, empty int
+		knownPagination                     bool
+	}{
+		{"empty page", `"hasNextPage":false,"items":[]`, "empty", 0, 0, 0, 1, true},
+		{"missing pagination", `"items":[]`, "pagination_unknown", 0, 0, 0, 0, false},
+		{"all rows rejected", `"hasNextPage":false,"items":[{},{"torrent":{"infoHash":" "}}]`, "filtered", 0, 2, 2, 0, true},
+		{"mixed rows", `"hasNextPage":false,"items":[{},{"torrent":{"infoHash":"example"}}]`, "filtered", 1, 2, 1, 0, true},
+		{"capped and rejected", `"hasNextPage":true,"items":[{}]`, "capped", 0, 1, 1, 0, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				fmt.Fprintf(w, `{"data":{"torrentContent":{"search":{%s}}}}`, tc.search)
+			}))
+			defer server.Close()
+			t.Setenv("BCE_BITMAGNET_GRAPHQL", server.URL+"/graphql")
+			result, err := runSweep(context.Background(), SweepRequest{Query: "fictional"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			coverage := result.ExecutionCoverage
+			if len(coverage.Queries) != 1 {
+				t.Fatalf("unexpected coverage: %+v", coverage)
+			}
+			got := coverage.Queries[0]
+			if got.Status != "accepted" || got.ResultState != tc.resultState ||
+				got.Returned == nil || *got.Returned != tc.returned ||
+				got.ResponseRecords == nil || *got.ResponseRecords != tc.response ||
+				got.RejectedRecords == nil || *got.RejectedRecords != tc.rejected ||
+				(got.HasNextPage != nil) != tc.knownPagination || coverage.EmptyQueries != tc.empty {
+				t.Fatalf("unexpected receipt: %+v", got)
+			}
+		})
+	}
+}

@@ -680,7 +680,7 @@ function renderSweepFiles(inspection, rows, bitmagnet, plan, executionCoverage){
  const receipts=executionCoverage?.queries;
  const outcomes=Array.isArray(receipts)?receipts.map(row=>{
   const query=(row.source==='bitmagnet'?plan?.bitmagnet_queries:plan?.searxng_queries)?.[row.query_index];
-  const outcome=row.status==='accepted'?(row.returned===0?'Zero rows':row.returned+' returned rows')+(row.result_state==='capped'?' (bounded cap)':row.result_state==='filtered'?' (filtered records)':''):
+  const outcome=row.status==='accepted'?(row.returned===0?'Zero rows':row.returned+' returned rows')+(row.result_state==='capped'?' (bounded cap)':row.result_state==='filtered'?' (filtered records)':row.result_state==='pagination_unknown'?' (pagination unknown)':''):
    row.status==='not_reached'?'Not reached':row.status==='not_started'?'Not started':row.status==='failed'?'Query failed':'Outcome unknown';
   return [(row.source==='bitmagnet'?'Bitmagnet':'SearXNG')+' · '+(query?.term||'query '+(row.query_index+1)),outcome];
  }):[
