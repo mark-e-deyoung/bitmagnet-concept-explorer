@@ -56,7 +56,7 @@ async function setup(page){
    :{state:'complete',bitmagnet_queries:[],searxng_queries:[]};
   await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(response)});
  });
- await page.goto('/',{waitUntil:'domcontentloaded'});
+ await page.goto('/#all-tools',{waitUntil:'domcontentloaded'});
  await expect(page.locator('#concept-list button')).toHaveCount(2);
  await page.locator('#concept-visual > summary').click();await page.locator('#observed-visual > summary').click();
 }

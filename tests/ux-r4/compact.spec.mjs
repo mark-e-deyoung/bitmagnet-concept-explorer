@@ -3,7 +3,7 @@ import {writeFile,mkdir} from 'node:fs/promises';
 test('R4 native stage action precedes long evidence while preserving authority',async({page},info)=>{
  for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
   await page.setViewportSize(viewport);
-  await page.goto('/',{waitUntil:'domcontentloaded'});
+  await page.goto('/#concepts',{waitUntil:'domcontentloaded'});
   await expect(page.locator('#concept-list button')).toHaveCount(2);
   await page.locator('#concepts').evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));
   await expect(page.locator('#concept-prepare')).toBeInViewport();

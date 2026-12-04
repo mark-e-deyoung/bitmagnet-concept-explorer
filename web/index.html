@@ -314,16 +314,40 @@ section,fieldset,form{min-width:0}
 
 /* R4: compact human task controls, inspect exact provenance on demand. */
 #graph-status{margin:.45rem 0;padding:.4rem .65rem;font-size:.88rem}.projection-meta{margin:.2rem 0 .45rem;font-size:.85rem}.projection-meta summary{display:list-item;cursor:pointer;min-height:44px;align-content:center;color:var(--subtle);font-weight:640}.projection-meta p{overflow-wrap:anywhere;white-space:pre-wrap;margin:.2rem 0}.prepare-concept{display:flex;flex-direction:column;align-items:flex-start;gap:.25rem;margin:.5rem 0 1rem}.prepare-concept button{background:var(--action);color:var(--action-text);border-color:var(--action);max-width:100%}.prepare-concept button:hover:not(:disabled){background:var(--strong);color:var(--surface)}.prepare-concept small{max-width:56ch}.panel #concept-detail{margin:.25rem 0 .5rem}#concepts .helper{margin:.3rem 0 .55rem}#concepts h3{margin:.65rem 0 .25rem}#concept-filter-status{font-size:.88rem;margin:.35rem 0}#concept-list{margin:.3rem 0 .6rem}
+
+/* R6 task workspaces: less exposition, native navigation and data-first rows. */
+[data-workspace][hidden]{display:none!important}
+.site-nav{align-items:center;gap:.7rem}.product-brand{min-width:0}.product-brand small{font-size:.77rem;letter-spacing:0}
+.primary-nav{display:flex;flex-wrap:wrap;gap:.25rem;align-items:center}.primary-nav a{min-height:44px;display:inline-flex;align-items:center;gap:.4rem;padding:.35rem .65rem;border-radius:.5rem;white-space:nowrap}.primary-nav a[aria-current="page"]{background:var(--raised);outline:2px solid var(--strong);outline-offset:-2px;font-weight:700}
+.nav-icon{width:1.15rem;height:1.15rem;flex:none;display:inline-block}
+.hero{padding-block:.65rem .3rem}.hero h1{font-size:clamp(1.35rem,2.1vw,1.9rem);margin:0}.scope-line{font-size:.8rem;margin:.25rem 0}
+#mode{display:flex;gap:.45rem;align-items:center;background:transparent;border:0;padding:0;margin:0 0 .45rem;font-size:.83rem;color:var(--subtle)}
+#mode::before{content:'';height:.55rem;width:.55rem;background:var(--subtle);border-radius:50%;flex:none}#mode[data-state=ready]::before{background:var(--action)}
+.section-card,.panel{padding:clamp(14px,2vw,24px)}
+html[data-workspace=search] #results{margin-top:1rem}
+.scope-tag{display:inline-flex;align-items:center;max-width:100%;font-size:.78rem;color:var(--subtle);border:1px solid var(--control-border);border-radius:.35rem;padding:.2rem .4rem;line-height:1.25;vertical-align:middle;font-weight:500;overflow-wrap:anywhere}
+#results .scope-tag{margin:.25rem 0}.request-context{margin:.35rem 0}
+#results .status-banner{margin:.5rem 0;padding:.6rem .75rem}
+#result-groups .panel{border:1px solid var(--control-border);border-radius:.6rem;padding:.65rem .85rem}
+#result-groups .panel h3{margin:.1rem 0 .4rem;font-size:.93rem;color:var(--subtle)}
+.item{padding:.75rem 0;border-top:1px solid var(--line);min-width:0}.item:first-child{border-top:0}.item strong{display:block;overflow-wrap:anywhere;font-size:1.06rem}
+.record-facts{display:flex;flex-wrap:wrap;gap:.25rem .4rem;margin:.45rem 0 0}.record-facts>div{display:flex;align-items:center;gap:.25rem;padding:.2rem .42rem;border-radius:.3rem;background:var(--raised);min-width:0;max-width:100%;overflow-wrap:anywhere}.record-facts dt{font-size:.73rem;font-weight:600;color:var(--subtle)}.record-facts dd{font-size:.8rem;margin:0;white-space:normal}
+.record-details{margin:.3rem 0 0}.record-details summary,.inline-help summary{display:list-item;cursor:pointer;min-height:44px;align-content:center;color:var(--action);font-size:.85rem;font-weight:650}.record-details[open]{border-top:1px solid var(--line)}
+#concepts .concept-buttons{gap:.4rem}#concept-lexemes ul{display:flex;gap:.4rem;flex-wrap:wrap;list-style:none;padding:0}#concept-lexemes li{padding:.35rem .55rem;border:1px solid var(--control-border);border-radius:.4rem}
+#concept-relations ul{list-style:none;padding:0;display:grid;gap:.45rem}.relation-row{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem;background:var(--raised);padding:.4rem .55rem;border:1px solid var(--line);border-radius:.5rem}.relation-predicate{font-size:.79rem;color:var(--subtle)}.relation-pivot{min-height:44px;padding:.3rem .6rem;font-weight:650;max-width:100%;overflow-wrap:anywhere}
+.research-context{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}.research-context p{margin:0;overflow-wrap:anywhere}.research-context a,.site-footer a{min-height:44px;display:inline-flex;align-items:center}
+@media(max-width:680px){.site-nav{align-items:flex-start}.nav-cluster{width:100%}.primary-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:.3rem}.primary-nav a{padding:.3rem .4rem;justify-content:center;white-space:normal;min-width:0;overflow-wrap:anywhere;font-size:.83rem}.nav-icon{width:1rem;height:1rem}.hero{padding-block:.35rem .25rem}.site-nav{gap:.45rem}.nav-cluster{gap:.4rem}.product-brand small{display:none}.record-facts{gap:.3rem}.item strong{font-size:1rem}}
+@media(forced-colors:active){.primary-nav a[aria-current="page"]{border:2px solid Highlight}.scope-tag,.record-facts>div,.relation-row{border:1px solid CanvasText}#mode::before{display:none}}
 </style></head><body>
 <a class="skip-link" href="#main-content">Skip to main content</a>
 <header class="site-header">
   <div class="shell site-nav">
     <a class="product-brand" href="#top">
       <span class="product-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M4 7h8l12 9-12 9H4"/><path d="M4 16h20M4 25h8"/></svg></span>
-      <span>Concept Explorer<small>Bitmagnet · research workbench</small></span>
+      <span>Concept Explorer<small>Bitmagnet</small></span>
     </a>
     <div class="nav-cluster">
-      <nav class="primary-nav" aria-label="Primary"><a href="#search">Search</a><a href="#results">Results</a><a href="#concepts">Concepts</a><a href="#sweep">Sweep</a></nav>
+      <nav class="primary-nav" aria-label="Primary"><a href="#search" data-route><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><span>Search</span></a><a href="#results" data-route><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 6h14M5 12h14M5 18h14"/></svg><span>Results</span></a><a href="#concepts" data-route><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><circle cx="4" cy="5" r="2"/><circle cx="20" cy="5" r="2"/><circle cx="20" cy="19" r="2"/><path d="m6 7 4 3m4 0 4-3m-4 7 4 3"/></svg><span>Explore</span></a><a href="#observations" data-route><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="3" width="13" height="17" rx="2"/><path d="M8 7h5M8 11h5m5 5 3 3"/></svg><span>Inspect</span></a><a href="#sweep" data-route><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg><span>Research</span></a><a href="#technical-evidence" data-route><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 6-6 6 6 6m6-12 6 6-6 6"/></svg><span>Developer</span></a></nav>
       <fieldset class="theme-picker"><legend>Theme</legend>
         <label><input class="theme-choice" type="radio" name="bce-theme" value="system" checked aria-label="System theme">System</label>
         <label><input class="theme-choice" type="radio" name="bce-theme" value="light" aria-label="Light theme">Light</label>
@@ -333,24 +357,23 @@ section,fieldset,form{min-width:0}
   </div>
 </header>
 <main id="main-content" class="shell" tabindex="-1">
-<section class="hero" id="top" aria-labelledby="page-title">
+<section class="hero" id="top" data-workspace="search" aria-labelledby="page-title">
   <div>
     <h1 id="page-title">Find what's in the index.</h1>
-    <p class="lead">Search indexed titles and metadata, then explore related concepts or inspect the evidence.</p>
-    <p class="scope-line">Read-only · Local index by default · No payload downloads</p>
+    <p class="scope-line">Metadata only <span aria-hidden="true">·</span> Local by default</p>
   </div>
   
 </section>
-<section id="search" class="section-card" aria-labelledby="search-heading">
+<section id="search" data-workspace="search" class="section-card" aria-labelledby="search-heading">
   <h2 id="search-heading" class="sr-only">Search indexed metadata</h2>
   <p class="status-banner" id="mode" role="status">Checking service capabilities…</p>
 <form class="search-form" id="q" role="search" aria-label="Search indexed metadata">
   <div class="search-primary"><label for="query">Search phrase</label><div class="search-input-row">
     <input id="query" required maxlength="512" autocomplete="off" aria-describedby="search-hint" placeholder="e.g. A Princess of Mars" dir="auto"><div class="search-actions"><button class="primary-action" type="submit" id="submit">Plan query</button></div></div>
-    <small id="search-hint">Searches indexed titles and metadata; no torrent payload is downloaded.</small><div class="examples" aria-label="Example search phrases"><span>Try a phrase:</span> <button type="button" class="example-query" data-query="Fedora">Fedora</button> <button type="button" class="example-query" data-query="A Princess of Mars">A Princess of Mars</button> <button type="button" class="example-query" data-query="Ubuntu">Ubuntu</button></div>
+    <small id="search-hint" class="sr-only">Searches indexed titles and metadata; no torrent payload is downloaded.</small><div class="examples" aria-label="Example search phrases"><span>Try a phrase:</span> <button type="button" class="example-query" data-query="Fedora">Fedora</button> <button type="button" class="example-query" data-query="A Princess of Mars">A Princess of Mars</button> <button type="button" class="example-query" data-query="Ubuntu">Ubuntu</button></div>
   </div>
   <div class="quick-filters" aria-label="Common search filters"><div><label for="languages">Languages (comma separated IDs)</label><input id="languages" placeholder="en, de, th"></div><div><label for="media">Bitmagnet media type</label><select id="media"><option value="">Any</option><option value="movie">Movie</option><option value="tv_show">TV show</option><option value="music">Music</option><option value="ebook">Ebook</option><option value="audiobook">Audiobook</option><option value="comic">Comic</option><option value="software">Software</option><option value="game">Game</option><option value="xxx">Adult-classified</option></select></div><div><label for="sort">Sort</label><select id="sort"><option value="info_hash">Stable identifier</option><option value="seeders_desc">Seeders high to low</option><option value="seeders_asc">Seeders low to high</option><option value="leechers_desc">Leechers high to low</option><option value="leechers_asc">Leechers low to high</option><option value="title_asc">Title A-Z</option><option value="title_desc">Title Z-A</option></select></div></div>
-<details class="advanced" id="advanced-settings"><summary>More filters, concept terms and external search</summary>
+<details class="advanced" id="advanced-settings"><summary>More filters &amp; sources</summary>
 <label for="terms">Exploratory concept expansions, one per line</label><textarea id="terms" rows="4" placeholder="Alternative phrases or multilingual terms"></textarea>
 <fieldset><legend>Filter and organize returned metadata</legend>
 <div class="facet-layout">
@@ -365,17 +388,17 @@ section,fieldset,form{min-width:0}
 <p><small>Filters, sorts and groups apply to a bounded page, not the entire corpus. Source adult flags are not age ratings, SFW verdicts, or CPE policy decisions. Genre, aesthetic, ROM status and audience suitability require qualified mappings/evidence.</small></p></fieldset>
 </details>
 </form></section>
-<section class="section-space" id="results" aria-labelledby="results-heading"><div class="results-header"><h2 id="results-heading" tabindex="-1">Search results</h2><a id="edit-search" href="#search">Edit search</a></div><p id="request-context" class="request-context" hidden></p><p class="section-intro results-intro">Distinct bounded observations, not proof of corpus-wide presence or absence.</p>
-<div id="query-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div><div id="panel-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div><p class="status-banner" id="status">Results are metadata observations, not concept validation or content recommendations.</p>
+<section class="section-space" id="results" data-workspace="search" aria-labelledby="results-heading"><div class="results-header"><h2 id="results-heading" tabindex="-1">Search results</h2><a id="edit-search" href="#search">Edit search</a></div><p id="request-context" class="request-context" hidden></p><span class="scope-tag" aria-label="Results cover a bounded response, not the full corpus">Bounded results</span>
+<div id="query-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div><div id="panel-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div><p class="status-banner" id="status">Search to see matching records.</p>
 <fieldset class="track-picker" id="result-view"><legend>Show results</legend>
 <label><input type="radio" name="result-track" value="all" checked> All groups</label><label><input type="radio" name="result-track" value="direct"> Direct only</label><label><input type="radio" name="result-track" value="overlap"> Shared</label><label><input type="radio" name="result-track" value="concept"> Expanded only</label></fieldset>
 <div class="cols" id="result-groups">
-<section class="panel" aria-labelledby="direct-title" data-result-track="direct"><h3 id="direct-title">Direct-only matches</h3><p class="helper">Found using your literal search phrase.</p><div id="direct">Run a search to see direct metadata matches.</div></section>
-<section class="panel" aria-labelledby="overlap-title" data-result-track="overlap"><h3 id="overlap-title">Shared matches</h3><p class="helper">Appeared in both independent retrieval tracks.</p><div id="overlap">Run a search to compare overlapping results.</div></section>
-<section class="panel" aria-labelledby="concept-title" data-result-track="concept"><h3 id="concept-title">Expanded-only matches</h3><p class="helper">Found through optional experimental expansions.</p><div id="concept">Run a search to see expanded-term matches.</div></section>
+<section class="panel" aria-labelledby="direct-title" data-result-track="direct"><h3 id="direct-title">Direct-only matches</h3><div id="direct">Not searched</div></section>
+<section class="panel" aria-labelledby="overlap-title" data-result-track="overlap"><h3 id="overlap-title">Shared matches</h3><div id="overlap">Not searched</div></section>
+<section class="panel" aria-labelledby="concept-title" data-result-track="concept"><h3 id="concept-title">Expanded-only matches</h3><div id="concept">Not searched</div></section>
 </div></section>
-<section class="panel section-space" id="external-evidence"><h2>Separate SearXNG observations</h2><p class="section-intro">External results remain separate from indexed Bitmagnet evidence and require explicit opt-in.</p><div id="external">Not requested.</div></section>
-<section id="concepts" class="panel section-space" aria-labelledby="concept-heading"><h2 id="concept-heading">Explore related concepts</h2><p class="helper">Browse the pinned CPE preview. Inspecting a concept does not change your search.</p><p id="graph-status" class="note" role="status">Checking configured concept projection…</p><details class="projection-meta" id="projection-provenance"><summary>Projection provenance and identifiers</summary><p id="projection-identifiers">No snapshot loaded.</p></details>
+<section class="panel section-space" id="external-evidence" data-workspace="inspect"><h2>Web results <span class="scope-tag">External</span></h2><div id="external">Not requested.</div></section>
+<section id="concepts" data-workspace="explore" class="panel section-space" aria-labelledby="concept-heading"><h2 id="concept-heading">Explore related concepts</h2><p id="graph-status" class="note" role="status">Checking configured concept projection…</p><details class="projection-meta" id="projection-provenance"><summary>Projection provenance and identifiers</summary><p id="projection-identifiers">No snapshot loaded.</p></details>
 <label for="concept-filter">Find a concept</label><input id="concept-filter" dir="auto" placeholder="Search concept labels and aliases" aria-describedby="concept-filter-status">
 <p id="concept-filter-status" role="status">Waiting for the catalog.</p>
 <h3>Concepts</h3><div id="concept-list" class="concept-buttons" role="group" aria-label="Accessible concept selector"></div>
@@ -392,22 +415,21 @@ section,fieldset,form{min-width:0}
 </div>
 <details class="advanced" id="concept-visual"><summary>Show visual relationship map (optional)</summary>
 <ul class="viz-key" aria-label="Concept map legend"><li><span class="viz-dot selected" aria-hidden="true"></span>Selected preview concept</li><li><span class="viz-dot" aria-hidden="true"></span>Other preview concept</li></ul>
-<p class="viz-help">The diagram is optional. The native concept buttons and relationship list above provide the text route. Preview relationships are not accepted CPE facts.</p>
+
 <div class="viz-scroller" tabindex="0" role="region" aria-label="Scrollable provisional concept diagram"><svg id="concept-graph" class="graph" viewBox="0 0 700 350" role="group" aria-label="Interactive provisional concept relationships"></svg></div></details></section>
-<section id="observations" class="panel section-space" aria-labelledby="observed-title"><h2 id="observed-title">Inspect concepts found in these results</h2>
-<p class="note">These are title-lexical evidence candidates from this query's bounded results, not the CPE ontology's related concepts or validated semantic classifications.</p>
+<section id="observations" data-workspace="inspect" class="panel section-space" aria-labelledby="observed-title"><h2 id="observed-title">Inspect concepts found in these results</h2>
+<span class="scope-tag">Title matches · Unverified concepts</span>
 <p id="observed-status">Run a search to derive a separate observed graph.</p>
 <h3>Observed candidates</h3><div id="observed-list" class="concept-buttons" role="group" aria-label="Concept evidence selectors"></div>
 <p id="observed-selection"></p><div id="observed-items"></div>
 <details class="advanced" id="observed-visual"><summary>Show visual evidence map (optional)</summary>
 <ul class="viz-key" aria-label="Observed evidence diagram legend"><li><span class="viz-dot observed" aria-hidden="true"></span>Title-lexical candidate</li><li><span class="viz-dot selected" aria-hidden="true"></span>Selected evidence</li></ul>
-<p class="viz-help">The native evidence-selection buttons above provide an alternative to the diagram.</p>
+
 <div class="viz-scroller" tabindex="0" role="region" aria-label="Scrollable observed evidence diagram"><svg id="observed-graph" class="graph" viewBox="0 0 700 340" role="group" aria-label="Interactive observed title-lexical evidence"></svg></div></details></section>
-<section id="facets" class="panel" aria-labelledby="native-facet-title"><h2 id="native-facet-title">Native Bitmagnet corpus metadata facets</h2>
-<p>Optional native database aggregation. Counts can be estimates; these are not accepted CPE concepts.</p>
+<section id="facets" data-workspace="inspect" class="panel" aria-labelledby="native-facet-title"><h2 id="native-facet-title">Source facets <span class="scope-tag">Metadata</span></h2>
 <button type="button" id="native-facet-button">Load native corpus-side counts</button><p id="native-facet-status">Not requested.</p><div id="native-facet-data"></div></section>
-<section id="sweep" class="panel section-space" aria-labelledby="sweep-title"><h2 id="sweep-title">Explore across languages</h2>
-<p>Search this query using the selected pinned-preview concept's language-specific terms. The private Bitmagnet index is queried first; external SearXNG searches require separate consent and operator permission.</p>
+<section id="sweep" data-workspace="research" class="panel section-space" aria-labelledby="sweep-title"><h2 id="sweep-title">Explore across languages</h2>
+<div class="research-context"><span class="scope-tag">Local by default</span><p id="research-query">No search phrase prepared.</p><a href="#search" data-route>Edit search</a></div>
 <label for="sweep-languages">Sweep languages (comma-separated, for example en,de,th,ja,zh)</label>
 <input id="sweep-languages" value="en,de,th" maxlength="100">
 <label for="sweep-local-budget">Maximum Bitmagnet queries (1–12)</label><input id="sweep-local-budget" type="number" min="1" max="12" value="8">
@@ -419,29 +441,29 @@ section,fieldset,form{min-width:0}
 <label for="sweep-genre">Bitmagnet genre values</label><input id="sweep-genre" maxlength="256" placeholder="Comma-separated values from native genre counts">
 <label for="sweep-metadata-kind">Metadata text kind</label><select id="sweep-metadata-kind"><option value="author">Author</option><option value="producer">Producer</option><option value="actor">Actor</option><option value="actress">Actress</option><option value="director">Director</option><option value="musician">Musician</option><option value="artist">Artist</option><option value="aesthetic">Aesthetic</option></select>
 <label for="sweep-metadata-term">Name or aesthetic description</label><input id="sweep-metadata-term" maxlength="120">
-<p><small>Names and aesthetics match indexed text. A match is a clue for review, not a verified credit.</small></p>
+<small class="muted">Text matches, not verified credits.</small>
 <p><label><input type="checkbox" id="sweep-inspect-files" style="width:auto"> Inspect torrent file lists for descriptors and concept matches</label></p>
 <label for="sweep-file-limit">Torrents to inspect (1–8)</label><input id="sweep-file-limit" type="number" min="1" max="8" value="4">
-<p><small>Sweeps use the search form’s sort, group, and peer-count controls. Set minimum seeders to 1 to require an observed seeder. With file inspection, stable identifier sort defaults to highest seeders first.</small></p>
+<details class="inline-help"><summary>About sweep filters</summary><p>Sweeps use the search form’s sort, group, and peer-count controls. Set minimum seeders to 1 to require an observed seeder. With file inspection, stable identifier sort defaults to highest seeders first.</p></details>
 </fieldset>
 <p><label><input type="checkbox" id="sweep-web" style="width:auto"> Enable private SearXNG multilingual sweep</label></p>
 <p><label><input type="checkbox" id="sweep-consent" style="width:auto"> I explicitly authorize sending these selected query terms to the configured private SearXNG, whose engines may forward them to third-party providers</label></p>
 <p><button type="button" id="sweep-plan">Preview sweep plan</button> <button type="button" id="sweep-run">Execute bounded sweep</button> <button type="button" id="sweep-limits">View source budget</button></p>
 <p id="sweep-status">No sweep executed; external search is off by default.</p>
 <div id="sweep-file-evidence"></div><pre id="sweep-details"></pre></section>
-<section class="panel" id="technical-evidence"><h2>Request diagnostics</h2><details class="advanced"><summary>Show raw evidence, groups, coverage and failures</summary><pre id="details"></pre></details></section>
-<section class="machine-note" aria-label="Automation and agent access"><details><summary>Developer and agent access</summary><p>Use the same read-only service contracts as this workbench. Prefer structured endpoints to scraping this page; authority remains research-only.</p><p><a href="/api/v1/capabilities">Service capabilities (JSON)</a> · <a href="/api/v1/concepts">Concept preview (JSON)</a></p></details></section>
-</main><footer class="site-footer"><div class="shell footer-inner"><span>Bitmagnet Concept Explorer · read-only research interface</span><span>Public observations are not CPE assessments or license determinations.</span></div></footer>
+<section class="panel" id="technical-evidence" data-workspace="developer"><h2>Request diagnostics</h2><details class="advanced"><summary>Show raw evidence, groups, coverage and failures</summary><pre id="details"></pre></details></section>
+<section class="machine-note" data-workspace="developer" aria-label="Automation and agent access"><details><summary>Developer and agent access</summary><p>Use the same read-only service contracts as this workbench. Prefer structured endpoints to scraping this page; authority remains research-only.</p><p><a href="/api/v1/capabilities">Service capabilities (JSON)</a> · <a href="/api/v1/concepts">Concept preview (JSON)</a></p></details></section>
+</main><footer class="site-footer"><div class="shell footer-inner"><span>Bitmagnet Concept Explorer · read-only research interface</span><span>Observations, not policy or licensing decisions.</span><a id="all-tools" href="#all-tools" data-route>All tools</a></div></footer>
 <script>
 const $=id=>document.getElementById(id);
 let canExecute=false,canInfer=false,queryToken=0,facetToken=0,sweepToken=0,limitsToken=0,sweepDisplayToken=0;
 function displayItems(id,items){
  const node=$(id);node.replaceChildren();
- if(items.length===0){node.textContent='No observed results in this bounded query.';return;}
+ if(items.length===0){node.textContent='No matches in this response.';return;}
  for(const x of items){
   const article=document.createElement('article');article.className='item';
   const title=document.createElement('strong');title.textContent=x.title||'(untitled)';title.dir='auto';article.append(title);
-  const details=document.createElement('dl');details.className='metadata-list';
+  const details=document.createElement('dl');details.className='metadata-list record-facts';
   function datum(name,value){
    const pair=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');
    dt.textContent=name;dd.textContent=String(value);pair.append(dt,dd);details.append(pair);
@@ -452,9 +474,11 @@ function displayItems(id,items){
   datum('Leechers',x.leechers??'Unknown');
   datum('Adult source flag',x.adult_metadata==null?'Unknown':String(x.adult_metadata)+' (not a suitability verdict)');
   article.append(details);
+  const disclosure=document.createElement('details');disclosure.className='record-details';
+  const summary=document.createElement('summary');summary.textContent='Match details';summary.setAttribute('aria-label','Match details for '+(x.title||'result'));disclosure.append(summary);
   const reason=document.createElement('p');reason.className='match-reason';
   reason.textContent='Matched query terms: '+((x.matched_queries||[]).join(', ')||'not supplied');
-  article.append(reason);
+  disclosure.append(reason);
   const hash=typeof x.info_hash==='string'?x.info_hash:'';
   if(/^[a-f0-9]{40}$/i.test(hash)){
    const row=document.createElement('div');row.className='hash-row';
@@ -470,9 +494,9 @@ function displayItems(id,items){
      notice.textContent='Infohash copied';button.textContent='Copied';
     }catch(_){notice.textContent='Copy unavailable. Select the displayed infohash to copy manually.';button.textContent='Select text';}
    });
-   row.append(button,notice);article.append(row);
+   row.append(button,notice);disclosure.append(row);
   }
-  node.append(article);
+  article.append(disclosure);node.append(article);
  }
 }
 function clearQueryEvidence(message){
@@ -495,8 +519,8 @@ function queryOutcomeAnnouncement(state,count){
  return 'Search incomplete. '+count+' '+(count===1?'record':'records')+' returned. Absence not established.';
 }
 async function capabilities(){
- try{const r=await fetch('/api/v1/capabilities');const c=await r.json();canExecute=r.ok&&c.execute===true;canInfer=r.ok&&c.sovereign_inference_configured===true;$('mode').textContent=canExecute?'Read-only Bitmagnet execution configured. Concept terms are experimental and not CPE-validated.':'Planning only: Bitmagnet execution is not configured. No CPE writes or payload downloads.';$('submit').textContent=canExecute?'Run read-only search':'Plan query';}
- catch(e){$('mode').textContent='Capability check failed; query planning may still be available.';}
+ try{const r=await fetch('/api/v1/capabilities');const c=await r.json();canExecute=r.ok&&c.execute===true;canInfer=r.ok&&c.sovereign_inference_configured===true;$('mode').textContent=canExecute?'Index ready · Read-only':'Planning only · Index unavailable';$('mode').dataset.state=canExecute?'ready':'limited';$('submit').textContent=canExecute?'Run read-only search':'Plan query';}
+ catch(e){$('mode').textContent='Connection check failed · Planning may be available';$('mode').dataset.state='error';}
 }
 $('q').addEventListener('submit',async event=>{
  event.preventDefault();const token=++queryToken;clearQueryEvidence('Current query in progress; previous evidence cleared.');const expansions=$('terms').value.split('\n').map(s=>s.trim()).filter(Boolean).map(term=>({term,provenance:'manual-unverified'}));
@@ -713,6 +737,7 @@ function prepareSelectedConcept(){
  $('terms').value=(focusConcept.lexicalizations||[]).filter(x=>x.term&&x.term!==focusConcept.label).slice(0,31).map(x=>x.term).join('\n');
  resetConceptConsent();
  $('concept-branch-status').textContent='Pending search prepared. External search is off. No query was executed.';
+ if(document.documentElement.dataset.workspace!=='all')navigateWorkspace('#search',false);
  const input=$('query');input.focus({preventScroll:true});$('search').scrollIntoView({block:'start',behavior:'instant'});
 }
 $('concept-prepare').addEventListener('click',prepareSelectedConcept);
@@ -733,10 +758,18 @@ function renderConceptText(){
   li.append(span,document.createTextNode(' ('+(x.language||'unknown language')+')'));
  });
  const labels=new Map(conceptCatalog.concepts.map(node=>[node.id,node.label]));
- const outgoing=(n.relations||[]).map(r=>[n.label,r.predicate,labels.get(r.target_id)||r.target_id]);
- const incoming=conceptCatalog.concepts.flatMap(node=>(node.relations||[]).filter(r=>r.target_id===n.id&&node.id!==n.id).map(r=>[node.label,r.predicate,n.label]));
- addList(relations,'Directed relationships (preview only)',[...outgoing,...incoming],(li,r)=>{
-  li.dir='auto';li.textContent=r[0]+' — '+r[1]+' — '+r[2];
+ const outgoing=(n.relations||[]).map(r=>({from:n.id,fromLabel:n.label,predicate:r.predicate,to:r.target_id,toLabel:labels.get(r.target_id)||r.target_id}));
+ const incoming=conceptCatalog.concepts.flatMap(node=>(node.relations||[]).filter(r=>r.target_id===n.id&&node.id!==n.id).map(r=>({from:node.id,fromLabel:node.label,predicate:r.predicate,to:n.id,toLabel:n.label})));
+ const names={'subclass_of':'is a kind of','broader':'has broader concept','skos:broader':'has broader concept','narrower':'has narrower concept','skos:narrower':'has narrower concept','related':'related to'};
+ addList(relations,'Relationships · Preview',[...outgoing,...incoming],(li,r)=>{
+  li.dir='auto';li.className='relation-row';
+  const endpoint=(id,label)=>{
+   if(id===n.id||!labels.has(id)){const span=document.createElement('span');span.textContent=label;return span;}
+   const b=document.createElement('button');b.type='button';b.className='relation-pivot';b.dataset.conceptId=id;b.textContent=label;b.setAttribute('aria-label',label+' — explore concept');b.addEventListener('click',()=>{$('concept-filter').value='';chooseConcept(id,'list');});return b;
+  };
+  const predicate=document.createElement('span');predicate.className='relation-predicate';predicate.textContent=names[r.predicate]||r.predicate;
+  const raw=document.createElement('span');raw.className='sr-only';raw.textContent=' ('+r.predicate+')';predicate.append(raw);
+  li.append(endpoint(r.from,r.fromLabel),predicate,endpoint(r.to,r.toLabel));
  });
 }
 function renderConceptList(){
@@ -930,6 +963,40 @@ $('q').addEventListener('submit',()=>{
  const all=document.querySelector('input[name="result-track"][value="all"]');
  if(all){all.checked=true;document.querySelectorAll('[data-result-track]').forEach(panel=>panel.hidden=false);}
 });
+// A view is presentation only. Keep the same DOM, pending query, evidence and API.
+const workspaceRoutes={'#top':'search','#search':'search','#results':'search','#concepts':'explore','#observations':'inspect','#external-evidence':'inspect','#facets':'inspect','#sweep':'research','#technical-evidence':'developer','#all-tools':'all'};
+const workspaceAnchors={search:'#search',explore:'#concepts',inspect:'#observations',research:'#sweep',developer:'#technical-evidence'};
+function renderWorkspace(hash,focus=false){
+ const ws=workspaceRoutes[hash]||'search';
+ document.documentElement.dataset.workspace=ws;
+ document.querySelectorAll('[data-workspace]').forEach(node=>{node.hidden=ws!=='all'&&node.dataset.workspace!==ws;});
+ const primary=hash==='#results'?'#results':workspaceAnchors[ws];
+ document.querySelectorAll('.primary-nav [data-route]').forEach(a=>{
+  if(a.getAttribute('href')===primary)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+ });
+ if(ws==='all')$('all-tools').setAttribute('aria-current','page');else $('all-tools').removeAttribute('aria-current');
+ if(ws==='research'||ws==='all')$('research-query').textContent=$('query').value?'Query: '+$('query').value:'No search phrase prepared.';
+ if(focus){
+  const target=$(hash.slice(1))||$(workspaceAnchors[ws]?.slice(1))||$('main-content');
+  const heading=target.querySelector('h2,h1')||target;
+  if(!heading.hasAttribute('tabindex'))heading.setAttribute('tabindex','-1');
+  heading.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:'instant'});
+ }
+}
+function navigateWorkspace(hash,focus=true){
+ if(!Object.hasOwn(workspaceRoutes,hash))return;
+ if(location.hash!==hash)history.pushState(null,'',hash);
+ renderWorkspace(hash,focus);
+}
+document.querySelectorAll('[data-route],.product-brand').forEach(a=>a.addEventListener('click',event=>{
+ if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+ const hash=a.getAttribute('href');if(!Object.hasOwn(workspaceRoutes,hash))return;
+ event.preventDefault();navigateWorkspace(hash);
+}));
+window.addEventListener('hashchange',()=>{if(Object.hasOwn(workspaceRoutes,location.hash)||!location.hash)renderWorkspace(location.hash||'#search',true);});
+window.addEventListener('popstate',()=>{if(Object.hasOwn(workspaceRoutes,location.hash)||!location.hash)renderWorkspace(location.hash||'#search',false);});
+$('query').addEventListener('input',()=>{$('research-query').textContent=$('query').value?'Query: '+$('query').value:'No search phrase prepared.';});
+renderWorkspace(Object.hasOwn(workspaceRoutes,location.hash)?location.hash:'#search');
 // Example phrases fill the search field without silently executing a query.
 document.querySelectorAll('.example-query').forEach(button=>{
  button.addEventListener('click',()=>{const query=$('query');query.value=button.dataset.query||'';query.focus();});
