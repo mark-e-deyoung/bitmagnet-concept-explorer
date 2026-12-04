@@ -37,8 +37,11 @@ func TestSweepDedupRetainsAllBindingsAndAbstainsFromAmbiguousConcept(t *testing.
 	if plan.Searxng[2].ConceptID != "fixture.one" || plan.Searxng[2].Language != "th" {
 		t.Fatalf("single concept language binding changed: %+v", plan.Searxng[2])
 	}
+	if len(plan.LocaleCoverage) != 2 {
+		t.Fatalf("missing requested locale coverage: %+v", plan.LocaleCoverage)
+	}
 	for i, row := range plan.LocaleCoverage {
-		if row.MatchingBindings != 2-i || row.BitmagnetBoundQueries != 1 || row.BitmagnetState != "planned_unscoped" ||
+		if row.MatchingBindings != 2-i || row.BitmagnetEligibleTerms != 1 || row.BitmagnetBoundQueries != 1 || row.BitmagnetState != "planned_unscoped" ||
 			row.SearxngEligibleTerms != 1 || row.SearxngPlannedQueries != 1 || row.SearxngState != "planned" {
 			t.Fatalf("wrong plan coverage: %+v", row)
 		}
@@ -62,8 +65,8 @@ func TestSweepLocaleCoverageSeparatesMissingFromBudgetAndDisabled(t *testing.T) 
 		t.Fatal(err)
 	}
 	want := []SweepLocaleCoverage{
-		{RequestedLanguage: "de", MatchingBindings: 1, BitmagnetBoundQueries: 1, BitmagnetState: "planned_unscoped", SearxngEligibleTerms: 1, SearxngPlannedQueries: 1, SearxngState: "planned"},
-		{RequestedLanguage: "ja", MatchingBindings: 1, BitmagnetState: "omitted_budget", SearxngEligibleTerms: 1, SearxngState: "omitted_budget"},
+		{RequestedLanguage: "de", MatchingBindings: 1, BitmagnetEligibleTerms: 1, BitmagnetBoundQueries: 1, BitmagnetState: "planned_unscoped", SearxngEligibleTerms: 1, SearxngPlannedQueries: 1, SearxngState: "planned"},
+		{RequestedLanguage: "ja", MatchingBindings: 1, BitmagnetEligibleTerms: 1, BitmagnetState: "omitted_budget", SearxngEligibleTerms: 1, SearxngState: "omitted_budget"},
 		{RequestedLanguage: "th-th", BitmagnetState: "no_exact_lexicalization", SearxngState: "no_exact_lexicalization"},
 	}
 	if len(p.LocaleCoverage) != len(want) {
@@ -95,5 +98,27 @@ func TestSweepUnsafePinnedDuplicateCannotBorrowUserFTSAuthority(t *testing.T) {
 	q.ConceptIDs = []string{"fixture.unsafe"}
 	if _, err := makeSweepPlan(q); err == nil || !strings.Contains(err.Error(), "CPE-generated lexicalization") {
 		t.Fatalf("unsafe pinned duplicate bypassed validation: %v", err)
+	}
+}
+
+func TestSweepLocaleCoverageRetainsPartialPlan(t *testing.T) {
+	setupFixtureGraph(t, `{"schema_version":"bce-graph-preview-v1","snapshot_id":"partial-binding-fixture","concepts":[{"id":"fixture.cue","label":"shared","lexicalizations":[{"language":"de","term":"shared"},{"language":"de","term":"alternate"}]}]}`)
+	t.Setenv("BCE_SEARXNG_SWEEP_ALLOWED", "true")
+	t.Setenv("BCE_SEARXNG_URL", "http://127.0.0.1:8090/search")
+	p, err := makeSweepPlan(SweepRequest{
+		Query: "shared", ConceptIDs: []string{"fixture.cue"}, Languages: []string{"de"},
+		IncludeSearxng: true, ExternalConsent: true, MaxBitmagnetQueries: 1, MaxSearxngQueries: 2,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.LocaleCoverage) != 1 {
+		t.Fatalf("missing locale receipt: %+v", p.LocaleCoverage)
+	}
+	row := p.LocaleCoverage[0]
+	if row.MatchingBindings != 2 || row.BitmagnetEligibleTerms != 2 || row.BitmagnetBoundQueries != 1 ||
+		row.BitmagnetState != "partially_planned_unscoped" || row.SearxngEligibleTerms != 2 ||
+		row.SearxngPlannedQueries != 1 || row.SearxngState != "partially_planned" {
+		t.Fatalf("partial coverage disguised as complete: %+v", row)
 	}
 }

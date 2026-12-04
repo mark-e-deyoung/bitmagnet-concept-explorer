@@ -42,13 +42,14 @@ func mergeSweepBindings(dst *SweepQuery, duplicate SweepQuery) {
 // binding, not locale-specific searches. No fallback from regional/script tags
 // is inferred, and "und" cannot claim provider locale coverage.
 type SweepLocaleCoverage struct {
-	RequestedLanguage     string `json:"requested_language"`
-	MatchingBindings      int    `json:"matching_bindings"`
-	BitmagnetBoundQueries int    `json:"bitmagnet_bound_queries"`
-	BitmagnetState        string `json:"bitmagnet_state"`
-	SearxngEligibleTerms  int    `json:"searxng_eligible_terms"`
-	SearxngPlannedQueries int    `json:"searxng_planned_queries"`
-	SearxngState          string `json:"searxng_state"`
+	RequestedLanguage      string `json:"requested_language"`
+	MatchingBindings       int    `json:"matching_bindings"`
+	BitmagnetEligibleTerms int    `json:"bitmagnet_eligible_terms"`
+	BitmagnetBoundQueries  int    `json:"bitmagnet_bound_queries"`
+	BitmagnetState         string `json:"bitmagnet_state"`
+	SearxngEligibleTerms   int    `json:"searxng_eligible_terms"`
+	SearxngPlannedQueries  int    `json:"searxng_planned_queries"`
+	SearxngState           string `json:"searxng_state"`
 }
 
 func bindingMatchesLocale(binding SweepQueryBinding, lang string) bool {
@@ -60,6 +61,7 @@ func sweepLocaleCoverage(requested []string, forms []SweepQuery, plan SweepPlan)
 	for _, raw := range requested {
 		lang := strings.ToLower(strings.TrimSpace(raw))
 		row := SweepLocaleCoverage{RequestedLanguage: lang, BitmagnetState: "no_exact_lexicalization", SearxngState: "no_exact_lexicalization"}
+		localEligible := map[string]bool{}
 		eligible := map[string]bool{}
 		for _, form := range forms {
 			for _, b := range form.Bindings {
@@ -68,11 +70,13 @@ func sweepLocaleCoverage(requested []string, forms []SweepQuery, plan SweepPlan)
 				}
 				row.MatchingBindings++
 				term := strings.TrimSpace(form.Term)
+				localEligible[strings.ToLower(term)] = true
 				if lang != "und" && safeExternalSweepTerm(term) {
 					eligible[strings.ToLower(term)] = true
 				}
 			}
 		}
+		row.BitmagnetEligibleTerms = len(localEligible)
 		row.SearxngEligibleTerms = len(eligible)
 		for _, query := range plan.Bitmagnet {
 			for _, b := range query.Bindings {
@@ -83,8 +87,12 @@ func sweepLocaleCoverage(requested []string, forms []SweepQuery, plan SweepPlan)
 			}
 		}
 		if row.MatchingBindings > 0 {
-			row.BitmagnetState = "omitted_budget"
-			if row.BitmagnetBoundQueries > 0 {
+			switch {
+			case row.BitmagnetBoundQueries == 0:
+				row.BitmagnetState = "omitted_budget"
+			case row.BitmagnetBoundQueries < row.BitmagnetEligibleTerms:
+				row.BitmagnetState = "partially_planned_unscoped"
+			default:
 				row.BitmagnetState = "planned_unscoped"
 			}
 		}

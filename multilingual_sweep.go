@@ -70,9 +70,9 @@ type SweepQuery struct {
 	Bindings   []SweepQueryBinding `json:"bindings,omitempty"`
 }
 type SweepPlan struct {
-	LocaleCoverage []SweepLocaleCoverage `json:"locale_coverage,omitempty"`
-	SubmittedQuery string                `json:"submitted_query"`
-	ConceptView    *SweepConceptView     `json:"concept_view,omitempty"`
+	LocaleCoverage   []SweepLocaleCoverage `json:"locale_coverage,omitempty"`
+	SubmittedQuery   string                `json:"submitted_query"`
+	ConceptView      *SweepConceptView     `json:"concept_view,omitempty"`
 	conceptRules     []sweepConceptRule
 	FileInspection   *SweepFileOptions   `json:"file_inspection,omitempty"`
 	MetadataTerms    []SweepMetadataTerm `json:"metadata_terms,omitempty"`
@@ -351,6 +351,7 @@ func makeSweepPlan(r SweepRequest) (SweepPlan, error) {
 		}
 	}
 	plan.LocaleCoverage = sweepLocaleCoverage(r.Languages, forms, plan)
+	plan.Warnings = append(plan.Warnings, "Query bindings retain source records after existing case-folded transport deduplication; shared transport keys are not sense equivalence. Locale coverage is planned only; Bitmagnet queries are unscoped.")
 	sort.Strings(plan.Omitted)
 	return plan, nil
 }
