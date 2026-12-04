@@ -366,7 +366,7 @@ section,fieldset,form{min-width:0}
 </details>
 </form></section>
 <section class="section-space" id="results" aria-labelledby="results-heading"><div class="results-header"><h2 id="results-heading" tabindex="-1">Search results</h2><a id="edit-search" href="#search">Edit search</a></div><p id="request-context" class="request-context" hidden></p><p class="section-intro results-intro">Distinct bounded observations, not proof of corpus-wide presence or absence.</p>
-<p class="status-banner" id="status" role="status" aria-live="polite">Results are metadata observations, not concept validation or content recommendations.</p>
+<div id="query-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div><div id="panel-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div><p class="status-banner" id="status">Results are metadata observations, not concept validation or content recommendations.</p>
 <fieldset class="track-picker" id="result-view"><legend>Show results</legend>
 <label><input type="radio" name="result-track" value="all" checked> All groups</label><label><input type="radio" name="result-track" value="direct"> Direct only</label><label><input type="radio" name="result-track" value="overlap"> Shared</label><label><input type="radio" name="result-track" value="concept"> Expanded only</label></fieldset>
 <div class="cols" id="result-groups">
@@ -396,16 +396,16 @@ section,fieldset,form{min-width:0}
 <div class="viz-scroller" tabindex="0" role="region" aria-label="Scrollable provisional concept diagram"><svg id="concept-graph" class="graph" viewBox="0 0 700 350" role="group" aria-label="Interactive provisional concept relationships"></svg></div></details></section>
 <section id="observations" class="panel section-space" aria-labelledby="observed-title"><h2 id="observed-title">Inspect concepts found in these results</h2>
 <p class="note">These are title-lexical evidence candidates from this query's bounded results, not the CPE ontology's related concepts or validated semantic classifications.</p>
-<p id="observed-status" role="status">Run a search to derive a separate observed graph.</p>
+<p id="observed-status">Run a search to derive a separate observed graph.</p>
 <h3>Observed candidates</h3><div id="observed-list" class="concept-buttons" role="group" aria-label="Concept evidence selectors"></div>
-<p id="observed-selection" role="status" aria-atomic="true"></p><div id="observed-items"></div>
+<p id="observed-selection"></p><div id="observed-items"></div>
 <details class="advanced" id="observed-visual"><summary>Show visual evidence map (optional)</summary>
 <ul class="viz-key" aria-label="Observed evidence diagram legend"><li><span class="viz-dot observed" aria-hidden="true"></span>Title-lexical candidate</li><li><span class="viz-dot selected" aria-hidden="true"></span>Selected evidence</li></ul>
 <p class="viz-help">The native evidence-selection buttons above provide an alternative to the diagram.</p>
 <div class="viz-scroller" tabindex="0" role="region" aria-label="Scrollable observed evidence diagram"><svg id="observed-graph" class="graph" viewBox="0 0 700 340" role="group" aria-label="Interactive observed title-lexical evidence"></svg></div></details></section>
 <section id="facets" class="panel" aria-labelledby="native-facet-title"><h2 id="native-facet-title">Native Bitmagnet corpus metadata facets</h2>
 <p>Optional native database aggregation. Counts can be estimates; these are not accepted CPE concepts.</p>
-<button type="button" id="native-facet-button">Load native corpus-side counts</button><p id="native-facet-status" aria-live="polite">Not requested.</p><div id="native-facet-data"></div></section>
+<button type="button" id="native-facet-button">Load native corpus-side counts</button><p id="native-facet-status">Not requested.</p><div id="native-facet-data"></div></section>
 <section id="sweep" class="panel section-space" aria-labelledby="sweep-title"><h2 id="sweep-title">Explore across languages</h2>
 <p>Search this query using the selected pinned-preview concept's language-specific terms. The private Bitmagnet index is queried first; external SearXNG searches require separate consent and operator permission.</p>
 <label for="sweep-languages">Sweep languages (comma-separated, for example en,de,th,ja,zh)</label>
@@ -427,7 +427,7 @@ section,fieldset,form{min-width:0}
 <p><label><input type="checkbox" id="sweep-web" style="width:auto"> Enable private SearXNG multilingual sweep</label></p>
 <p><label><input type="checkbox" id="sweep-consent" style="width:auto"> I explicitly authorize sending these selected query terms to the configured private SearXNG, whose engines may forward them to third-party providers</label></p>
 <p><button type="button" id="sweep-plan">Preview sweep plan</button> <button type="button" id="sweep-run">Execute bounded sweep</button> <button type="button" id="sweep-limits">View source budget</button></p>
-<p id="sweep-status" aria-live="polite">No sweep executed; external search is off by default.</p>
+<p id="sweep-status">No sweep executed; external search is off by default.</p>
 <div id="sweep-file-evidence"></div><pre id="sweep-details"></pre></section>
 <section class="panel" id="technical-evidence"><h2>Request diagnostics</h2><details class="advanced"><summary>Show raw evidence, groups, coverage and failures</summary><pre id="details"></pre></details></section>
 <section class="machine-note" aria-label="Automation and agent access"><details><summary>Developer and agent access</summary><p>Use the same read-only service contracts as this workbench. Prefer structured endpoints to scraping this page; authority remains research-only.</p><p><a href="/api/v1/capabilities">Service capabilities (JSON)</a> · <a href="/api/v1/concepts">Concept preview (JSON)</a></p></details></section>
@@ -477,9 +477,22 @@ function displayItems(id,items){
 }
 function clearQueryEvidence(message){
  observedToken++;facetToken++;sweepToken++;limitsToken++;sweepDisplayToken++;
+ $('panel-announcement').textContent='';
  for(const id of ['direct','concept','overlap','external','details','observed-graph','observed-list','observed-items','observed-selection','observed-status','native-facet-data','native-facet-status','sweep-details','sweep-status','sweep-file-evidence']){
   const node=$(id);node.replaceChildren();node.textContent=message;node.setAttribute?.('data-ui-state','idle');
  }
+}
+// Only explicit inspection actions use the secondary announcement channel.
+// Ordinary query invalidation and automatic derived evidence update visible text silently.
+function announcePanel(message){$('panel-announcement').textContent=message;}
+function setPanelStatus(id,message,state){
+ const node=$(id);node.textContent=message;node.setAttribute?.('data-ui-state',state);
+ announcePanel(message);
+}
+function queryOutcomeAnnouncement(state,count){
+ if(state==='complete')return count===0?'Search complete. No matches in this bounded response. Absence not established.':'Search complete. '+count+' '+(count===1?'record':'records')+' found in this bounded response.';
+ if(state==='failed')return 'Search failed. '+count+' '+(count===1?'record':'records')+' returned. Absence not established.';
+ return 'Search incomplete. '+count+' '+(count===1?'record':'records')+' returned. Absence not established.';
 }
 async function capabilities(){
  try{const r=await fetch('/api/v1/capabilities');const c=await r.json();canExecute=r.ok&&c.execute===true;canInfer=r.ok&&c.sovereign_inference_configured===true;$('mode').textContent=canExecute?'Read-only Bitmagnet execution configured. Concept terms are experimental and not CPE-validated.':'Planning only: Bitmagnet execution is not configured. No CPE writes or payload downloads.';$('submit').textContent=canExecute?'Run read-only search':'Plan query';}
@@ -494,20 +507,22 @@ $('q').addEventListener('submit',async event=>{
  const scope=$('request-context');scope.hidden=false;
  const active=[filters.languages.length?'Languages: '+filters.languages.join(', '):'',filters.content_types.length?'Media: '+filters.content_types.join(', '):'',filters.min_seeders!==undefined?'Min seeders: '+filters.min_seeders:'',filters.min_leechers!==undefined?'Min leechers: '+filters.min_leechers:'',filters.adult_metadata?'Adult flag: '+filters.adult_metadata:'',expansions.length?'Expansion terms: '+expansions.length:'',body.concept_ids?.length?'Concept IDs: '+body.concept_ids.length:''].filter(Boolean);
  scope.textContent='Submitted: '+body.query+' · '+(body.include_web?'Local + external requested':'Local only')+' · '+(active.length?active.join(' · '):'No additional filters');
- $('submit').disabled=true;$('status').textContent='Processing bounded request…';$('status').setAttribute?.('data-ui-state','busy');
+ $('submit').disabled=true;$('query-announcement').textContent='';$('status').textContent='Processing bounded request…';$('status').setAttribute?.('data-ui-state','busy');
  // Move once, on explicit submission, not on asynchronous response or filter edits.
  const heading=$('results-heading');heading.focus({preventScroll:true});heading.scrollIntoView({block:'start',behavior:'instant'});
+ // Fast requests announce only their outcome; a genuinely slow request gets one progress notice.
+ const progressTimer=setTimeout(()=>{if(token===queryToken&&$('status').getAttribute('data-ui-state')==='busy')$('query-announcement').textContent='Searching the index.';},700);
  try{const route=canExecute?'/api/v1/query/execute':'/api/v1/query/plan';
  const response=await fetch(route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  const data=await response.json();if(token!==queryToken)return;if(!response.ok)throw Error(data.error||('HTTP '+response.status));
- if(!canExecute){for(const id of ['direct','concept','overlap','external'])$(id).textContent='Not searched: planning only.';$('status').textContent='Plan generated; execution not configured.';$('status').setAttribute?.('data-ui-state','blocked');$('details').textContent=JSON.stringify(data,null,2);return;}
+ if(!canExecute){for(const id of ['direct','concept','overlap','external'])$(id).textContent='Not searched: planning only.';$('status').textContent='Plan generated; execution not configured.';$('status').setAttribute?.('data-ui-state','blocked');$('query-announcement').textContent='Search plan prepared. Execution is not configured. No records searched.';$('details').textContent=JSON.stringify(data,null,2);return;}
  const rows=data.results||[];displayItems('direct',rows.filter(x=>x.tracks?.includes('direct')&&!x.tracks?.includes('concept')));displayItems('concept',rows.filter(x=>x.tracks?.includes('concept')&&!x.tracks?.includes('direct')));displayItems('overlap',rows.filter(x=>x.tracks?.includes('concept')&&x.tracks?.includes('direct')));
- await renderObservedGraph(rows);
- if(token!==queryToken)return;
+ // The primary retrieval result must not wait on a derived graph.
  const state=data.state||'unknown';const complete=state==='complete';
  const outcome=complete?(rows.length?'':' · No matches in this bounded response; absence not established.'):' · Incomplete evidence; absence not established.';
  $('status').textContent='State: '+state+' · Unique observed: '+rows.length+' · Direct matches: '+(data.track_counts?.direct??0)+' · Concept matches: '+(data.track_counts?.concept??0)+outcome;
  $('status').setAttribute?.('data-ui-state',complete?'ready':state==='failed'?'error':'blocked');
+ $('query-announcement').textContent=queryOutcomeAnnouncement(state,rows.length);
  if(!complete&&!rows.length)for(const id of ['direct','concept','overlap'])$(id).textContent='No observations returned in this incomplete response; absence not established.';
  $('details').textContent=JSON.stringify({failures:data.failures,warnings:data.warnings,track_counts:data.track_counts,scope:data.filter_scope,before_filters:data.before_filters,after_filters:data.after_filters,groups:data.groups,coverage:data.coverage,term_failures:data.term_failures},null,2);
  $('native-facet-status').textContent='Counts not requested for this search.';$('native-facet-status').setAttribute?.('data-ui-state','idle');
@@ -517,8 +532,10 @@ $('q').addEventListener('submit',async event=>{
  const external=$('external');external.replaceChildren();
  for(const x of data.external_results||[]){const article=document.createElement('article');article.className='item';const strong=document.createElement('strong');strong.textContent=x.title;const p=document.createElement('div');p.textContent=x.url+' · '+(x.engines||[]).join(', ');article.append(strong,p);external.append(article)}
  if(!(data.external_results||[]).length){external.textContent=body.include_web?'No web observations returned. A failed or disabled adapter does not establish absence.':'Not requested for this search.'}
- }catch(e){if(token!==queryToken)return;clearQueryEvidence('Current query failed; prior evidence cleared. No absence inference can be drawn from this failure.');$('status').textContent='Query failed: '+e.message;$('status').setAttribute?.('data-ui-state','error');$('details').textContent='No absence inference can be drawn from this failure.';}
- finally{if(token===queryToken)$('submit').disabled=false;}
+ // The renderer owns its generation guard and error state; no extra retrieval.
+ void renderObservedGraph(rows);
+ }catch(e){if(token!==queryToken)return;clearQueryEvidence('Current query failed; prior evidence cleared. No absence inference can be drawn from this failure.');$('status').textContent='Query failed: '+e.message;$('status').setAttribute?.('data-ui-state','error');$('query-announcement').textContent='Search failed. Absence not established. Review request diagnostics.';$('details').textContent='No absence inference can be drawn from this failure.';}
+ finally{clearTimeout(progressTimer);if(token===queryToken)$('submit').disabled=false;}
 });
 // The graph is read-only and uses only a local, digest-pinned provisional projection.
 let conceptCatalog=null,focusConcept=null;
@@ -543,7 +560,7 @@ async function renderObservedGraph(rows){
   const centerCircle=svgElem('circle',{cx:center.x,cy:center.y,r:48,class:'graph-center'});
   graph.append(centerCircle);
   const centerLabel=svgElem('text',{x:center.x,y:center.y+4,'text-anchor':'middle',class:'graph-center-label'});centerLabel.textContent='Results';graph.append(centerLabel);
-  function inspect(node){
+  function inspect(node,announce=true){
    items.replaceChildren();
    const matching=new Set(edges.filter(e=>e.concept_id===node.id).map(e=>e.info_hash));
    graph.querySelectorAll('.graph-node').forEach(el=>{
@@ -553,6 +570,7 @@ async function renderObservedGraph(rows){
    el.setAttribute('aria-pressed',String(el.dataset.conceptId===node.id));
   });
   const h=document.createElement('h3');h.textContent=node.label+' — '+node.distinct_returned_torrents+' distinct returned torrents';h.dir='auto';items.append(h);$('observed-selection').textContent='Selected evidence: '+node.label+' · '+node.distinct_returned_torrents+' distinct returned records.';
+   if(announce)announcePanel($('observed-selection').textContent);
    const evidence=edges.filter(e=>e.concept_id===node.id);
    for(const e of evidence.slice(0,30)){
     const rec=subset.find(x=>x.info_hash===e.info_hash);if(!rec)continue;
@@ -590,23 +608,23 @@ async function renderObservedGraph(rows){
    const btn=document.createElement('button');btn.type='button';
    btn.textContent=node.label+' ('+node.distinct_returned_torrents+')';btn.dir='auto';btn.dataset.conceptId=node.id;btn.setAttribute('aria-pressed','false');btn.addEventListener('click',()=>inspect(node));list.append(btn);
   }
-  inspect(concepts[0]);
+  inspect(concepts[0],false);
   if(concepts.length>selected.length)status.textContent+=' · Diagram shows first 16; all available as buttons';
  }catch(e){if(token===observedToken)status.textContent='Observed evidence graph unavailable: '+e.message+'; no concept-absence inference is possible.';}
 }
 async function loadNativeFacets(){
  const token=++facetToken;
  const status=$('native-facet-status'),node=$('native-facet-data');node.replaceChildren();
- if(!canExecute){status.textContent='Bitmagnet target is not configured.';status.setAttribute?.('data-ui-state','blocked');return;}
+ if(!canExecute){setPanelStatus('native-facet-status','Bitmagnet target is not configured.','blocked');return;}
  if($('minseeders').value!==''||$('minleechers').value!==''||$('adult').value!=='any'){
-  status.textContent='Clear min-peer and source-adult filters first; those cannot be pushed into this native corpus-wide aggregation without changing semantics.';status.setAttribute?.('data-ui-state','blocked');return;
+  setPanelStatus('native-facet-status','Clear min-peer and source-adult filters first; those cannot be pushed into this native corpus-wide aggregation without changing semantics.','blocked');return;
  }
- status.textContent='Requesting bounded Bitmagnet-native metadata aggregations…';status.setAttribute?.('data-ui-state','busy');
+ setPanelStatus('native-facet-status','Requesting bounded Bitmagnet-native metadata aggregations…','busy');
  const filters={languages:$('languages').value.split(',').map(x=>x.trim()).filter(Boolean),content_types:$('media').value?[$('media').value]:[]};
  try{
   const r=await fetch('/api/v1/query/facets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:$('query').value,filters,groups:['contentType','language','genre']})});
   const x=await r.json();if(token!==facetToken)return;if(!r.ok)throw Error(x.error||'native aggregation failed');
-  status.textContent='Native query total: '+x.total_count+(x.total_count_is_estimate?' (estimate)':' (reported exact)')+'. These are source metadata aggregates, not CPE semantic counts.';status.setAttribute?.('data-ui-state','ready');
+  setPanelStatus('native-facet-status','Native query total: '+x.total_count+(x.total_count_is_estimate?' (estimate)':' (reported exact)')+'. These are source metadata aggregates, not CPE semantic counts.','ready');
   // Buckets are provider metadata, not CPE policy categories.
   // Expose original values/estimate qualifiers through native disclosures.
   const groupNames={contentType:'Content type',language:'Language',genre:'Genre'};
@@ -625,7 +643,7 @@ async function loadNativeFacets(){
    }
    details.append(ul);node.append(details);
   }
- }catch(e){if(token===facetToken){status.textContent='Native aggregate unavailable: '+e.message+'; no absence inference.';status.setAttribute?.('data-ui-state','error');}}
+ }catch(e){if(token===facetToken){setPanelStatus('native-facet-status','Native aggregate unavailable: '+e.message+'; no absence inference.','error');}}
 }
 $('native-facet-button').addEventListener('click',loadNativeFacets);
 function svgElem(tag,attrs){const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));return el;}
@@ -861,7 +879,7 @@ async function sweepAction(execute){
  try{
   const req=buildSweepRequest();
   if(req.include_searxng&&!req.external_consent)throw Error('External multilingual sweep requires a separate consent checkbox.');
-  status.textContent=execute?'Executing permitted bounded sweep…':'Preparing bounded sweep plan…';status.setAttribute?.('data-ui-state','busy');
+  setPanelStatus('sweep-status',execute?'Executing permitted bounded sweep…':'Preparing bounded sweep plan…','busy');
   const path=execute?'/api/v1/sweeps/execute':'/api/v1/sweeps/plan';
   const controller=new AbortController();
   clientDeadline=setTimeout(()=>controller.abort(),80000);
@@ -877,24 +895,24 @@ async function sweepAction(execute){
   }else{
    status.textContent='Plan ready; '+data.bitmagnet_queries.length+' Bitmagnet / '+data.searxng_queries.length+' SearXNG queries';
   }
-  status.setAttribute?.('data-ui-state','ready');
+  status.setAttribute?.('data-ui-state','ready');announcePanel(status.textContent);
   details.textContent=JSON.stringify(data,null,2);
   if(execute)renderSweepFiles(data.file_inspection,data.bitmagnet?.results);
- }catch(e){if(token===sweepToken&&displayToken===sweepDisplayToken){status.textContent='Sweep blocked, canceled, or failed: '+e.message+'; no absence conclusion or automatic retry.';status.setAttribute?.('data-ui-state','error');}}
+ }catch(e){if(token===sweepToken&&displayToken===sweepDisplayToken){setPanelStatus('sweep-status','Sweep blocked, canceled, or failed: '+e.message+'; no absence conclusion or automatic retry.','error');}}
  finally{clearTimeout(clientDeadline);if(token===sweepToken){btn.disabled=false;preview.disabled=false}}
 }
 $('sweep-plan').addEventListener('click',()=>sweepAction(false));
 $('sweep-run').addEventListener('click',()=>sweepAction(true));
 $('sweep-limits').addEventListener('click',async()=>{
  const token=++limitsToken,displayToken=++sweepDisplayToken;
- $('sweep-status').textContent='Reading local sweep limits…';$('sweep-status').setAttribute?.('data-ui-state','busy');
+ setPanelStatus('sweep-status','Reading local sweep limits…','busy');
  try{
   const res=await fetch('/api/v1/sweeps/limits');const data=await res.json();if(token!==limitsToken||displayToken!==sweepDisplayToken)return;
   if(!res.ok)throw Error(data.error||'limits unavailable');
   $('sweep-status').textContent='SearXNG JSON budget: '+data.remaining_searxng_json_requests+'/'+data.max_searxng_json_requests_per_hour+' remaining in current local window · cooldown: '+data.searxng_cooldown_seconds+'s · sweep deadline: '+data.sweep_deadline_seconds+'s · caller wait: '+data.client_timeout_seconds+'s · active sweep cap: '+data.max_concurrent_sweeps+' · external sweep admitted: '+String(data.searxng_sweep_admitted);
-  $('sweep-status').setAttribute?.('data-ui-state','ready');
+  $('sweep-status').setAttribute?.('data-ui-state','ready');announcePanel($('sweep-status').textContent);
   $('sweep-details').textContent=JSON.stringify(data,null,2);
- }catch(e){if(token===limitsToken&&displayToken===sweepDisplayToken){$('sweep-status').textContent='Local provider limit status unavailable: '+e.message;$('sweep-status').setAttribute?.('data-ui-state','error');}}
+ }catch(e){if(token===limitsToken&&displayToken===sweepDisplayToken){$('sweep-status').textContent='Local provider limit status unavailable: '+e.message;$('sweep-status').setAttribute?.('data-ui-state','error');announcePanel($('sweep-status').textContent);}}
 });
 
 $('edit-search').addEventListener('click',event=>{event.preventDefault();const query=$('query');query.focus({preventScroll:true});$('search').scrollIntoView({block:'start',behavior:'instant'});});

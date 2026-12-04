@@ -15,7 +15,7 @@ const clearIDs = [
   'observed-graph', 'observed-list', 'observed-items', 'observed-selection', 'observed-status',
   'native-facet-data', 'native-facet-status', 'sweep-details', 'sweep-status', 'sweep-file-evidence',
 ];
-const makeElements = () => new Map([...clearIDs, 'minseeders', 'minleechers', 'adult', 'sweep-run', 'sweep-plan', 'sweep-limits', 'languages', 'media', 'query'].map(id => [id, {
+const makeElements = () => new Map([...clearIDs, 'panel-announcement', 'minseeders', 'minleechers', 'adult', 'sweep-run', 'sweep-plan', 'sweep-limits', 'languages', 'media', 'query'].map(id => [id, {
   textContent: 'stale evidence from previous query', children: [], value: '', disabled: false,
   listeners: {}, replaceChildren() { this.children = []; },
   addEventListener(name, listener) { this.listeners[name] = listener; },
@@ -26,6 +26,7 @@ for (const scenario of ['new request', 'timeout', 'HTTP 422', 'HTTP 401']) {
   const context = { $: id => elements.get(id) };
   const generations = vm.runInNewContext(`let observedToken=0,facetToken=0,sweepToken=0,limitsToken=0,sweepDisplayToken=0; ${clearHelper}; clearQueryEvidence(${JSON.stringify(scenario)}); [observedToken,facetToken,sweepToken,limitsToken,sweepDisplayToken]`, context);
   assert.deepEqual(Array.from(generations), [1, 1, 1, 1, 1]);
+  assert.equal(elements.get('panel-announcement').textContent,'','clear does not announce stale evidence');
   for (const id of clearIDs.filter(id => id !== 'status')) {
     assert.equal(elements.get(id).textContent, scenario, `${scenario} clears ${id}`);
     assert.deepEqual(elements.get(id).children, [], `${scenario} removes nodes from ${id}`);

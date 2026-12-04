@@ -21,7 +21,9 @@ assert.ok(!beforeScript.includes('<details class="advanced" id="advanced-setting
 assert.match(beforeScript,/id="results"[^>]*aria-labelledby="results-heading"/);
 for(const id of ['concepts','observations','sweep','technical-evidence']) assert.ok(beforeScript.includes('id="'+id+'"'));
 assert.match(beforeScript,/id="mode" role="status"/);
-assert.match(beforeScript,/id="status" role="status" aria-live="polite"/);
+assert.match(beforeScript,/id="query-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"/);
+assert.match(beforeScript,/id="panel-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"/);
+assert.doesNotMatch(beforeScript,/id="(?:status|observed-status|observed-selection|native-facet-status|sweep-status)"[^>]*(?:role="status"|aria-live=)/);
 assert.doesNotMatch(beforeScript,/max="3 value="3"/);
 assert.match(beforeScript,/no torrent payload is downloaded/i);
 assert.match(beforeScript,/not CPE assessments or license determinations/);

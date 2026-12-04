@@ -578,3 +578,49 @@ test('native concept journey without diagram or implicit query changes [assistiv
  await page.locator('#concept-list button').first().focus();
  await page.locator('#concepts').screenshot({path:info.outputPath('r3-text-forced-colors.png')});
 });
+
+
+test('R5 primary result announcement is independent of graph latency and background resets [sonic-feedback-r5]',async({page},info)=>{
+ await page.goto('/',{waitUntil:'domcontentloaded'});
+ await expect(page.locator('#submit')).toHaveText('Run read-only search');
+ let releaseGraph;const held=new Promise(resolve=>releaseGraph=resolve);
+ let seen=false;
+ await page.route('**/api/v1/query/observed-graph',async route=>{
+  seen=true;await held;
+  await route.fulfill({json:{status:'lexical_candidates_observed',concepts:[{id:'public:edition',label:'Edition',distinct_returned_torrents:1}],evidence_edges:[]}});
+ });
+ await page.evaluate(()=>{
+  window.announcements=[];
+  for(const id of ['query-announcement','panel-announcement']){
+   const node=document.getElementById(id);
+   new MutationObserver(()=>{if(node.textContent)window.announcements.push({id,text:node.textContent});}).observe(node,{childList:true,subtree:true,characterData:true});
+  }
+ });
+ try{
+  await page.locator('#query').fill('creative work');
+  await page.locator('#submit').click();
+  await expect(page.locator('#status')).toContainText('Unique observed: 2');
+  await expect(page.locator('#query-announcement')).toHaveText('Search complete. 2 records found in this bounded response.');
+  await expect(page.locator('#submit')).toBeEnabled();
+  await expect.poll(()=>seen).toBe(true);
+  await expect(page.locator('#observed-list button')).toHaveCount(0);
+  await expect(page.locator('#results-heading')).toBeFocused();
+  await expect(page.locator('#panel-announcement')).toBeEmpty();
+  await page.screenshot({path:info.outputPath('r5-results-before-graph.png'),fullPage:false});
+  releaseGraph();
+  await expect(page.locator('#observed-list button')).toHaveCount(1);
+  await expect(page.locator('#panel-announcement')).toBeEmpty();
+  await page.locator('#observed-list button').click();
+  await expect(page.locator('#panel-announcement')).toContainText('Selected evidence: Edition');
+  const log=await page.evaluate(()=>window.announcements);
+  expect(log.filter(x=>x.id==='query-announcement'&&x.text.startsWith('Search complete.'))).toHaveLength(1);
+  expect(log.filter(x=>x.id==='panel-announcement')).toHaveLength(1);
+  await info.attach('announcement-dom-receipt',{body:JSON.stringify(log,null,2),contentType:'application/json'});
+  await page.route('**/api/v1/query/execute',route=>route.fulfill({json:{state:'partial',results:[],track_counts:{direct:0,concept:0},failures:[],warnings:[]}}));
+  await page.locator('#submit').click();await expect(page.locator('#query-announcement')).toHaveText('Search incomplete. 0 records returned. Absence not established.');
+  await expect(page.locator('#status')).toHaveAttribute('data-ui-state','blocked');
+  await expect(page.locator('#panel-announcement')).toBeEmpty();
+  const a=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22a','wcag22aa']).analyze();
+  expect(a.violations,a.violations.map(v=>v.id).join(',')).toEqual([]);
+ }finally{releaseGraph();}
+});
