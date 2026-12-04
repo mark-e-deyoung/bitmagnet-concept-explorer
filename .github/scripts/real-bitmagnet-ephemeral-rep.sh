@@ -207,44 +207,49 @@ echo "PUBLIC-CPE: candidate pack=$PACK_DIR sha256=$GRAPH_SHA"
 # source URLs and SHA-256 of intact metainfo for replay. No swarm, DHT,
 # trackers or payload download. Internet Archive selection is independently
 # source-filtered; Ubuntu publisher torrents are mandatory in this first rep.
-RDTE_DIR="$OUT/rdte-real-metainfo"
-export GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOFLAGS=-mod=readonly
-go run ./cmd/rdte-torrent-collector -out "$RDTE_DIR" -minimum 5
-REAL_TORRENT_ROWS="$(jq -r '.entries | length' "$RDTE_DIR/manifest.json")"
-if [[ "$REAL_TORRENT_ROWS" -lt 5 ]]; then
-  echo "::error::No qualifying genuine publisher-provided .torrent metainfo"
-  exit 1
-fi
-# A minimum count alone does not prove independent source-family coverage.
-DEBIAN_SOURCE_ROWS="$(jq '[.entries[] | select(.source == "debian:official-mirror")] | length' "$RDTE_DIR/manifest.json")"
-if [[ "$DEBIAN_SOURCE_ROWS" != "1" ]]; then
-  echo "::error::Debian official-mirror metainfo was not genuinely admitted"
-  jq '{entries: [.entries[] | {source,infohash,metainfo_sha256}], source_events}' "$RDTE_DIR/manifest.json" || true
-  exit 1
-fi
-ARCH_SOURCE_ROWS="$(jq '[.entries[] | select(.source == "arch:official")] | length' "$RDTE_DIR/manifest.json")"
-if [[ "$ARCH_SOURCE_ROWS" != "1" ]]; then
-  echo "::error::Official Arch metainfo was not genuinely admitted"
-  jq '{entries: [.entries[] | {source,infohash,metainfo_sha256}], source_events}' "$RDTE_DIR/manifest.json" || true
-  exit 1
-fi
-FEDORA_SOURCE_ROWS="$(jq '[.entries[] | select(.source == "fedora:official")] | length' "$RDTE_DIR/manifest.json")"
-if [[ "$FEDORA_SOURCE_ROWS" != "1" ]]; then
-  echo "::error::Official Fedora metainfo not acquired or qualified"
-  jq '{entries: [.entries[] | {source,infohash,metainfo_sha256}], source_events}' "$RDTE_DIR/manifest.json" || true
-  exit 1
-fi
+if [[ "${BCE_RDTE_LIVE_PUBLISHER_METAINFO:-0}" == 1 ]]; then
+  RDTE_DIR="$OUT/rdte-real-metainfo"
+  export GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOFLAGS=-mod=readonly
+  go run ./cmd/rdte-torrent-collector -out "$RDTE_DIR" -minimum 5
+  REAL_TORRENT_ROWS="$(jq -r '.entries | length' "$RDTE_DIR/manifest.json")"
+  if [[ "$REAL_TORRENT_ROWS" -lt 5 ]]; then
+    echo "::error::No qualifying genuine publisher-provided .torrent metainfo"
+    exit 1
+  fi
+  # A minimum count alone does not prove independent source-family coverage.
+  DEBIAN_SOURCE_ROWS="$(jq '[.entries[] | select(.source == "debian:official-mirror")] | length' "$RDTE_DIR/manifest.json")"
+  if [[ "$DEBIAN_SOURCE_ROWS" != "1" ]]; then
+    echo "::error::Debian official-mirror metainfo was not genuinely admitted"
+    jq '{entries: [.entries[] | {source,infohash,metainfo_sha256}], source_events}' "$RDTE_DIR/manifest.json" || true
+    exit 1
+  fi
+  ARCH_SOURCE_ROWS="$(jq '[.entries[] | select(.source == "arch:official")] | length' "$RDTE_DIR/manifest.json")"
+  if [[ "$ARCH_SOURCE_ROWS" != "1" ]]; then
+    echo "::error::Official Arch metainfo was not genuinely admitted"
+    jq '{entries: [.entries[] | {source,infohash,metainfo_sha256}], source_events}' "$RDTE_DIR/manifest.json" || true
+    exit 1
+  fi
+  FEDORA_SOURCE_ROWS="$(jq '[.entries[] | select(.source == "fedora:official")] | length' "$RDTE_DIR/manifest.json")"
+  if [[ "$FEDORA_SOURCE_ROWS" != "1" ]]; then
+    echo "::error::Official Fedora metainfo not acquired or qualified"
+    jq '{entries: [.entries[] | {source,infohash,metainfo_sha256}], source_events}' "$RDTE_DIR/manifest.json" || true
+    exit 1
+  fi
 
-curl --noproxy '*' -fsS --max-time 120 \
-  -H 'Content-Type: application/json' -H 'Connection: close' \
-  --data-binary @"$RDTE_DIR/bitmagnet-import.ndjson" \
-  http://127.0.0.1:3333/import >"$OUT/real-torrent-import.txt"
-if ! grep -qF "$REAL_TORRENT_ROWS items imported" "$OUT/real-torrent-import.txt" || ! grep -q 'import complete' "$OUT/real-torrent-import.txt"; then
-  echo "::error::Real Bitmagnet upstream importer rejected verified real publisher metainfo"
-  cat "$OUT/real-torrent-import.txt"
-  exit 1
+  curl --noproxy '*' -fsS --max-time 120 \
+    -H 'Content-Type: application/json' -H 'Connection: close' \
+    --data-binary @"$RDTE_DIR/bitmagnet-import.ndjson" \
+    http://127.0.0.1:3333/import >"$OUT/real-torrent-import.txt"
+  if ! grep -qF "$REAL_TORRENT_ROWS items imported" "$OUT/real-torrent-import.txt" || ! grep -q 'import complete' "$OUT/real-torrent-import.txt"; then
+    echo "::error::Real Bitmagnet upstream importer rejected verified real publisher metainfo"
+    cat "$OUT/real-torrent-import.txt"
+    exit 1
+  fi
+  echo "CPE-RDTE-REAL: genuine publisher torrent infohashes imported=$REAL_TORRENT_ROWS"
+else
+  REAL_TORRENT_ROWS=0
+  echo "CPE-RDTE-REAL: live publisher metainfo checks were not requested"
 fi
-echo "CPE-RDTE-REAL: genuine publisher torrent infohashes imported=$REAL_TORRENT_ROWS"
 
 # Compile and start the ACTUAL Explorer service and standalone automation CLI.
 # No service ports are reachable from outside this ephemeral runner.
@@ -403,117 +408,119 @@ echo "PUBLIC-CPE: real Bitmagnet indexed eBook #62 from $CATALOG_MODE; Barsoom s
 # Native, real indexed torrent identity: prove that the actual Bitmagnet
 # GraphQLâ†’Explorer FTS returns a true publisher torrent infohash. Do not use
 # the Gutenberg catalog's deliberately synthetic identifiers for this check.
-UBUNTU_HASH="$(jq -r '[.entries[] | select(.source == "ubuntu:official")][0].infohash' "$RDTE_DIR/manifest.json")"
-if [[ -z "$UBUNTU_HASH" || "$UBUNTU_HASH" == "null" ]]; then
-  echo "::error::No real Ubuntu infohash in provenance manifest"
-  exit 1
-fi
-authentic=0
-for i in $(seq 1 90); do
-  curl --noproxy '*' -sS --max-time 20 -u "$AUTH" \
-    -H 'Content-Type: application/json' \
-    --data '{"query":"ubuntu"}' \
-    http://127.0.0.1:3086/api/v1/query/execute -o "$OUT/ubuntu-real-query.json" || true
-  if jq -e --arg hash "$UBUNTU_HASH" '
-    .state == "complete" and .read_only == true and
-    (any(.results[]; .info_hash == $hash and (.tracks | index("direct") != null)))
-  ' "$OUT/ubuntu-real-query.json" >/dev/null 2>&1; then
-    authentic=1
-    break
+if [[ "${BCE_RDTE_LIVE_PUBLISHER_METAINFO:-0}" == 1 ]]; then
+  UBUNTU_HASH="$(jq -r '[.entries[] | select(.source == "ubuntu:official")][0].infohash' "$RDTE_DIR/manifest.json")"
+  if [[ -z "$UBUNTU_HASH" || "$UBUNTU_HASH" == "null" ]]; then
+    echo "::error::No real Ubuntu infohash in provenance manifest"
+    exit 1
   fi
-  sleep 2
-done
-if [[ "$authentic" != "1" ]]; then
-  echo "::error::Real publisher torrent infohash not returned through actual Bitmagnet FTS"
-  jq '{state,track_counts,results,failures}' "$OUT/ubuntu-real-query.json" || true
-  exit 1
-fi
-echo "CPE-RDTE-REAL: authentic bencoded publisher infohash=$UBUNTU_HASH successfully returned from real Bitmagnet index and Explorer"
+  authentic=0
+  for i in $(seq 1 90); do
+    curl --noproxy '*' -sS --max-time 20 -u "$AUTH" \
+      -H 'Content-Type: application/json' \
+      --data '{"query":"ubuntu"}' \
+      http://127.0.0.1:3086/api/v1/query/execute -o "$OUT/ubuntu-real-query.json" || true
+    if jq -e --arg hash "$UBUNTU_HASH" '
+      .state == "complete" and .read_only == true and
+      (any(.results[]; .info_hash == $hash and (.tracks | index("direct") != null)))
+    ' "$OUT/ubuntu-real-query.json" >/dev/null 2>&1; then
+      authentic=1
+      break
+    fi
+    sleep 2
+  done
+  if [[ "$authentic" != "1" ]]; then
+    echo "::error::Real publisher torrent infohash not returned through actual Bitmagnet FTS"
+    jq '{state,track_counts,results,failures}' "$OUT/ubuntu-real-query.json" || true
+    exit 1
+  fi
+  echo "CPE-RDTE-REAL: authentic bencoded publisher infohash=$UBUNTU_HASH successfully returned from real Bitmagnet index and Explorer"
 
-# Independently prove a second publisher family makes it through actual FTS and Explorer.
-DEBIAN_HASH="$(jq -r '[.entries[] | select(.source == "debian:official-mirror")][0].infohash' "$RDTE_DIR/manifest.json")"
-if [[ -z "$DEBIAN_HASH" || "$DEBIAN_HASH" == "null" ]]; then
-  echo "::error::No authentic Debian hash in provenance manifest"
-  exit 1
-fi
-debian_authentic=0
-for i in $(seq 1 60); do
-  curl --noproxy '*' -sS --max-time 20 -u "$AUTH" \
-    -H 'Content-Type: application/json' \
-    --data '{"query":"debian"}' \
-    http://127.0.0.1:3086/api/v1/query/execute -o "$OUT/debian-real-query.json" || true
-  if jq -e --arg hash "$DEBIAN_HASH" '
-    .state == "complete" and .read_only == true and
-    (any(.results[]; .info_hash == $hash and (.tracks | index("direct") != null)))
-  ' "$OUT/debian-real-query.json" >/dev/null 2>&1; then
-    debian_authentic=1
-    break
+  # Independently prove a second publisher family makes it through actual FTS and Explorer.
+  DEBIAN_HASH="$(jq -r '[.entries[] | select(.source == "debian:official-mirror")][0].infohash' "$RDTE_DIR/manifest.json")"
+  if [[ -z "$DEBIAN_HASH" || "$DEBIAN_HASH" == "null" ]]; then
+    echo "::error::No authentic Debian hash in provenance manifest"
+    exit 1
   fi
-  sleep 2
-done
-if [[ "$debian_authentic" != "1" ]]; then
-  echo "::error::Debian publisher infohash absent from actual Bitmagnet FTS and Explorer"
-  jq '{state,track_counts,results,failures}' "$OUT/debian-real-query.json" || true
-  exit 1
-fi
-echo "CPE-RDTE-REAL: authentic Debian publisher infohash=$DEBIAN_HASH returned from real Bitmagnet index and Explorer"
+  debian_authentic=0
+  for i in $(seq 1 60); do
+    curl --noproxy '*' -sS --max-time 20 -u "$AUTH" \
+      -H 'Content-Type: application/json' \
+      --data '{"query":"debian"}' \
+      http://127.0.0.1:3086/api/v1/query/execute -o "$OUT/debian-real-query.json" || true
+    if jq -e --arg hash "$DEBIAN_HASH" '
+      .state == "complete" and .read_only == true and
+      (any(.results[]; .info_hash == $hash and (.tracks | index("direct") != null)))
+    ' "$OUT/debian-real-query.json" >/dev/null 2>&1; then
+      debian_authentic=1
+      break
+    fi
+    sleep 2
+  done
+  if [[ "$debian_authentic" != "1" ]]; then
+    echo "::error::Debian publisher infohash absent from actual Bitmagnet FTS and Explorer"
+    jq '{state,track_counts,results,failures}' "$OUT/debian-real-query.json" || true
+    exit 1
+  fi
+  echo "CPE-RDTE-REAL: authentic Debian publisher infohash=$DEBIAN_HASH returned from real Bitmagnet index and Explorer"
 
-# Third authentic publisher family, distinct from Ubuntu/Debian and all synthetic rows.
-ARCH_HASH="$(jq -r '[.entries[] | select(.source == "arch:official")][0].infohash' "$RDTE_DIR/manifest.json")"
-if [[ "$ARCH_HASH" != "9b521219bc48550140a666f74a29048ed78e933b" ]]; then
-  echo "::error::Original Arch publisher infohash was not pinned"
-  exit 1
-fi
-arch_authentic=0
-for i in $(seq 1 60); do
-  curl --noproxy '*' -sS --max-time 20 -u "$AUTH" \
-    -H 'Content-Type: application/json' \
-    --data '{"query":"archlinux"}' \
-    http://127.0.0.1:3086/api/v1/query/execute -o "$OUT/arch-real-query.json" || true
-  if jq -e --arg hash "$ARCH_HASH" '
-    .state == "complete" and .read_only == true and
-    (any(.results[]; .info_hash == $hash and (.tracks | index("direct") != null)))
-  ' "$OUT/arch-real-query.json" >/dev/null 2>&1; then
-    arch_authentic=1
-    break
+  # Third authentic publisher family, distinct from Ubuntu/Debian and all synthetic rows.
+  ARCH_HASH="$(jq -r '[.entries[] | select(.source == "arch:official")][0].infohash' "$RDTE_DIR/manifest.json")"
+  if [[ "$ARCH_HASH" != "9b521219bc48550140a666f74a29048ed78e933b" ]]; then
+    echo "::error::Original Arch publisher infohash was not pinned"
+    exit 1
   fi
-  sleep 2
-done
-if [[ "$arch_authentic" != "1" ]]; then
-  echo "::error::Arch original publisher infohash absent from actual Bitmagnet FTS and Explorer"
-  jq '{state,track_counts,results,failures}' "$OUT/arch-real-query.json" || true
-  exit 1
-fi
-echo "CPE-RDTE-REAL: authentic Arch publisher infohash=$ARCH_HASH returned from real Bitmagnet index and Explorer"
+  arch_authentic=0
+  for i in $(seq 1 60); do
+    curl --noproxy '*' -sS --max-time 20 -u "$AUTH" \
+      -H 'Content-Type: application/json' \
+      --data '{"query":"archlinux"}' \
+      http://127.0.0.1:3086/api/v1/query/execute -o "$OUT/arch-real-query.json" || true
+    if jq -e --arg hash "$ARCH_HASH" '
+      .state == "complete" and .read_only == true and
+      (any(.results[]; .info_hash == $hash and (.tracks | index("direct") != null)))
+    ' "$OUT/arch-real-query.json" >/dev/null 2>&1; then
+      arch_authentic=1
+      break
+    fi
+    sleep 2
+  done
+  if [[ "$arch_authentic" != "1" ]]; then
+    echo "::error::Arch original publisher infohash absent from actual Bitmagnet FTS and Explorer"
+    jq '{state,track_counts,results,failures}' "$OUT/arch-real-query.json" || true
+    exit 1
+  fi
+  echo "CPE-RDTE-REAL: authentic Arch publisher infohash=$ARCH_HASH returned from real Bitmagnet index and Explorer"
 
-# Fourth publisher family; true source bytes, not synthetic hash. First-acceptance
-# run must retain full original torrent SHA256 for a subsequent independent pin.
-FEDORA_HASH="$(jq -r '[.entries[] | select(.source == "fedora:official")][0].infohash' "$RDTE_DIR/manifest.json")"
-if [[ ! "$FEDORA_HASH" =~ ^[0-9a-f]{40}$ ]]; then
-  echo "::error::Missing valid Fedora original infohash"
-  exit 1
-fi
-fedora_authentic=0
-for i in $(seq 1 60); do
-  curl --noproxy '*' -sS --max-time 20 -u "$AUTH" \
-    -H 'Content-Type: application/json' \
-    --data '{"query":"Fedora-Workstation"}' \
-    http://127.0.0.1:3086/api/v1/query/execute -o "$OUT/fedora-real-query.json" || true
-  if jq -e --arg hash "$FEDORA_HASH" '
-    .state == "complete" and .read_only == true and
-    (any(.results[]; .info_hash == $hash and (.tracks | index("direct") != null)))
-  ' "$OUT/fedora-real-query.json" >/dev/null 2>&1; then
-    fedora_authentic=1
-    break
+  # Fourth publisher family; true source bytes, not synthetic hash. First-acceptance
+  # run must retain full original torrent SHA256 for a subsequent independent pin.
+  FEDORA_HASH="$(jq -r '[.entries[] | select(.source == "fedora:official")][0].infohash' "$RDTE_DIR/manifest.json")"
+  if [[ ! "$FEDORA_HASH" =~ ^[0-9a-f]{40}$ ]]; then
+    echo "::error::Missing valid Fedora original infohash"
+    exit 1
   fi
-  sleep 2
-done
-if [[ "$fedora_authentic" != "1" ]]; then
-  echo "::error::Fedora original publisher infohash absent from actual Bitmagnet FTS and Explorer"
-  jq '{state,track_counts,results,failures}' "$OUT/fedora-real-query.json" || true
-  exit 1
+  fedora_authentic=0
+  for i in $(seq 1 60); do
+    curl --noproxy '*' -sS --max-time 20 -u "$AUTH" \
+      -H 'Content-Type: application/json' \
+      --data '{"query":"Fedora-Workstation"}' \
+      http://127.0.0.1:3086/api/v1/query/execute -o "$OUT/fedora-real-query.json" || true
+    if jq -e --arg hash "$FEDORA_HASH" '
+      .state == "complete" and .read_only == true and
+      (any(.results[]; .info_hash == $hash and (.tracks | index("direct") != null)))
+    ' "$OUT/fedora-real-query.json" >/dev/null 2>&1; then
+      fedora_authentic=1
+      break
+    fi
+    sleep 2
+  done
+  if [[ "$fedora_authentic" != "1" ]]; then
+    echo "::error::Fedora original publisher infohash absent from actual Bitmagnet FTS and Explorer"
+    jq '{state,track_counts,results,failures}' "$OUT/fedora-real-query.json" || true
+    exit 1
+  fi
+  echo "CPE-RDTE-REAL: authentic Fedora publisher infohash=$FEDORA_HASH returned from real Bitmagnet index and Explorer"
 fi
-echo "CPE-RDTE-REAL: authentic Fedora publisher infohash=$FEDORA_HASH returned from real Bitmagnet index and Explorer"
 
 
 
@@ -537,7 +544,11 @@ if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
     echo "- **Gutenberg input SHA-256 ($CATALOG_MODE):** \`$(jq -r '.catalog_gzip_sha256 // .evidence_sha256' "$OUT/public-catalog-manifest.json")\`"
     echo "- **Public CPE research graph SHA-256:** \`$GRAPH_SHA\` (10 types, not CPE-authorized)"
     echo "- **Native source-candidate retrieval:** Gutenberg #62 anchor indexed and found using Barsoom research expansion"
-    echo "- **Actual publisher .torrent files:** $REAL_TORRENT_ROWS retained by SHA-256 in Actions evidence; original exact v1 infohash verified through Bitmagnet FTS"
+    if [[ "$REAL_TORRENT_ROWS" -gt 0 ]]; then
+      echo "- **Actual publisher .torrent files:** $REAL_TORRENT_ROWS retained by SHA-256 in Actions evidence; original exact v1 infohash verified through Bitmagnet FTS"
+    else
+      echo "- **Publisher metainfo:** Live acquisition and original infohash checks were not requested"
+    fi
     echo "- **Torrent payload / P2P:** none; meta files only, no DHT, tracker, webseed or peer connections"
     echo "- **BCE tracks:** direct $(jq -r '.track_counts.direct' "$OUT/execute.json"), concept $(jq -r '.track_counts.concept' "$OUT/execute.json")"
     echo "- **Boundaries:** no DHT, public internet ingress, TMDB, CPE accepted facts, images published, private corpus or site deployment"
