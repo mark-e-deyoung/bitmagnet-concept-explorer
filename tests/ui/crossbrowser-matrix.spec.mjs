@@ -717,16 +717,17 @@ test('CQE composition preserves source search forms and distinct receipt outcome
  await expect(page.locator('#web')).not.toBeChecked();
  expect(posts).toEqual([]);
 
- const receipt={version:'sweep-execution-coverage-v1',planned_queries:4,accepted_queries:3,empty_queries:1,capped_queries:0,
+ const receipt={version:'sweep-execution-coverage-v1',planned_queries:5,accepted_queries:4,empty_queries:1,capped_queries:0,
   failed_queries:1,not_started_queries:0,not_reached_queries:0,unknown_queries:0,
   queries:[
    {source:'bitmagnet',query_index:0,status:'accepted',returned:0,result_state:'empty',response_records:0,rejected_records:0,has_next_page:false},
    {source:'bitmagnet',query_index:1,status:'accepted',returned:0,result_state:'filtered',response_records:2,rejected_records:2,has_next_page:false},
    {source:'bitmagnet',query_index:2,status:'accepted',returned:0,result_state:'pagination_unknown',response_records:0,rejected_records:0},
-   {source:'bitmagnet',query_index:3,status:'failed'}
+   {source:'bitmagnet',query_index:3,status:'failed'},
+   {source:'bitmagnet',query_index:4,status:'accepted',returned:0,result_state:'filtered',response_records:2,rejected_records:2}
   ],files:{state:'unavailable'}};
  await page.route('**/api/v1/sweeps/execute',route=>route.fulfill({json:{
-  state:'partial',plan:{bitmagnet_queries:[{term:'confirmed empty'},{term:'invalid rows'},{term:'pagination missing'},{term:'failed query'}],searxng_queries:[]},
+  state:'partial',plan:{bitmagnet_queries:[{term:'confirmed empty'},{term:'invalid rows'},{term:'pagination missing'},{term:'failed query'},{term:'filtered and unknown'}],searxng_queries:[]},
   bitmagnet:{results:[]},execution_coverage:receipt,
   file_inspection:{state:'partial',omitted_torrents:0,torrents:[],capture_summary:{state:'partial',inspected_torrents:2,omitted_torrents:1}}
  }}));
@@ -737,11 +738,12 @@ test('CQE composition preserves source search forms and distinct receipt outcome
  await expect(status).toContainText('1 with zero rows');
  await expect(page.locator('#panel-announcement')).toHaveText(await status.textContent());
  const outcomes=page.getByRole('list',{name:'Sweep query outcomes'});
- await expect(outcomes.getByRole('listitem')).toHaveCount(4);
+ await expect(outcomes.getByRole('listitem')).toHaveCount(5);
  await expect(outcomes).toContainText('confirmed empty · Zero rows');
  await expect(outcomes).toContainText('invalid rows · 0 eligible rows (filtered records) · 2 rejected of 2 response records');
  await expect(outcomes).toContainText('pagination missing · 0 eligible rows (pagination unknown)');
  await expect(outcomes).toContainText('failed query · Query failed');
+ await expect(outcomes).toContainText('filtered and unknown · 0 eligible rows (filtered records; pagination unknown) · 2 rejected of 2 response records');
  await expect(page.locator('#sweep-file-evidence')).toContainText('Original capture: 2 inspected · 1 omitted · partial');
  await expect(page.locator('#sweep-file-evidence')).toContainText('File inspection: unavailable');
  expect(posts).toEqual(['/api/v1/sweeps/execute']);
@@ -749,4 +751,31 @@ test('CQE composition preserves source search forms and distinct receipt outcome
  const ax=await outcomes.ariaSnapshot();
  await info.attach('cqe-sweep-outcomes-aria',{body:ax,contentType:'text/plain'});
  await reflow(page,'CQE composed receipt');
+});
+
+test('ordinary search separates local capture limits from external observations [cqe-ordinary-coverage]',async({page},info)=>{
+ await page.route('**/api/v1/query/execute',route=>route.fulfill({json:{
+  state:'complete',results:[],external_results:[{title:'Synthetic external observation',url:'https://example.invalid/evidence',engines:['synthetic']}],
+  track_counts:{direct:0,concept:0},failures:[],warnings:[],before_filters:0,after_filters:0,
+  coverage:[{track:'direct',term:'synthetic',returned:0,response_records:2,rejected_records:2,has_next_page:null}]
+ }}));
+ await page.goto('/#all-tools',{waitUntil:'domcontentloaded'});
+ await expect(page.locator('#submit')).toHaveText('Run read-only search');
+ await page.locator('#query').fill('synthetic coverage');
+ await page.locator('#advanced-settings > summary').click();
+ await expect(page.locator('#advanced-settings')).toHaveAttribute('open','');
+ await page.locator('#web').check();
+ await page.locator('#submit').click();
+ const status=page.locator('#status');
+ await expect(status).toContainText('Unique observed: 0 (local)');
+ await expect(status).toContainText('External observations: 1');
+ await expect(status).toContainText('No eligible local records in this bounded view');
+ await expect(status).toContainText('2 native response rows rejected');
+ await expect(status).toContainText('1 native query has unknown pagination');
+ await expect(status).not.toContainText('No matches in this bounded response');
+ await expect(page.locator('#query-announcement')).toHaveText('Search complete. 0 local records; 1 external observation. 2 native response rows rejected; 1 native query has unknown pagination. Absence not established.');
+ await expect(page.locator('#external')).toContainText('Synthetic external observation');
+ await expect(page.locator('#status')).toHaveAttribute('data-ui-state','ready');
+ await info.attach('ordinary-query-announcement',{body:await page.locator('#query-announcement').textContent(),contentType:'text/plain'});
+ await reflow(page,'ordinary mixed coverage');
 });

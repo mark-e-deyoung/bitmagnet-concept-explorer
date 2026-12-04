@@ -524,7 +524,31 @@ function setPanelStatus(id,message,state){
  const node=$(id);node.textContent=message;node.setAttribute?.('data-ui-state',state);
  announcePanel(message);
 }
-function queryOutcomeAnnouncement(state,count){
+// Limits describe response evidence, not corpus-wide coverage. Keep the independent
+// pagination, row-rejection and view-filter facts rather than selecting one label.
+function nativeCoverageLimitations(coverage,beforeFilters,visibleCount){
+ const limits=[];
+ if(Array.isArray(coverage)){
+  const rejected=coverage.reduce((sum,row)=>sum+(Number.isInteger(row.rejected_records)&&row.rejected_records>0?row.rejected_records:0),0);
+  const capped=coverage.filter(row=>row.has_next_page===true).length;
+  const unknown=coverage.filter(row=>row.has_next_page==null).length;
+  if(rejected)limits.push(rejected+' native response '+(rejected===1?'row':'rows')+' rejected');
+  if(capped)limits.push(capped+' native '+(capped===1?'query has':'queries have')+' more pages');
+  if(unknown)limits.push(unknown+' native '+(unknown===1?'query has':'queries have')+' unknown pagination');
+ }
+ if(Number.isInteger(beforeFilters)&&beforeFilters>visibleCount){
+  const excluded=beforeFilters-visibleCount;
+  limits.push('Local view filters excluded '+excluded+' unique '+(excluded===1?'record':'records'));
+ }
+ return limits;
+}
+function queryOutcomeAnnouncement(state,count,externalCount=0,includeWeb=false,limits=[]){
+ if(includeWeb||limits.length){
+  const prefix=state==='complete'?'Search complete.':state==='failed'?'Search failed.':'Search incomplete.';
+  const local=count+' local '+(count===1?'record':'records');
+  const external=includeWeb?'; '+externalCount+' external '+(externalCount===1?'observation':'observations'):'';
+  return prefix+' '+local+external+'.'+(limits.length?' '+limits.join('; ')+'.':'')+' Absence not established.';
+ }
  if(state==='complete')return count===0?'Search complete. No matches in this bounded response. Absence not established.':'Search complete. '+count+' '+(count===1?'record':'records')+' found in this bounded response.';
  if(state==='failed')return 'Search failed. '+count+' '+(count===1?'record':'records')+' returned. Absence not established.';
  return 'Search incomplete. '+count+' '+(count===1?'record':'records')+' returned. Absence not established.';
@@ -554,10 +578,13 @@ $('q').addEventListener('submit',async event=>{
  const rows=data.results||[];displayItems('direct',rows.filter(x=>x.tracks?.includes('direct')&&!x.tracks?.includes('concept')));displayItems('concept',rows.filter(x=>x.tracks?.includes('concept')&&!x.tracks?.includes('direct')));displayItems('overlap',rows.filter(x=>x.tracks?.includes('concept')&&x.tracks?.includes('direct')));
  // The primary retrieval result must not wait on a derived graph.
  const state=data.state||'unknown';const complete=state==='complete';
- const outcome=complete?(rows.length?'':' · No matches in this bounded response; absence not established.'):' · Incomplete evidence; absence not established.';
- $('status').textContent='State: '+state+' · Unique observed: '+rows.length+' · Direct matches: '+(data.track_counts?.direct??0)+' · Concept matches: '+(data.track_counts?.concept??0)+outcome;
+ const externalRows=Array.isArray(data.external_results)?data.external_results:[];
+ const limits=nativeCoverageLimitations(data.coverage,data.before_filters,rows.length);
+ const noLocal=body.include_web||limits.length?' · No eligible local records in this bounded view; absence not established.':' · No matches in this bounded response; absence not established.';
+ const outcome=complete?(rows.length?'':noLocal):' · Incomplete evidence; absence not established.';
+ $('status').textContent='State: '+state+' · Unique observed: '+rows.length+' (local) · Direct matches: '+(data.track_counts?.direct??0)+' · Concept matches: '+(data.track_counts?.concept??0)+(body.include_web?' · External observations: '+externalRows.length:'')+outcome+(limits.length?' · '+limits.join(' · '):'');
  $('status').setAttribute?.('data-ui-state',complete?'ready':state==='failed'?'error':'blocked');
- $('query-announcement').textContent=queryOutcomeAnnouncement(state,rows.length);
+ $('query-announcement').textContent=queryOutcomeAnnouncement(state,rows.length,externalRows.length,body.include_web,limits);
  if(!complete&&!rows.length)for(const id of ['direct','concept','overlap'])$(id).textContent='No observations returned in this incomplete response; absence not established.';
  $('details').textContent=JSON.stringify({failures:data.failures,warnings:data.warnings,track_counts:data.track_counts,scope:data.filter_scope,before_filters:data.before_filters,after_filters:data.after_filters,groups:data.groups,coverage:data.coverage,term_failures:data.term_failures},null,2);
  $('native-facet-status').textContent='Counts not requested for this search.';$('native-facet-status').setAttribute?.('data-ui-state','idle');
@@ -875,9 +902,14 @@ function renderSweepFiles(inspection, rows, bitmagnet, plan, executionCoverage){
  const outcomes=Array.isArray(receipts)?receipts.map(row=>{
   const query=(row.source==='bitmagnet'?plan?.bitmagnet_queries:plan?.searxng_queries)?.[row.query_index];
   const acceptedLabel=row.result_state==='empty'?'Zero rows':row.returned+' eligible rows';
-  const scope=row.result_state==='capped'?' (bounded cap)':row.result_state==='filtered'?' (filtered records)':row.result_state==='pagination_unknown'?' (pagination unknown)':'';
+  const scopes=[];
+  if(row.result_state==='capped')scopes.push('bounded cap');
+  if(row.result_state==='filtered')scopes.push('filtered records');
+  if(row.result_state==='pagination_unknown'||(row.source==='bitmagnet'&&row.status==='accepted'&&row.has_next_page==null&&row.result_state!=='empty'))scopes.push('pagination unknown');
+  const scope=scopes.length?' ('+scopes.join('; ')+')':'';
   const rejected=row.rejected_records>0?' · '+row.rejected_records+' rejected of '+row.response_records+' response records':'';
-  const outcome=row.status==='accepted'?acceptedLabel+scope+rejected:
+  const unexamined=row.unexamined_records>0?' · '+row.unexamined_records+' unexamined response records':'';
+  const outcome=row.status==='accepted'?acceptedLabel+scope+rejected+unexamined:
    row.status==='not_reached'?'Not reached':row.status==='not_started'?'Not started':row.status==='failed'?'Query failed':'Outcome unknown';
   return [(row.source==='bitmagnet'?'Bitmagnet':'SearXNG')+' · '+(query?.term||'query '+(row.query_index+1)),outcome];
  }):[
