@@ -63,14 +63,16 @@ type SweepRequest struct {
 	Filters             QueryFilters        `json:"filters,omitempty"`
 }
 type SweepQuery struct {
-	Term       string `json:"term"`
-	Language   string `json:"language"`
-	ConceptID  string `json:"concept_id,omitempty"`
-	Provenance string `json:"provenance"`
+	Term       string              `json:"term"`
+	Language   string              `json:"language"`
+	ConceptID  string              `json:"concept_id,omitempty"`
+	Provenance string              `json:"provenance"`
+	Bindings   []SweepQueryBinding `json:"bindings,omitempty"`
 }
 type SweepPlan struct {
-	SubmittedQuery   string            `json:"submitted_query"`
-	ConceptView      *SweepConceptView `json:"concept_view,omitempty"`
+	LocaleCoverage   []SweepLocaleCoverage `json:"locale_coverage,omitempty"`
+	SubmittedQuery   string                `json:"submitted_query"`
+	ConceptView      *SweepConceptView     `json:"concept_view,omitempty"`
 	conceptRules     []sweepConceptRule
 	FileInspection   *SweepFileOptions   `json:"file_inspection,omitempty"`
 	MetadataTerms    []SweepMetadataTerm `json:"metadata_terms,omitempty"`
@@ -238,7 +240,13 @@ func makeSweepPlan(r SweepRequest) (SweepPlan, error) {
 	if len(r.MetadataTerms) > 0 {
 		plan.Warnings = append(plan.Warnings, "Metadata names and aesthetics are local Bitmagnet text constraints; search hits do not verify a person's credit or aesthetic")
 	}
-	forms := []SweepQuery{{Term: base, Language: "und", Provenance: "user-direct-literal"}}
+	directKind := "user-direct"
+	directSource := r.Query
+	if strings.TrimSpace(r.Query) == "" {
+		directKind = "metadata-fallback-local"
+		directSource = r.MetadataTerms[0].Term
+	}
+	forms := []SweepQuery{newSweepBoundQuery(base, "und", "", "user-direct-literal", directKind, directSource, "und", 0)}
 	if len(r.ConceptIDs) > 0 || len(viewIDs) > 0 {
 		cat, e := readConceptCatalog()
 		if e != nil {
@@ -266,13 +274,13 @@ func makeSweepPlan(r SweepRequest) (SweepPlan, error) {
 				}
 				found = true
 				// The preview label has no declared language, so do not invent one.
-				forms = append(forms, SweepQuery{Term: preferredSearchForm(node.Label, node.SearchForm), Language: "und", ConceptID: id, Provenance: "pinned-preview:" + cat.SnapshotID})
-				for _, lex := range node.Lexicalizations {
+				forms = append(forms, newSweepBoundQuery(preferredSearchForm(node.Label, node.SearchForm), "und", id, "pinned-preview:"+cat.SnapshotID, "preview-label", node.Label, "und", 0))
+				for ordinal, lex := range node.Lexicalizations {
 					lang := strings.ToLower(lex.Language)
 					if len(wanted) > 0 && !wanted[lang] {
 						continue
 					}
-					forms = append(forms, SweepQuery{Term: preferredSearchForm(lex.Term, lex.SearchForm), Language: lang, ConceptID: id, Provenance: "pinned-preview:" + cat.SnapshotID})
+					forms = append(forms, newSweepBoundQuery(preferredSearchForm(lex.Term, lex.SearchForm), lang, id, "pinned-preview:"+cat.SnapshotID, "preview-lexicalization", lex.Term, lex.Language, ordinal))
 				}
 				break
 			}
@@ -283,27 +291,40 @@ func makeSweepPlan(r SweepRequest) (SweepPlan, error) {
 	}
 	// One Bitmagnet FTS expression per distinct literal term, regardless of
 	// how many CPE lexicalization records refer to it.
-	seenLocal := map[string]bool{}
+	seenLocal := map[string]int{}
+	eligibleForms := make([]SweepQuery, 0, len(forms))
 	for _, f := range forms {
 		v := strings.TrimSpace(f.Term)
 		if v == "" || utf8.RuneCountInString(v) > 512 {
 			return SweepPlan{}, errors.New("invalid sweep term")
 		}
 		key := strings.ToLower(v)
-		if seenLocal[key] {
-			continue
-		}
+		// A user-authored native expression may coincide with an unsafe
+		// preview form. Retain the direct query, but never borrow its syntax
+		// authority for the unsafe generated binding or a second transport.
 		if isPinnedProjectionProvenance(f.Provenance) {
 			if err := validateBitmagnetSafeLiteral(f.Term); err != nil {
+				if key == strings.ToLower(base) {
+					plan.Omitted = append(plan.Omitted, "unsafe pinned duplicate omitted: "+f.Language)
+					continue
+				}
 				return SweepPlan{}, fmt.Errorf("CPE-generated lexicalization is not admitted as a native FTS literal: %w", err)
 			}
 		}
-		seenLocal[key] = true
+		eligibleForms = append(eligibleForms, f)
+		f.Term = v
+		if idx, exists := seenLocal[key]; exists {
+			if idx >= 0 {
+				mergeSweepBindings(&plan.Bitmagnet[idx], f)
+			}
+			continue
+		}
 		if len(plan.Bitmagnet) >= maxLocal {
+			seenLocal[key] = -1
 			plan.Omitted = append(plan.Omitted, "bitmagnet budget: "+f.Language)
 			continue
 		}
-		f.Term = v
+		seenLocal[key] = len(plan.Bitmagnet)
 		plan.Bitmagnet = append(plan.Bitmagnet, f)
 	}
 	if r.IncludeSearxng {
@@ -311,8 +332,8 @@ func makeSweepPlan(r SweepRequest) (SweepPlan, error) {
 		if !plan.ExternalAdmitted {
 			return SweepPlan{}, errors.New("unattended external sweep requires operator-attested private SearXNG /search endpoint; public instances are not automatically swept")
 		}
-		seenExternal := map[string]bool{}
-		for _, f := range prioritizeExternalLocales(forms, r.Languages) {
+		seenExternal := map[string]int{}
+		for _, f := range prioritizeExternalLocales(eligibleForms, r.Languages) {
 			f.Term = strings.TrimSpace(f.Term)
 			// Filter by language on the backend only when the lexical form has
 			// explicit language provenance. 'und' is sent without a language hint.
@@ -321,17 +342,23 @@ func makeSweepPlan(r SweepRequest) (SweepPlan, error) {
 				continue
 			}
 			key := strings.ToLower(f.Term) + "\x00" + f.Language
-			if seenExternal[key] {
+			if idx, exists := seenExternal[key]; exists {
+				if idx >= 0 {
+					mergeSweepBindings(&plan.Searxng[idx], f)
+				}
 				continue
 			}
-			seenExternal[key] = true
 			if len(plan.Searxng) >= maxExternal {
+				seenExternal[key] = -1
 				plan.Omitted = append(plan.Omitted, "searxng budget: "+f.Language)
 				continue
 			}
+			seenExternal[key] = len(plan.Searxng)
 			plan.Searxng = append(plan.Searxng, f)
 		}
 	}
+	plan.LocaleCoverage = sweepLocaleCoverage(r.Languages, forms, eligibleForms, plan)
+	plan.Warnings = append(plan.Warnings, "Query bindings retain source records after existing case-folded transport deduplication; shared transport keys are not sense equivalence. Locale coverage is planned only; Bitmagnet queries are unscoped.")
 	sort.Strings(plan.Omitted)
 	return plan, nil
 }
