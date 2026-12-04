@@ -312,7 +312,7 @@ func makeSweepPlan(r SweepRequest) (SweepPlan, error) {
 			return SweepPlan{}, errors.New("unattended external sweep requires operator-attested private SearXNG /search endpoint; public instances are not automatically swept")
 		}
 		seenExternal := map[string]bool{}
-		for _, f := range forms {
+		for _, f := range prioritizeExternalLocales(forms, r.Languages) {
 			f.Term = strings.TrimSpace(f.Term)
 			// Filter by language on the backend only when the lexical form has
 			// explicit language provenance. 'und' is sent without a language hint.
@@ -335,6 +335,34 @@ func makeSweepPlan(r SweepRequest) (SweepPlan, error) {
 	sort.Strings(plan.Omitted)
 	return plan, nil
 }
+
+// Keep the direct query first, then give each requested locale one safe
+// lexical form before using remaining slots for additional forms.
+func prioritizeExternalLocales(forms []SweepQuery, languages []string) []SweepQuery {
+	if len(languages) == 0 {
+		return forms
+	}
+	ordered := make([]SweepQuery, 0, len(forms))
+	ordered = append(ordered, forms[0])
+	used := make(map[int]bool, len(languages))
+	for _, language := range languages {
+		language = strings.ToLower(strings.TrimSpace(language))
+		for i, form := range forms[1:] {
+			if form.Language == language && safeExternalSweepTerm(strings.TrimSpace(form.Term)) {
+				ordered = append(ordered, form)
+				used[i] = true
+				break
+			}
+		}
+	}
+	for i, form := range forms[1:] {
+		if !used[i] {
+			ordered = append(ordered, form)
+		}
+	}
+	return ordered
+}
+
 func sweepOpaqueRef(parts ...string) string {
 	hash := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
 	return "sha256:" + hex.EncodeToString(hash[:])
