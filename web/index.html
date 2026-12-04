@@ -674,16 +674,22 @@ function buildSweepRequest(){
  metadata_terms:metadata?[{kind:$('sweep-metadata-kind').value,term:metadata}]:undefined,
  file_inspection:inspect?{max_torrents:Number($('sweep-file-limit').value)}:undefined};
 }
-function renderSweepFiles(inspection, rows, bitmagnet, plan){
+function renderSweepFiles(inspection, rows, bitmagnet, plan, executionCoverage){
  const output=$('sweep-file-evidence');if(!output)return;
  output.replaceChildren();
- const outcomes=[
+ const receipts=executionCoverage?.queries;
+ const outcomes=Array.isArray(receipts)?receipts.map(row=>{
+  const query=(row.source==='bitmagnet'?plan?.bitmagnet_queries:plan?.searxng_queries)?.[row.query_index];
+  const outcome=row.status==='accepted'?(row.returned===0?'Zero rows':row.returned+' returned rows')+(row.result_state==='capped'?' (bounded cap)':row.result_state==='filtered'?' (filtered records)':''):
+   row.status==='not_reached'?'Not reached':row.status==='not_started'?'Not started':row.status==='failed'?'Query failed':'Outcome unknown';
+  return [(row.source==='bitmagnet'?'Bitmagnet':'SearXNG')+' · '+(query?.term||'query '+(row.query_index+1)),outcome];
+ }):[
   ...(bitmagnet?.coverage||[]).map(row=>[row.term,row.returned===0?'Zero rows':row.returned+' returned rows']),
   ...(bitmagnet?.term_failures||[]).map(row=>[row.term,'Query failed or canceled'])
  ];
  if(outcomes.length){
   const list=document.createElement('ul');
-  list.setAttribute('aria-label','Bitmagnet query outcomes');
+  list.setAttribute('aria-label',Array.isArray(receipts)?'Sweep query outcomes':'Bitmagnet query outcomes');
   for(const [term,outcome] of outcomes){
    const item=document.createElement('li');
    item.textContent=term+' · '+outcome;
@@ -693,9 +699,14 @@ function renderSweepFiles(inspection, rows, bitmagnet, plan){
  }
  if(!inspection)return;
  const summary=document.createElement('p');
- summary.textContent='File inspection: '+inspection.state
+ summary.textContent='File inspection: '+(executionCoverage?.files?.state||inspection.state)
   +' · '+inspection.torrents.length+' displayed torrents · '+inspection.omitted_torrents+' beyond the inspection budget';
  output.append(summary);
+ if(inspection.capture_summary){
+  const capture=document.createElement('p'), original=inspection.capture_summary;
+  capture.textContent='Original capture: '+original.inspected_torrents+' inspected · '+original.omitted_torrents+' omitted · '+original.state+'; counts below describe the displayed view.';
+  output.append(capture);
+ }
  if(inspection.omitted_torrents>0&&plan?.file_inspection?.max_torrents<3){
   const stage=document.createElement('button');
   stage.type='button';
@@ -710,7 +721,7 @@ function renderSweepFiles(inspection, rows, bitmagnet, plan){
  if(inspection.format_coverage){
   const formatCoverage=document.createElement('p'), counts=inspection.format_coverage;
   formatCoverage.textContent='Expected file extension in sampled packages: '+counts.observed_in_sample
-   +' observed · '+counts.not_observed_in_sample+' absent · '+counts.unknown+' unknown'
+   +' observed · '+counts.not_observed_in_sample+' not observed · '+counts.unknown+' unknown'
    +(counts.observed_with_literal_filename==null?'':' · '+counts.observed_with_literal_filename+' with a literal filename match')
    +(counts.observed_with_normalized_filename==null?'':' · '+counts.observed_with_normalized_filename+' with a normalized filename match');
   output.append(formatCoverage);
@@ -724,7 +735,7 @@ function renderSweepFiles(inspection, rows, bitmagnet, plan){
   if(torrent.expected_format&&torrent.expected_format!=='unknown'){
    const format=document.createElement('p');
    format.textContent=torrent.expected_format==='observed_in_sample'?
-    'Expected extension observed in sampled files.':'Expected extension absent from sampled files.';
+    'Expected extension observed in sampled files.':'Expected extension not observed in sampled files.';
    output.append(format);
   }
   const files=torrent.files.filter(file=>file.descriptor_kind||file.matched_query_indexes?.length
@@ -767,13 +778,16 @@ async function sweepAction(execute){
    const completed=coverage.length;
    const empty=coverage.filter(query=>query.returned===0).length;
    const failed=data.bitmagnet?.term_failures?.length||0;
-   status.textContent='Sweep state: '+data.state+' · '+completed+'/'+planned+' Bitmagnet queries completed · '+empty+' with zero rows · '+failed+' failed or canceled';
+   const receipt=data.execution_coverage;
+   status.textContent=receipt?
+    'Sweep state: '+data.state+' · '+receipt.accepted_queries+'/'+receipt.planned_queries+' queries accepted · '+receipt.empty_queries+' with zero rows · '+receipt.capped_queries+' capped · '+receipt.failed_queries+' failed · '+(receipt.not_started_queries+receipt.not_reached_queries)+' not started/reached · '+receipt.unknown_queries+' unknown'+(receipt.files?' · files: '+receipt.files.state:''):
+    'Sweep state: '+data.state+' · '+completed+'/'+planned+' Bitmagnet queries completed · '+empty+' with zero rows · '+failed+' failed or canceled';
   }else{
    status.textContent='Plan ready; '+data.bitmagnet_queries.length+' Bitmagnet / '+data.searxng_queries.length+' SearXNG queries';
   }
-  status.setAttribute?.('data-ui-state','ready');
+  status.setAttribute?.('data-ui-state',execute&&data.state==='failed'?'error':'ready');
   details.textContent=JSON.stringify(data,null,2);
-  if(execute)renderSweepFiles(data.file_inspection,data.bitmagnet?.results,data.bitmagnet,data.plan);
+  if(execute)renderSweepFiles(data.file_inspection,data.bitmagnet?.results,data.bitmagnet,data.plan,data.execution_coverage);
  }catch(e){if(token===sweepToken&&displayToken===sweepDisplayToken){status.textContent='Sweep blocked, canceled, or failed: '+e.message+'; no absence conclusion or automatic retry.';status.setAttribute?.('data-ui-state','error');}}
  finally{clearTimeout(clientDeadline);if(token===sweepToken){btn.disabled=false;preview.disabled=false}}
 }

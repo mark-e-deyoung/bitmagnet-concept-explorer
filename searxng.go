@@ -142,8 +142,12 @@ func searXNGEndpoint() (string, error) {
 }
 
 type SearXNGResearchEnvelope struct {
-	Hits        []ExternalObservation
-	Suggestions []string
+	Hits              []ExternalObservation
+	Suggestions       []string
+	RequestStarted    bool
+	ResponseRecords   int
+	RejectedRecords   int
+	UnexaminedRecords int
 }
 
 func searchSearXNG(ctx context.Context, query string) ([]ExternalObservation, error) {
@@ -197,15 +201,15 @@ func searchSearXNGDetailed(ctx context.Context, query, language string) (SearXNG
 	}
 	resp, e := client.Do(req)
 	if e != nil {
-		return SearXNGResearchEnvelope{}, errors.New("SearXNG request failed or timed out")
+		return SearXNGResearchEnvelope{RequestStarted: true}, errors.New("SearXNG request failed or timed out")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
 		searXNGBackoff(endpoint, resp.StatusCode, resp.Header.Get("Retry-After"))
 		if resp.StatusCode == 403 || resp.StatusCode == 429 || resp.StatusCode == 503 {
-			return SearXNGResearchEnvelope{}, fmt.Errorf("%w: HTTP %d; no retry", errSearXNGBackoff, resp.StatusCode)
+			return SearXNGResearchEnvelope{RequestStarted: true}, fmt.Errorf("%w: HTTP %d; no retry", errSearXNGBackoff, resp.StatusCode)
 		}
-		return SearXNGResearchEnvelope{}, fmt.Errorf("SearXNG returned HTTP %d (JSON may be disabled)", resp.StatusCode)
+		return SearXNGResearchEnvelope{RequestStarted: true}, fmt.Errorf("SearXNG returned HTTP %d (JSON may be disabled)", resp.StatusCode)
 	}
 	var payload struct {
 		Suggestions         []json.RawMessage `json:"suggestions"`
@@ -219,12 +223,12 @@ func searchSearXNGDetailed(ctx context.Context, query, language string) (SearXNG
 		} `json:"results"`
 	}
 	if e := decodeBoundedJSON(resp.Body, searXNGResponseMaxBytes, &payload); e != nil {
-		return SearXNGResearchEnvelope{}, errors.New("invalid, trailing or oversized SearXNG JSON")
+		return SearXNGResearchEnvelope{RequestStarted: true}, errors.New("invalid, trailing or oversized SearXNG JSON")
 	}
 	// A valid empty result set is [], not a missing or null results field.
 	// Never convert malformed provider success into evidence of zero hits.
 	if payload.Results == nil {
-		return SearXNGResearchEnvelope{}, errors.New("SearXNG JSON missing required results array")
+		return SearXNGResearchEnvelope{RequestStarted: true}, errors.New("SearXNG JSON missing required results array")
 	}
 	// A successful relay HTTP response does not imply upstream coverage.
 	// Decline incomplete responses in this bounded profile, even with usable
@@ -236,17 +240,19 @@ func searchSearXNGDetailed(ctx context.Context, query, language string) (SearXNG
 		}
 		var entries []json.RawMessage
 		if err := json.Unmarshal(raw, &entries); err != nil || entries == nil {
-			return SearXNGResearchEnvelope{}, errors.New("invalid SearXNG engine failure metadata")
+			return SearXNGResearchEnvelope{RequestStarted: true}, errors.New("invalid SearXNG engine failure metadata")
 		}
 		if len(entries) != 0 {
-			return SearXNGResearchEnvelope{}, errors.New("SearXNG reported incomplete upstream coverage")
+			return SearXNGResearchEnvelope{RequestStarted: true}, errors.New("SearXNG reported incomplete upstream coverage")
 		}
 	}
 	out := make([]ExternalObservation, 0, 20)
+	examined := 0
 	for _, item := range payload.Results {
 		if len(out) >= 20 {
 			break
 		}
+		examined++
 		u, e := url.Parse(item.URL)
 		if e != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil {
 			continue
@@ -268,7 +274,7 @@ func searchSearXNGDetailed(ctx context.Context, query, language string) (SearXNG
 		out = append(out, ExternalObservation{Title: title, URL: u.String(), Engines: engines, Source: "searxng"})
 	}
 	if len(payload.Results) > 0 && len(out) == 0 {
-		return SearXNGResearchEnvelope{}, errors.New("SearXNG returned no eligible result records")
+		return SearXNGResearchEnvelope{RequestStarted: true}, errors.New("SearXNG returned no eligible result records")
 	}
 	hints := []string{}
 	seenHints := map[string]bool{}
@@ -288,5 +294,8 @@ func searchSearXNGDetailed(ctx context.Context, query, language string) (SearXNG
 		hints = append(hints, hint)
 		seenHints[key] = true
 	}
-	return SearXNGResearchEnvelope{Hits: out, Suggestions: hints}, nil
+	return SearXNGResearchEnvelope{
+		Hits: out, Suggestions: hints, RequestStarted: true, ResponseRecords: len(payload.Results),
+		RejectedRecords: examined - len(out), UnexaminedRecords: len(payload.Results) - examined,
+	}, nil
 }

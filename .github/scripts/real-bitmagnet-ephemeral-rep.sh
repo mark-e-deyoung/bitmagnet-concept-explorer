@@ -532,6 +532,14 @@ BCE_AUTH_USER=public-rep BCE_AUTH_PASSWORD=synthetic-only-credential-2026 \
 jq -e '.state == "complete" and .read_only == true and (.track_counts.direct // 0) >= 1 and (.track_counts.concept // 0) >= 1' "$OUT/cli.json" >/dev/null
 echo "REAL-BITMAGNET: actual separate Explorer CLI real-query PASS"
 
+# Exercise the new bounded receipt through the actual authenticated CLI and
+# same real indexed fixture. No SearXNG, provider probe, or new acquisition.
+printf '%s\n' '{"query":"Barsoom","max_bitmagnet_queries":1}' | \
+  BCE_AUTH_USER=public-rep BCE_AUTH_PASSWORD=synthetic-only-credential-2026 \
+  "$OUT/bce-cli" -server http://127.0.0.1:3086 -operation sweep -input - >"$OUT/cli-sweep.json"
+jq -e '.state == "complete" and .cpe_write == false and .execution_coverage.version == "sweep-execution-coverage-v1" and .execution_coverage.planned_queries == 1 and .execution_coverage.accepted_queries == 1 and .execution_coverage.queries[0].source == "bitmagnet" and .execution_coverage.queries[0].query_index == 0 and .execution_coverage.queries[0].returned > 0 and (.external|length) == 0' "$OUT/cli-sweep.json" >/dev/null
+echo "REAL-BITMAGNET: actual CLI sweep receipt PASS"
+
 if [[ -n "$GITHUB_STEP_SUMMARY" ]]; then
   {
     echo "### Real Bitmagnet + Explorer disposable cloud rep"

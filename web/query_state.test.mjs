@@ -131,7 +131,7 @@ for (const newer of ['limits', 'sweep']) {
 
 console.log('PASS: query clears invalidate pending facet, sweep, and limits evidence; late facet/sweep responses cannot restore stale output');
 
-const renderFiles = extract('function renderSweepFiles(inspection, rows, bitmagnet, plan)', 'async function sweepAction');
+const renderFiles = extract('function renderSweepFiles(inspection, rows, bitmagnet, plan, executionCoverage)', 'async function sweepAction');
 {
   const elements = makeElements();
   const context = {
@@ -148,9 +148,9 @@ const renderFiles = extract('function renderSweepFiles(inspection, rows, bitmagn
       { info_hash: 'mixed', state: 'complete', expected_format: 'not_observed_in_sample', files: [{ path: 'example.xci' }] },
     ] }, []);
   `, context);
-  assert.ok(rendered.includes('Expected file extension in sampled packages: 0 observed · 1 absent · 1 unknown · 0 with a literal filename match · 0 with a normalized filename match'));
+  assert.ok(rendered.includes('Expected file extension in sampled packages: 0 observed · 1 not observed · 1 unknown · 0 with a literal filename match · 0 with a normalized filename match'));
   assert.ok(rendered.includes('The returned package has an empty file list.'));
-  assert.ok(rendered.includes('Expected extension absent from sampled files.'));
+  assert.ok(rendered.includes('Expected extension not observed in sampled files.'));
 }
 
 {
@@ -245,3 +245,26 @@ const renderFiles = extract('function renderSweepFiles(inspection, rows, bitmagn
   assert.deepEqual({trials,accepted,budgetRejected},{trials:48,accepted:36,budgetRejected:12});
   console.log('BRANCH_FACTORIAL_PASS: 48 trials, 36 accepted, 12 expected budget rejections, zero related-edge leakage');
 }
+
+{
+  const elements=makeElements();
+  const output=elements.get('sweep-file-evidence');
+  const rendered=[];
+  const lists=[];
+  output.append=element=>{rendered.push(element.textContent);if(element.name)lists.push(element);};
+  const context={
+    $:id=>elements.get(id),
+    document:{createElement:()=>({textContent:'',children:[],setAttribute(key,value){if(key==='aria-label')this.name=value;},append(item){this.children.push(item.textContent);}})},
+  };
+  vm.runInNewContext(`${renderFiles}
+    renderSweepFiles({state:'partial',omitted_torrents:0,torrents:[],capture_summary:{state:'partial',inspected_torrents:2,omitted_torrents:1}},
+     [],{}, {bitmagnet_queries:[{term:'fixture'}],searxng_queries:[{term:'one'},{term:'two'}]},
+     {queries:[{source:'bitmagnet',query_index:0,status:'accepted',returned:0,result_state:'empty'},
+      {source:'searxng',query_index:0,status:'failed'},{source:'searxng',query_index:1,status:'not_reached'}],
+      files:{state:'unavailable'}});
+  `,context);
+  assert.deepEqual(lists[0].children,['Bitmagnet · fixture · Zero rows','SearXNG · one · Query failed','SearXNG · two · Not reached']);
+  assert.ok(rendered.includes('Original capture: 2 inspected · 1 omitted · partial; counts below describe the displayed view.'));
+  assert.ok(rendered.some(s=>s.startsWith('File inspection: unavailable')));
+}
+console.log('PASS: sweep receipt view retains failures, not-reached queries and original capture scope');
