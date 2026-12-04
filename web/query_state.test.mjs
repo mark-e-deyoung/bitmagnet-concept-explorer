@@ -12,10 +12,10 @@ const extract = (startMarker, endMarker) => {
 const clearHelper = extract('function clearQueryEvidence(', '\nasync function capabilities()');
 const clearIDs = [
   'status', 'direct', 'concept', 'overlap', 'external', 'details',
-  'observed-graph', 'observed-list', 'observed-items', 'observed-status',
+  'observed-graph', 'observed-list', 'observed-items', 'observed-selection', 'observed-status',
   'native-facet-data', 'native-facet-status', 'sweep-details', 'sweep-status', 'sweep-file-evidence',
 ];
-const makeElements = () => new Map([...clearIDs, 'minseeders', 'minleechers', 'adult', 'sweep-run', 'sweep-plan', 'sweep-limits', 'languages', 'media', 'query'].map(id => [id, {
+const makeElements = () => new Map([...clearIDs, 'panel-announcement', 'minseeders', 'minleechers', 'adult', 'sweep-run', 'sweep-plan', 'sweep-limits', 'languages', 'media', 'query'].map(id => [id, {
   textContent: 'stale evidence from previous query', children: [], value: '', disabled: false,
   listeners: {}, replaceChildren() { this.children = []; },
   addEventListener(name, listener) { this.listeners[name] = listener; },
@@ -26,6 +26,7 @@ for (const scenario of ['new request', 'timeout', 'HTTP 422', 'HTTP 401']) {
   const context = { $: id => elements.get(id) };
   const generations = vm.runInNewContext(`let observedToken=0,facetToken=0,sweepToken=0,limitsToken=0,sweepDisplayToken=0; ${clearHelper}; clearQueryEvidence(${JSON.stringify(scenario)}); [observedToken,facetToken,sweepToken,limitsToken,sweepDisplayToken]`, context);
   assert.deepEqual(Array.from(generations), [1, 1, 1, 1, 1]);
+  assert.equal(elements.get('panel-announcement').textContent,'','clear does not announce stale evidence');
   for (const id of clearIDs.filter(id => id !== 'status')) {
     assert.equal(elements.get(id).textContent, scenario, `${scenario} clears ${id}`);
     assert.deepEqual(elements.get(id).children, [], `${scenario} removes nodes from ${id}`);
@@ -78,7 +79,7 @@ await proveLateResponseCannotRestore(
 await proveLateResponseCannotRestore(
   'sweep', 'async function sweepAction(execute)', "\n$('sweep-plan').addEventListener", '',
 );
-const limitsHandler = extract("$('sweep-limits').addEventListener('click',async()=>{", '\n});\n\n// Example phrases');
+const limitsHandler = extract("$('sweep-limits').addEventListener('click',async()=>{", '\n});\n\n');
 {
   const elements = makeElements();
   const pending = deferred();
@@ -258,12 +259,14 @@ const renderFiles = extract('function renderSweepFiles(inspection, rows, bitmagn
   };
   vm.runInNewContext(`${renderFiles}
     renderSweepFiles({state:'partial',omitted_torrents:0,torrents:[],capture_summary:{state:'partial',inspected_torrents:2,omitted_torrents:1}},
-     [],{}, {bitmagnet_queries:[{term:'fixture'}],searxng_queries:[{term:'one'},{term:'two'}]},
+     [],{}, {bitmagnet_queries:[{term:'fixture'},{term:'invalid'},{term:'unknown'}],searxng_queries:[{term:'one'},{term:'two'}]},
      {queries:[{source:'bitmagnet',query_index:0,status:'accepted',returned:0,result_state:'empty'},
+      {source:'bitmagnet',query_index:1,status:'accepted',returned:0,result_state:'filtered',response_records:2,rejected_records:2},
+      {source:'bitmagnet',query_index:2,status:'accepted',returned:0,result_state:'pagination_unknown',response_records:0,rejected_records:0},
       {source:'searxng',query_index:0,status:'failed'},{source:'searxng',query_index:1,status:'not_reached'}],
       files:{state:'unavailable'}});
   `,context);
-  assert.deepEqual(lists[0].children,['Bitmagnet · fixture · Zero rows','SearXNG · one · Query failed','SearXNG · two · Not reached']);
+  assert.deepEqual(lists[0].children,['Bitmagnet · fixture · Zero rows','Bitmagnet · invalid · 0 eligible rows (filtered records) · 2 rejected of 2 response records','Bitmagnet · unknown · 0 eligible rows (pagination unknown)','SearXNG · one · Query failed','SearXNG · two · Not reached']);
   assert.ok(rendered.includes('Original capture: 2 inspected · 1 omitted · partial; counts below describe the displayed view.'));
   assert.ok(rendered.some(s=>s.startsWith('File inspection: unavailable')));
 }
