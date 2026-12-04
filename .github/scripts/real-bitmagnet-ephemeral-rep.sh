@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Real upstream Bitmagnet v0.10.0, PostgreSQL and real BCE binaries on one
 # disposable GitHub-hosted runner. No mock services, DHT, public ingress or
-# existing-user corpus. All imported metadata below is deliberately fictional.
+# existing-user corpus. Imported records use synthetic test identities.
 set -Eeuo pipefail
 
 : "$RUNNER_TEMP"
@@ -128,7 +128,7 @@ else
   echo "::warning::Official Gutenberg bulk catalog origin unavailable within the download budget; trying one official dev mirror"
   rm -f "$OUT/pg_catalog.csv.gz"
   if ! fetch_catalog "$CATALOG_MIRROR"; then
-    echo "::error::Public Gutenberg catalog unavailable from both official endpoints within the download budgets"
+    echo "::error title=Gutenberg catalog acquisition failed::Both official endpoints failed within their download budgets. Catalog import and downstream search assertions were not executed."
     exit 1
   fi
   echo "PUBLIC-GUTENBERG-CATALOG: official bulk metadata acquired from $CATALOG_MIRROR"
