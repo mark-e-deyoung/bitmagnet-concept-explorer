@@ -1,6 +1,7 @@
 """R5 prospective acoustic and ASR criticism. Actual synthetic PCM, not NVDA playback."""
 import hashlib, json, math, os, pathlib, re, subprocess, time, unicodedata, wave
 import numpy as np
+from scipy.signal import resample_poly
 from huggingface_hub import snapshot_download
 from faster_whisper import WhisperModel
 
@@ -11,7 +12,7 @@ sha=lambda b:hashlib.sha256(b).hexdigest()
 def save_json(name,value):
     (root/name).write_text(json.dumps(value,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
 def normalize(s):
-    return " ".join(re.sub(r"[^\w\s]"," ",unicodedata.normalize("NFC",s).lower()).split())
+    return " ".join("".join(c if unicodedata.category(c)[0] in "LMN" else " " for c in unicodedata.normalize("NFC",s).lower()).split())
 def distance(a,b):
     v=list(range(len(b)+1))
     for i,x in enumerate(a,1):
@@ -68,6 +69,7 @@ for case in task["cases"]:
     manifest.append(row);byid[ident]=row
 save_json("capture.json",{"task_sha256":sha(taskfile.read_bytes()),"source":task["source"],"engine":version,"rows":manifest})
 print(json.dumps({"captured":sum(x["status"]=="CAPTURED" for x in manifest),"planned":len(manifest),"engine":version}),flush=True)
+assert all(r["status"]=="CAPTURED" and r["sha256"]==task["replay"]["input_sha256"][r["id"]] for r in manifest),"PCM replay drift: refuse inference"
 actor=task["actor"]
 local=pathlib.Path(snapshot_download(actor["model"],revision=actor["revision"],allow_patterns=["config.json","model.bin","tokenizer.json","vocabulary.txt"]))
 weights={str(f.relative_to(local)):sha(f.read_bytes()) for f in local.rglob("*") if f.is_file()}
@@ -81,7 +83,10 @@ for row in manifest:
     try:
         path=root/row["file"];assert sha(path.read_bytes())==row["sha256"]
         start=time.monotonic()
-        seg,info=model.transcribe(str(path),language=row["language"],beam_size=1,temperature=0,condition_on_previous_text=False,vad_filter=False)
+        sr,pcm=read_wave(path); divisor=math.gcd(16000,sr)
+        audio=np.ascontiguousarray(resample_poly(pcm.astype(np.float32)/32768.,16000//divisor,sr//divisor),dtype=np.float32)
+        row["model_input_sha256"]=sha(audio.tobytes()); row["model_input_samples"]=len(audio)
+        seg,info=model.transcribe(audio,language=row["language"],beam_size=1,temperature=0,condition_on_previous_text=False,vad_filter=False)
         segments=[{"start":s.start,"end":s.end,"text":s.text,"avg_logprob":s.avg_logprob,"no_speech_prob":s.no_speech_prob} for s in seg]
         transcript=" ".join(x["text"].strip() for x in segments).strip()
         n=normalize(transcript); ref=normalize(row["reference"])

@@ -8,8 +8,9 @@
     "model": "Systran/faster-whisper-tiny",
     "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
     "compute": "CPU INT8",
-    "runtime": "faster-whisper==1.1.1; ctranslate2==4.5.0; huggingface_hub==0.29.3; numpy==2.2.3",
-    "decoding": "language fixed to sample locale, beam_size=1, no prompt, temperature=0, VAD disabled, condition_on_previous_text=false, <=4 threads"
+    "runtime": "faster-whisper==1.1.1; ctranslate2==4.5.0; huggingface_hub==0.29.3; numpy==2.2.3; scipy==1.15.2",
+    "decoding": "language fixed to sample locale, beam_size=1, no prompt, temperature=0, VAD disabled, condition_on_previous_text=false, <=4 threads",
+    "preprocessing": "Verified mono signed 16-bit WAV, float32 normalized by 32768, scipy.signal.resample_poly using reduced rational 16000/input rate, float32 contiguous model input. SHA256 of exact normalized array retained. No PyAV decoder. Exact 15 PCM hashes required."
   },
   "synthesis": {
     "engine": "eSpeak NG (record exact installed version)",
@@ -21,7 +22,7 @@
   "oracle": {
     "semantic": "All required marker groups must be found in normalized ASR output. Advisory only; different correct paraphrases may fail.",
     "signal": "Flag peak saturation >=1% samples; silence if RMS < -60 dBFS; truncation if duration < 70% of intact paired reference. No full MOS or perceptual conformance.",
-    "normalization": "Unicode NFC, lower case, punctuation and whitespace normalization; number alternatives explicitly defined; Thai CER excludes spaces, WER not asserted.",
+    "normalization": "Unicode NFC, lower case, preserve letters, numbers and combining marks including Thai tone/vowel marks; normalize punctuation/whitespace; Thai CER excludes spaces, WER not asserted.",
     "acceptance": "Capture all measurements; no general model or AT acceptance; explicit false approvals/flags; no unverified audio claims."
   },
   "caps": {
@@ -359,5 +360,28 @@
       "truth": "defect",
       "source_id": "en-complete"
     }
-  ]
+  ],
+  "replay": {
+    "parent": "577d688ba909bb07e6c5b157d7cadaed941bb6eb",
+    "first_run": 47264637141,
+    "first_failure": "PyAV 19.0.2 open() does not accept metadata_errors used by faster-whisper 1.1.1; all 15 WAV captured and zero inference. Preserve exact PCM input hashes, bypass container decoding with verified PCM + explicit resample_poly to 16 kHz. Distinct preprocessing/scoring treatment.",
+    "archive_sha256": "88e071288dffab1328e577bd02c6d26ae3708692874863fae4fefa02b7ed5cab",
+    "input_sha256": {
+      "en-complete": "dab03e71cb3a14b66b3be852e42d0c56aea488be5c287774e03280076c1e933a",
+      "en-partial": "266301abb715749af8c1553dfd8f24af73d3c8f2437800b4bc7db995fd1cdd59",
+      "en-failed": "960faf34f5cabedde2c3342cbde8c5a01822881709aabbdbb2c7c398c2febfda",
+      "de-complete": "652a3dd89a84c786bf7ba2d4ba042684b02f126c5baf41a6692aabd916a81599",
+      "de-partial": "3a18af0689900fab204c46ed0a10046985e57ea1d4a0aae4896a1580bfa13e50",
+      "de-failed": "b989439d220631e5d365f650624a80a4255316f1785a9e5891d4dc689b51efc9",
+      "th-complete": "e90a87a366855ed3b8d92395210367e6c41b0fdfc96cd9222f6ac603c794d065",
+      "th-partial": "88b0ec61187150b08cb6d725c089457556762c6c476df833e2b7a1d372f626ab",
+      "th-failed": "85be78022d2d45e578ca2925e575b3fc82d47499cc786200786ad8fad43bb26f",
+      "r4-verbose": "77b9a3db4373fbd04a53f2993a96d4da8caba0a157ec60acd6deb3bb8e6b4d6d",
+      "control-stale": "335c9de28f67083fe63fb1cc45a7b9445e938f5addef11b8d7b19ccf280ffb15",
+      "control-negation": "767a661da7008c84ac6979168b84b960ce304288196b1186fd5d5e160491bd00",
+      "control-truncated": "e5d563f83cb6c68c8409e61d75ef4d7ced390484c2d4907f9d7396e4e35e9016",
+      "control-silent": "e38eabff0102fcac0556be2d13ad4b265aef15193bd2a387bbe8a14c5b32605f",
+      "control-clipped": "0e3bd12f8ebb517ab3b8318a32b203f4b979223b53bbab6ef7872e8f10b01368"
+    }
+  }
 }

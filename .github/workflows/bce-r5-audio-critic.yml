@@ -19,7 +19,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends espeak-ng
           python3 -m venv "$RUNNER_TEMP/audio-venv"
           source "$RUNNER_TEMP/audio-venv/bin/activate"
-          pip install --no-cache-dir faster-whisper==1.1.1 ctranslate2==4.5.0 huggingface_hub==0.29.3 numpy==2.2.3
+          pip install --no-cache-dir faster-whisper==1.1.1 ctranslate2==4.5.0 huggingface_hub==0.29.3 numpy==2.2.3 scipy==1.15.2
           pip check
           mkdir -p build/bce-audio-r5
           pip freeze > build/bce-audio-r5/dependencies.txt
