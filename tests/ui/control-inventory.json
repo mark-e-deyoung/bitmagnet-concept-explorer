@@ -3,7 +3,7 @@
   "authority": "mark-e-deyoung/bitmagnet-concept-explorer",
   "generated_at": "2026-10-31T20:30:00Z",
   "audit_reference": "bitmagnet-tools#18 comment 6546349724",
-  "total_controls": 45,
+  "total_controls": 57,
   "controls": [
     {
       "control_id": "skip-link",
@@ -549,6 +549,132 @@
       ]
     },
     {
+      "control_id": "sweep-include-concepts",
+      "category": "sweep",
+      "type": "static",
+      "tag": "input",
+      "selector": "input#sweep-include-concepts",
+      "action": "fill",
+      "expected_semantic_result": "Include observed concept IDs",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "sweep-exclude-concepts",
+      "category": "sweep",
+      "type": "static",
+      "tag": "input",
+      "selector": "input#sweep-exclude-concepts",
+      "action": "fill",
+      "expected_semantic_result": "Exclude observed concept IDs",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "sweep-genre",
+      "category": "sweep",
+      "type": "static",
+      "tag": "input",
+      "selector": "input#sweep-genre",
+      "action": "fill",
+      "expected_semantic_result": "Use native genre facet values",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "sweep-metadata-kind",
+      "category": "sweep",
+      "type": "static",
+      "tag": "select",
+      "selector": "select#sweep-metadata-kind",
+      "action": "select",
+      "expected_semantic_result": "Select text-search context",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "sweep-metadata-term",
+      "category": "sweep",
+      "type": "static",
+      "tag": "input",
+      "selector": "input#sweep-metadata-term",
+      "action": "fill",
+      "expected_semantic_result": "Search indexed text for a name or aesthetic",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "sweep-inspect-files",
+      "category": "sweep",
+      "type": "static",
+      "tag": "input",
+      "selector": "input#sweep-inspect-files",
+      "action": "check",
+      "expected_semantic_result": "Opt in to torrent file evidence",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "sweep-file-limit",
+      "category": "sweep",
+      "type": "static",
+      "tag": "input",
+      "selector": "input#sweep-file-limit",
+      "action": "fill",
+      "expected_semantic_result": "Bound inspection to the first selected torrents",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
       "control_id": "sweep-web",
       "category": "sweep",
       "type": "static",
@@ -823,6 +949,96 @@
       "testcase_ids": [
         "real-synthetic-journey",
         "advanced-search-payload-verification"
+      ]
+    },
+    {
+      "control_id": "concept-descendants",
+      "category": "sweep",
+      "type": "static",
+      "tag": "input",
+      "selector": "input#concept-descendants",
+      "action": "check",
+      "expected_semantic_result": "Traverse demonstrated narrower hierarchy",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "concept-add-expansion",
+      "category": "sweep",
+      "type": "static",
+      "tag": "button",
+      "selector": "button#concept-add-expansion",
+      "action": "click",
+      "expected_semantic_result": "Stage branch as expansion IDs",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "concept-add-include",
+      "category": "sweep",
+      "type": "static",
+      "tag": "button",
+      "selector": "button#concept-add-include",
+      "action": "click",
+      "expected_semantic_result": "Stage branch as included sweep concepts",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "concept-add-exclude",
+      "category": "sweep",
+      "type": "static",
+      "tag": "button",
+      "selector": "button#concept-add-exclude",
+      "action": "click",
+      "expected_semantic_result": "Stage branch as excluded sweep concepts",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "concept-expansion-ids",
+      "category": "sweep",
+      "type": "static",
+      "tag": "input",
+      "selector": "input#concept-expansion-ids",
+      "action": "fill",
+      "expected_semantic_result": "Review or edit the staged expansion IDs",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
       ]
     }
   ]

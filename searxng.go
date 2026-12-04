@@ -122,10 +122,11 @@ func searXNGBackoff(endpoint string, status int, retryAfter string) {
 
 // ExternalObservation is never equated with a Bitmagnet infohash or CPE assertion.
 type ExternalObservation struct {
-	Title   string   `json:"title"`
-	URL     string   `json:"url"`
-	Engines []string `json:"engines,omitempty"`
-	Source  string   `json:"source"`
+	MatchedConceptIDs []string `json:"matched_concept_ids,omitempty"`
+	Title             string   `json:"title"`
+	URL               string   `json:"url"`
+	Engines           []string `json:"engines,omitempty"`
+	Source            string   `json:"source"`
 }
 
 func searXNGEndpoint() (string, error) {

@@ -58,9 +58,9 @@ h1{font-size:clamp(2rem,4vw,3.55rem);margin:.35rem 0 .75rem}
 h2{font-size:clamp(1.32rem,2.6vw,1.62rem);margin:0 0 .65rem}
 h3{font-size:1.06rem}
 .shell{width:min(1160px,100%);padding-inline:clamp(16px,3.2vw,36px);margin-inline:auto}
-.skip-link{position:fixed;top:8px;left:8px;z-index:999;transform:translateY(-160%);
+.skip-link{position:fixed;top:8px;left:8px;z-index:999;transform:translateY(-160%);clip-path:inset(50%);
   padding:.65rem 1rem;background:var(--surface);border:2px solid var(--focus);
-  border-radius:8px;font-weight:750}.skip-link:focus{transform:translateY(0)}
+  border-radius:8px;font-weight:750}.skip-link:focus{transform:translateY(0);clip-path:none}
 .site-header{background:var(--surface);border-bottom:1px solid var(--line)}
 @media(min-width:881px){.site-header{position:sticky;top:0;z-index:50}}
 .site-nav{display:flex;gap:1rem;justify-content:space-between;align-items:center;flex-wrap:wrap;padding-block:.7rem}
@@ -202,6 +202,7 @@ code{font-family:ui-monospace,Consolas,monospace}
 .viz-scroller .graph{display:block;min-width:560px;width:100%;max-width:none;min-height:0;height:auto;
  overflow:visible;background:var(--viz-bg);border:0;border-radius:0}
 .viz-scroller .graph:empty{display:none}
+.viz-scroller #concept-graph[data-sparse="true"]{min-width:0}
 .graph-link{stroke:var(--viz-edge);stroke-linecap:round}
 .graph-node-shape{fill:var(--viz-node);stroke:var(--viz-stroke);stroke-width:2;transition:fill .15s ease}
 .graph-node[data-evidence="observed"] .graph-node-shape{fill:var(--viz-observed)}
@@ -287,7 +288,7 @@ code{font-family:ui-monospace,Consolas,monospace}
 <div><label for="minleechers">Minimum leechers</label><input id="minleechers" type="number" min="0" step="1" placeholder="Not set"></div>
 <div><label for="adult">Source adult metadata flag</label><select id="adult"><option value="any">Any / unknown retained</option><option value="yes">Explicit true</option><option value="no">Explicit false (not SFW proof)</option><option value="unknown">Unknown only</option></select></div>
 <div><label for="sort">Sort</label><select id="sort"><option value="info_hash">Stable identifier</option><option value="seeders_desc">Seeders high to low</option><option value="seeders_asc">Seeders low to high</option><option value="leechers_desc">Leechers high to low</option><option value="leechers_asc">Leechers low to high</option><option value="title_asc">Title A-Z</option><option value="title_desc">Title Z-A</option></select></div>
-<div><label for="group">Group by</label><select id="group"><option value="none">None</option><option value="media_type">Media type</option><option value="language">Language</option><option value="adult_metadata">Adult metadata flag</option><option value="track">Retrieval track</option></select></div></div>
+<div><label for="group">Group by</label><select id="group"><option value="none">None</option><option value="media_type">Media type</option><option value="language">Language</option><option value="adult_metadata">Adult metadata flag</option><option value="track">Retrieval track</option><option value="availability">Observed availability</option><option value="concept">Observed CPE concept (sweep)</option></select></div></div>
 <p><label><input type="checkbox" id="web" style="width:auto"> Include SearXNG web search (explicit opt-in; only query text is sent)</label></p>
 <p><small>Filters, sorts and groups apply to a bounded page, not the entire corpus. Source adult flags are not age ratings, SFW verdicts, or CPE policy decisions. Genre, aesthetic, ROM status and audience suitability require qualified mappings/evidence.</small></p></fieldset>
 </details>
@@ -304,7 +305,14 @@ code{font-family:ui-monospace,Consolas,monospace}
 <ul class="viz-key" aria-label="Concept map legend"><li><span class="viz-dot selected" aria-hidden="true"></span>Selected preview concept</li><li><span class="viz-dot" aria-hidden="true"></span>Other preview concept</li></ul>
 <p class="viz-help">When available, navigate the diagram with Tab and Enter. At narrow widths, scroll sideways or use the accessible concept buttons below. Preview relationships are not accepted CPE facts.</p>
 <div class="viz-scroller" tabindex="0" role="region" aria-label="Scrollable provisional concept diagram"><svg id="concept-graph" class="graph" viewBox="0 0 700 350" role="group" aria-label="Interactive provisional concept relationships"></svg></div>
-<p id="concept-detail" aria-live="polite"></p><div id="concept-list" class="concept-buttons" role="group" aria-label="Accessible concept selector"></div></section>
+<p id="concept-detail" aria-live="polite"></p>
+<div aria-label="Concept branch actions">
+ <label><input id="concept-descendants" type="checkbox" style="width:auto"> Include narrower descendants</label>
+ <button id="concept-add-expansion" type="button" disabled>Add to search expansion</button>
+ <button id="concept-add-include" type="button" disabled>Include in sweep results</button>
+ <button id="concept-add-exclude" type="button" disabled>Exclude from sweep results</button>
+ <p id="concept-branch-status" role="status"></p>
+</div><div id="concept-list" class="concept-buttons" role="group" aria-label="Accessible concept selector"></div></section>
 <section id="observations" class="panel section-space" aria-labelledby="observed-title"><span class="section-kicker">04 / Investigate evidence</span><h2 id="observed-title">Concepts observed in the returned Bitmagnet metadata</h2>
 <p class="note">These are title-lexical evidence candidates from this query's bounded results, not the CPE ontology's related concepts or validated semantic classifications.</p>
 <p id="observed-status" aria-live="polite">Run a search to derive a separate observed graph.</p>
@@ -322,11 +330,23 @@ code{font-family:ui-monospace,Consolas,monospace}
 <input id="sweep-languages" value="en,de,th" maxlength="100">
 <label for="sweep-local-budget">Maximum Bitmagnet queries (1–12)</label><input id="sweep-local-budget" type="number" min="1" max="12" value="8">
 <label for="sweep-external-budget">Maximum SearXNG queries (1–3)</label><input id="sweep-external-budget" type="number" min="1" max="3" value="3">
+<fieldset><legend>Sweep evidence</legend>
+<label for="concept-expansion-ids">Search and sweep expansion concept IDs</label><input id="concept-expansion-ids" maxlength="1040" placeholder="Comma-separated concept IDs">
+<label for="sweep-include-concepts">Include observed concept IDs</label><input id="sweep-include-concepts" maxlength="1040" placeholder="Comma-separated concept IDs">
+<label for="sweep-exclude-concepts">Exclude observed concept IDs</label><input id="sweep-exclude-concepts" maxlength="1040" placeholder="Comma-separated concept IDs">
+<label for="sweep-genre">Bitmagnet genre values</label><input id="sweep-genre" maxlength="256" placeholder="Comma-separated values from native genre counts">
+<label for="sweep-metadata-kind">Metadata text kind</label><select id="sweep-metadata-kind"><option value="author">Author</option><option value="producer">Producer</option><option value="actor">Actor</option><option value="actress">Actress</option><option value="director">Director</option><option value="musician">Musician</option><option value="artist">Artist</option><option value="aesthetic">Aesthetic</option></select>
+<label for="sweep-metadata-term">Name or aesthetic description</label><input id="sweep-metadata-term" maxlength="120">
+<p><small>Names and aesthetics match indexed text. A match is a clue for review, not a verified credit.</small></p>
+<p><label><input type="checkbox" id="sweep-inspect-files" style="width:auto"> Inspect torrent file lists for descriptors and concept matches</label></p>
+<label for="sweep-file-limit">Torrents to inspect (1–8)</label><input id="sweep-file-limit" type="number" min="1" max="8" value="4">
+<p><small>Sweeps use the search form’s sort, group, and peer-count controls. Set minimum seeders to 1 to require an observed seeder. With file inspection, stable identifier sort defaults to highest seeders first.</small></p>
+</fieldset>
 <p><label><input type="checkbox" id="sweep-web" style="width:auto"> Enable private SearXNG multilingual sweep</label></p>
 <p><label><input type="checkbox" id="sweep-consent" style="width:auto"> I explicitly authorize sending these selected query terms to the configured private SearXNG, whose engines may forward them to third-party providers</label></p>
 <p><button type="button" id="sweep-plan">Preview sweep plan</button> <button type="button" id="sweep-run">Execute bounded sweep</button> <button type="button" id="sweep-limits">View source budget</button></p>
 <p id="sweep-status" aria-live="polite">No sweep executed; external search is off by default.</p>
-<pre id="sweep-details"></pre></section>
+<div id="sweep-file-evidence"></div><pre id="sweep-details"></pre></section>
 <section class="panel section-space" id="external-evidence"><h2>Separate SearXNG observations</h2><p class="section-intro">External results remain separate from indexed Bitmagnet evidence and require explicit opt-in.</p><div id="external">Not requested.</div></section>
 <section class="panel" id="technical-evidence"><h2>Request diagnostics</h2><details class="advanced"><summary>Show raw evidence, groups, coverage and failures</summary><pre id="details"></pre></details></section>
 <section class="machine-note" aria-label="Automation and agent access"><h2>For automation and agents</h2><p>Use the same read-only service contracts as this workbench. Prefer structured endpoints to scraping this page; authority remains research-only.</p><p><a href="/api/v1/capabilities">Service capabilities (JSON)</a> · <a href="/api/v1/concepts">Concept preview (JSON)</a></p></section>
@@ -376,7 +396,7 @@ function displayItems(id,items){
 }
 function clearQueryEvidence(message){
  observedToken++;facetToken++;sweepToken++;limitsToken++;sweepDisplayToken++;
- for(const id of ['direct','concept','overlap','external','details','observed-graph','observed-list','observed-items','observed-status','native-facet-data','native-facet-status','sweep-details','sweep-status']){
+ for(const id of ['direct','concept','overlap','external','details','observed-graph','observed-list','observed-items','observed-status','native-facet-data','native-facet-status','sweep-details','sweep-status','sweep-file-evidence']){
   const node=$(id);node.replaceChildren();node.textContent=message;node.setAttribute?.('data-ui-state','idle');
  }
 }
@@ -389,7 +409,7 @@ $('q').addEventListener('submit',async event=>{
  const filters={languages:$('languages').value.split(',').map(x=>x.trim()).filter(Boolean),content_types:$('media').value?[$('media').value]:[],adult_metadata:$('adult').value};
  if($('minseeders').value!=='')filters.min_seeders=Number($('minseeders').value);
  if($('minleechers').value!=='')filters.min_leechers=Number($('minleechers').value);
- const body={query:$('query').value,expansions,filters,sort:$('sort').value,group_by:$('group').value,include_web:$('web').checked,concept_ids:$('use-concept').checked&&focusConcept?[focusConcept.id]:[]};$('submit').disabled=true;$('status').textContent='Processing bounded request…';$('status').setAttribute?.('data-ui-state','busy');
+ const body={query:$('query').value,expansions,filters,sort:$('sort').value,group_by:$('group').value==='concept'?'none':$('group').value,include_web:$('web').checked,concept_ids:selectedExpansionIDs()};$('submit').disabled=true;$('status').textContent='Processing bounded request…';$('status').setAttribute?.('data-ui-state','busy');
  try{const route=canExecute?'/api/v1/query/execute':'/api/v1/query/plan';
  const response=await fetch(route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  const data=await response.json();if(token!==queryToken)return;if(!response.ok)throw Error(data.error||('HTTP '+response.status));
@@ -398,7 +418,7 @@ $('q').addEventListener('submit',async event=>{
  await renderObservedGraph(rows);
  if(token!==queryToken)return;
  $('status').textContent='State: '+data.state+' · Unique observed: '+rows.length+' · Direct matches: '+(data.track_counts?.direct??0)+' · Concept matches: '+(data.track_counts?.concept??0);$('status').setAttribute?.('data-ui-state','ready');
- $('details').textContent=JSON.stringify({failures:data.failures,warnings:data.warnings,track_counts:data.track_counts,scope:data.filter_scope,before_filters:data.before_filters,after_filters:data.after_filters,groups:data.groups,coverage:data.coverage},null,2);
+ $('details').textContent=JSON.stringify({failures:data.failures,warnings:data.warnings,track_counts:data.track_counts,scope:data.filter_scope,before_filters:data.before_filters,after_filters:data.after_filters,groups:data.groups,coverage:data.coverage,term_failures:data.term_failures},null,2);
  $('native-facet-status').textContent='Counts not requested for this search.';$('native-facet-status').setAttribute?.('data-ui-state','idle');
  $('native-facet-data').textContent='';
  $('sweep-status').textContent='No sweep run for this search. External web search is off by default.';$('sweep-status').setAttribute?.('data-ui-state','idle');
@@ -518,13 +538,74 @@ async function loadNativeFacets(){
 }
 $('native-facet-button').addEventListener('click',loadNativeFacets);
 function svgElem(tag,attrs){const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));return el;}
+function conceptIDsFromInput(id){
+ return $(id).value.split(',').map(value=>value.trim()).filter(Boolean);
+}
+function selectedExpansionIDs(){
+ const picked=conceptIDsFromInput('concept-expansion-ids');
+ return picked.length?picked:($('use-concept').checked&&focusConcept?[focusConcept.id]:[]);
+}
+function conceptBranchIDs(concepts,root,withDescendants){
+ const known=new Set(concepts.map(node=>node.id));
+ if(!known.has(root))return [];
+ if(!withDescendants)return [root];
+ const children=new Map();
+ function add(parent,child){
+  if(!known.has(parent)||!known.has(child))return;
+  if(!children.has(parent))children.set(parent,[]);
+  children.get(parent).push(child);
+ }
+ for(const node of concepts){
+  for(const relation of node.relations||[]){
+   if(['subclass_of','broader','skos:broader'].includes(relation.predicate)){
+    add(relation.target_id,node.id);
+   }else if(['narrower','skos:narrower'].includes(relation.predicate)){
+    add(node.id,relation.target_id);
+   }
+  }
+ }
+ const visited=new Set([root]);
+ for(const id of visited){
+  for(const child of children.get(id)||[])visited.add(child);
+ }
+ return [...visited];
+}
+function stageConceptBranch(destination){
+ if(!focusConcept||!conceptCatalog)return;
+ const ids=conceptBranchIDs(conceptCatalog.concepts,focusConcept.id,$('concept-descendants').checked);
+ const conflict=destination==='sweep-include-concepts'?'sweep-exclude-concepts':
+  (destination==='sweep-exclude-concepts'?'sweep-include-concepts':null);
+ const next=[...new Set([...conceptIDsFromInput(destination),...ids])];
+ const opposite=conflict?conceptIDsFromInput(conflict).filter(id=>!ids.includes(id)):[];
+ if(next.length+opposite.length>8){
+  $('concept-branch-status').textContent='This selection exceeds eight concepts. Choose a smaller branch or remove IDs.';
+  return;
+ }
+ $(destination).value=next.join(', ');
+ if(conflict)$(conflict).value=opposite.join(', ');
+ $('concept-branch-status').textContent='Staged '+ids.length+' concept'+(ids.length===1?'':'s')+' for '+({
+  'concept-expansion-ids':'search and sweep expansion',
+  'sweep-include-concepts':'sweep inclusion',
+  'sweep-exclude-concepts':'sweep exclusion'
+ })[destination]+'.';
+}
+for(const [button,destination] of [
+ ['concept-add-expansion','concept-expansion-ids'],['concept-add-include','sweep-include-concepts'],
+ ['concept-add-exclude','sweep-exclude-concepts']
+])$(button).addEventListener('click',()=>stageConceptBranch(destination));
 function chooseConcept(id,focusOrigin){
  if(!conceptCatalog)return;
  focusConcept=conceptCatalog.concepts.find(n=>n.id===id)||null;if(!focusConcept)return;
  const n=focusConcept;
- $('concept-detail').textContent='Selected provisional concept: '+n.label+' — '+(n.definition||'No description')+' · '+n.id+' · relations: '+(n.relations||[]).map(r=>r.predicate+' → '+r.target_id).join(', ')+' · Search input has been prepared but no query was executed.';
- $('query').value=n.label;
- $('terms').value=(n.lexicalizations||[]).filter(x=>x.term&&x.term!==n.label).slice(0,31).map(x=>x.term).join('\n');
+ const labels=new Map(conceptCatalog.concepts.map(node=>[node.id,node.label]));
+ const outgoing=(n.relations||[]).map(r=>r.predicate+' → '+(labels.get(r.target_id)||r.target_id));
+ const incoming=conceptCatalog.concepts.flatMap(node=>(node.relations||[])
+  .filter(r=>r.target_id===n.id).map(r=>node.label+' → '+r.predicate));
+ const relationText=[...outgoing,...incoming].join(', ')||'none shown';
+ for(const id of ['concept-add-expansion','concept-add-include','concept-add-exclude'])$(id).disabled=false;
+ $('concept-detail').textContent='Selected provisional concept: '+n.label+' — '+(n.definition||'No description')+' · '+n.id+' · relations: '+relationText+' · Search input has been prepared but no query was executed.';
+ $('query').value=n.search_form||n.label;
+ $('terms').value=(n.lexicalizations||[]).filter(x=>x.term&&x.term!==n.label).slice(0,31).map(x=>x.search_form||x.term).join('\n');
  renderConceptMap();
  // Rendering replaces SVG groups and selector buttons. Restore the exact
  // keyboard/pointer selection target so another Tab/Enter can continue the
@@ -544,12 +625,16 @@ function renderConceptMap(){
  const related=new Set([focusConcept.id]);
  for(const e of focusConcept.relations||[])related.add(e.target_id);
  for(const n of all){if((n.relations||[]).some(e=>e.target_id===focusConcept.id))related.add(n.id)}
- const nodes=all.filter(n=>related.has(n.id)).slice(0,17),position=new Map();
+ const visible=new Set([focusConcept.id,...all.filter(n=>n.id!==focusConcept.id&&related.has(n.id)).slice(0,16).map(n=>n.id)]);
+ const nodes=all.filter(n=>visible.has(n.id)),position=new Map();
+ graph.setAttribute('data-sparse',String(nodes.length<=3));
+ graph.setAttribute('viewBox',nodes.length<=3?'150 0 400 350':'0 0 700 350');
  const others=nodes.filter(n=>n.id!==focusConcept.id);
  position.set(focusConcept.id,{x:350,y:175});
  others.forEach((n,i)=>{const a=2*Math.PI*i/Math.max(1,others.length)-Math.PI/2;position.set(n.id,{x:350+250*Math.cos(a),y:175+125*Math.sin(a)})});
  for(const n of nodes){for(const rel of n.relations||[]){if(!position.has(rel.target_id))continue;const a=position.get(n.id),b=position.get(rel.target_id);
- const line=svgElem('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,class:'graph-link','stroke-width':2});graph.append(line)}}
+ const line=svgElem('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,class:'graph-link','stroke-width':2});
+ const title=svgElem('title',{});title.textContent=rel.predicate;line.append(title);graph.append(line)}}
  for(const n of nodes){const p=position.get(n.id);const group=svgElem('g',{tabindex:'0',role:'button','aria-label':'Explore '+n.label,class:'graph-node','data-id':n.id,'aria-pressed':String(n.id===focusConcept.id)});
  const circle=svgElem('circle',{cx:p.x,cy:p.y,r:n.id===focusConcept.id?51:40,class:'graph-node-shape'});
  const label=svgElem('text',{x:p.x,y:p.y+4,'text-anchor':'middle',class:'graph-node-label'});
@@ -572,17 +657,101 @@ $('concept-filter').addEventListener('input',()=>{
  if(match)chooseConcept(match.id);
 });
 function buildSweepRequest(){
- const langs=$('sweep-languages').value.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
- return {query:$('query').value.trim(),concept_ids:($('use-concept').checked&&focusConcept)?[focusConcept.id]:[],
- languages:langs,max_bitmagnet_queries:Number($('sweep-local-budget').value),max_searxng_queries:Number($('sweep-external-budget').value),
- include_searxng:$('sweep-web').checked,external_consent:$('sweep-consent').checked,
- filters:{languages:$('languages').value.split(',').map(x=>x.trim()).filter(Boolean),content_types:$('media').value?[$('media').value]:[]}};
+ const list=id=>$(id).value.split(',').map(value=>value.trim()).filter(Boolean);
+ const filters={languages:list('languages'),content_types:$('media').value?[$('media').value]:[],genres:list('sweep-genre')};
+ if($('minseeders').value!=='')filters.min_seeders=Number($('minseeders').value);
+ if($('minleechers').value!=='')filters.min_leechers=Number($('minleechers').value);
+ const include=list('sweep-include-concepts'),exclude=list('sweep-exclude-concepts');
+ const metadata=$('sweep-metadata-term').value.trim();
+ const inspect=$('sweep-inspect-files').checked;
+ const sort=$('sort').value;
+ return {query:$('query').value.trim(),concept_ids:selectedExpansionIDs(),
+ languages:list('sweep-languages').map(value=>value.toLowerCase()),
+ max_bitmagnet_queries:Number($('sweep-local-budget').value),max_searxng_queries:Number($('sweep-external-budget').value),
+ include_searxng:$('sweep-web').checked,external_consent:$('sweep-consent').checked,filters,
+ sort:inspect&&sort==='info_hash'?undefined:sort,group_by:$('group').value,
+ concept_view:include.length||exclude.length?{include,exclude}:undefined,
+ metadata_terms:metadata?[{kind:$('sweep-metadata-kind').value,term:metadata}]:undefined,
+ file_inspection:inspect?{max_torrents:Number($('sweep-file-limit').value)}:undefined};
+}
+function renderSweepFiles(inspection, rows, bitmagnet, plan){
+ const output=$('sweep-file-evidence');if(!output)return;
+ output.replaceChildren();
+ const outcomes=[
+  ...(bitmagnet?.coverage||[]).map(row=>[row.term,row.returned===0?'Zero rows':row.returned+' returned rows']),
+  ...(bitmagnet?.term_failures||[]).map(row=>[row.term,'Query failed or canceled'])
+ ];
+ if(outcomes.length){
+  const list=document.createElement('ul');
+  list.setAttribute('aria-label','Bitmagnet query outcomes');
+  for(const [term,outcome] of outcomes){
+   const item=document.createElement('li');
+   item.textContent=term+' · '+outcome;
+   list.append(item);
+  }
+  output.append(list);
+ }
+ if(!inspection)return;
+ const summary=document.createElement('p');
+ summary.textContent='File inspection: '+inspection.state
+  +' · '+inspection.torrents.length+' displayed torrents · '+inspection.omitted_torrents+' beyond the inspection budget';
+ output.append(summary);
+ if(inspection.omitted_torrents>0&&plan?.file_inspection?.max_torrents<3){
+  const stage=document.createElement('button');
+  stage.type='button';
+  stage.textContent='Stage inspection of up to 3 packages';
+  stage.addEventListener('click',()=>{
+   $('sweep-inspect-files').checked=true;
+   $('sweep-file-limit').value='3';
+   $('sweep-status').textContent='Inspection budget set to 3 packages. Execute the sweep to inspect again.';
+  });
+  output.append(stage);
+ }
+ if(inspection.format_coverage){
+  const formatCoverage=document.createElement('p'), counts=inspection.format_coverage;
+  formatCoverage.textContent='Expected file extension in sampled packages: '+counts.observed_in_sample
+   +' observed · '+counts.not_observed_in_sample+' absent · '+counts.unknown+' unknown'
+   +(counts.observed_with_literal_filename==null?'':' · '+counts.observed_with_literal_filename+' with a literal filename match')
+   +(counts.observed_with_normalized_filename==null?'':' · '+counts.observed_with_normalized_filename+' with a normalized filename match');
+  output.append(formatCoverage);
+ }
+ const titles=new Map((rows||[]).map(row=>[row.info_hash,row.title]));
+ for(const torrent of inspection.torrents){
+  const heading=document.createElement('h3');
+  heading.textContent=(titles.get(torrent.info_hash)||torrent.info_hash)+' · '
+   +(torrent.seeders==null?'seeder count unknown':torrent.seeders+' observed seeders');
+  output.append(heading);
+  if(torrent.expected_format&&torrent.expected_format!=='unknown'){
+   const format=document.createElement('p');
+   format.textContent=torrent.expected_format==='observed_in_sample'?
+    'Expected extension observed in sampled files.':'Expected extension absent from sampled files.';
+   output.append(format);
+  }
+  const files=torrent.files.filter(file=>file.descriptor_kind||file.matched_query_indexes?.length
+   ||file.matched_text_indexes?.length||file.matched_concept_ids?.length);
+  if(files.length){
+   const list=document.createElement('ul');
+   for(const file of files){
+    const item=document.createElement('li');
+    item.textContent=file.path+' · '+(file.descriptor_kind||'metadata match').replaceAll('_',' ')+' · '+file.size+' bytes';
+    list.append(item);
+   }
+   output.append(list);
+  }
+  if(!files.length||torrent.state!=='complete'||torrent.has_more){
+   const note=document.createElement('p');
+   note.textContent=torrent.state!=='complete'?'File list incomplete or unavailable.':
+    (torrent.has_more?'File list reached the inspection limit.':
+     (torrent.files.length===0?'The returned package has an empty file list.':'No descriptor or matching path observed in this list.'));
+   output.append(note);
+  }
+ }
 }
 async function sweepAction(execute){
  const token=++sweepToken,displayToken=++sweepDisplayToken;
  const status=$('sweep-status'),details=$('sweep-details'),btn=$('sweep-run'),preview=$('sweep-plan');
  let clientDeadline;
- btn.disabled=true;preview.disabled=true;details.textContent='';
+ btn.disabled=true;preview.disabled=true;details.textContent='';renderSweepFiles(null);
  try{
   const req=buildSweepRequest();
   if(req.include_searxng&&!req.external_consent)throw Error('External multilingual sweep requires a separate consent checkbox.');
@@ -592,8 +761,19 @@ async function sweepAction(execute){
   clientDeadline=setTimeout(()=>controller.abort(),80000);
   const res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(req),signal:controller.signal});
   const data=await res.json();if(token!==sweepToken||displayToken!==sweepDisplayToken)return;if(!res.ok)throw Error(data.error||'sweep request refused');
-  status.textContent=execute?'Sweep state: '+data.state+' · local read-only and candidate evidence only':'Plan ready; '+data.bitmagnet_queries.length+' Bitmagnet / '+data.searxng_queries.length+' SearXNG queries';status.setAttribute?.('data-ui-state','ready');
+  if(execute){
+   const planned=data.plan?.bitmagnet_queries?.length||0;
+   const coverage=data.bitmagnet?.coverage||[];
+   const completed=coverage.length;
+   const empty=coverage.filter(query=>query.returned===0).length;
+   const failed=data.bitmagnet?.term_failures?.length||0;
+   status.textContent='Sweep state: '+data.state+' · '+completed+'/'+planned+' Bitmagnet queries completed · '+empty+' with zero rows · '+failed+' failed or canceled';
+  }else{
+   status.textContent='Plan ready; '+data.bitmagnet_queries.length+' Bitmagnet / '+data.searxng_queries.length+' SearXNG queries';
+  }
+  status.setAttribute?.('data-ui-state','ready');
   details.textContent=JSON.stringify(data,null,2);
+  if(execute)renderSweepFiles(data.file_inspection,data.bitmagnet?.results,data.bitmagnet,data.plan);
  }catch(e){if(token===sweepToken&&displayToken===sweepDisplayToken){status.textContent='Sweep blocked, canceled, or failed: '+e.message+'; no absence conclusion or automatic retry.';status.setAttribute?.('data-ui-state','error');}}
  finally{clearTimeout(clientDeadline);if(token===sweepToken){btn.disabled=false;preview.disabled=false}}
 }

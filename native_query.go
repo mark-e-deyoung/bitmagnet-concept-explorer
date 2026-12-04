@@ -17,8 +17,14 @@ var nativeLanguages = map[string]bool{
 }
 
 func nativeSearchInput(term string, q Request) map[string]any {
+	if len(q.localTextPhrases) > 0 {
+		term = "(" + term + ") " + strings.Join(q.localTextPhrases, " ")
+	}
 	input := map[string]any{"queryString": term, "limit": 20, "totalCount": false, "hasNextPage": true}
 	facets := map[string]any{}
+	if len(q.Filters.Genres) > 0 {
+		facets["genre"] = map[string]any{"filter": q.Filters.Genres}
+	}
 	if len(q.Filters.ContentTypes) > 0 {
 		facets["contentType"] = map[string]any{"filter": q.Filters.ContentTypes}
 	}
