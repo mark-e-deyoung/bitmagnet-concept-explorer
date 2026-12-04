@@ -13,7 +13,7 @@ const clearHelper = extract('function clearQueryEvidence(', '\nasync function ca
 const clearIDs = [
   'status', 'direct', 'concept', 'overlap', 'external', 'details',
   'observed-graph', 'observed-list', 'observed-items', 'observed-status',
-  'native-facet-data', 'native-facet-status', 'sweep-details', 'sweep-status',
+  'native-facet-data', 'native-facet-status', 'sweep-details', 'sweep-status', 'sweep-file-evidence',
 ];
 const makeElements = () => new Map([...clearIDs, 'minseeders', 'minleechers', 'adult', 'sweep-run', 'sweep-plan', 'sweep-limits', 'languages', 'media', 'query'].map(id => [id, {
   textContent: 'stale evidence from previous query', children: [], value: '', disabled: false,
@@ -53,7 +53,7 @@ async function proveLateResponseCannotRestore(widget, start, end, setup) {
     buildSweepRequest: () => ({ query: 'synthetic', include_searxng: false, external_consent: false }),
   };
   const invoke = vm.runInNewContext(`${setup}
-    let observedToken=0,facetToken=0,sweepToken=0,limitsToken=0,sweepDisplayToken=0,canExecute=true;
+    let observedToken=0,facetToken=0,sweepToken=0,limitsToken=0,sweepDisplayToken=0,canExecute=true; function renderSweepFiles(){}
     ${clearHelper}
     ${fn}
     ${widget === 'native facets' ? 'loadNativeFacets()' : 'sweepAction(false)'}`, context);
@@ -91,7 +91,7 @@ const limitsHandler = extract("$('sweep-limits').addEventListener('click',async(
   assert.equal(elements.get('sweep-status').textContent, 'new query', 'late limits response must stay cleared');
 }
 
-const sweepFunction = extract('async function sweepAction(execute)', "\n$('sweep-plan').addEventListener");
+const sweepFunction = 'function renderSweepFiles(){}\n' + extract('async function sweepAction(execute)', "\n$('sweep-plan').addEventListener");
 const limitsResponse = {
   remaining_searxng_json_requests: 2, max_searxng_json_requests_per_hour: 3,
   searxng_cooldown_seconds: 0, sweep_deadline_seconds: 55, client_timeout_seconds: 80,
@@ -130,3 +130,118 @@ for (const newer of ['limits', 'sweep']) {
 }
 
 console.log('PASS: query clears invalidate pending facet, sweep, and limits evidence; late facet/sweep responses cannot restore stale output');
+
+const renderFiles = extract('function renderSweepFiles(inspection, rows, bitmagnet, plan)', 'async function sweepAction');
+{
+  const elements = makeElements();
+  const context = {
+    $: id => elements.get(id),
+    document: { createElement: () => ({ textContent: '', append() {} }) },
+  };
+  const rendered = [];
+  const output = elements.get('sweep-file-evidence');
+  output.append = element => rendered.push(element.textContent);
+  vm.runInNewContext(`${renderFiles}
+    renderSweepFiles({ state: 'complete', omitted_torrents: 0,
+    format_coverage: { observed_in_sample: 0, observed_with_literal_filename: 0, observed_with_normalized_filename: 0, not_observed_in_sample: 1, unknown: 1 }, torrents: [
+      { info_hash: 'empty', state: 'complete', files: [] },
+      { info_hash: 'mixed', state: 'complete', expected_format: 'not_observed_in_sample', files: [{ path: 'example.xci' }] },
+    ] }, []);
+  `, context);
+  assert.ok(rendered.includes('Expected file extension in sampled packages: 0 observed · 1 absent · 1 unknown · 0 with a literal filename match · 0 with a normalized filename match'));
+  assert.ok(rendered.includes('The returned package has an empty file list.'));
+  assert.ok(rendered.includes('Expected extension absent from sampled files.'));
+}
+
+{
+  const compute = extract('function conceptIDsFromInput', 'for(const [button,destination]');
+  const fields = new Map([
+    ['concept-expansion-ids', {value:''}], ['sweep-include-concepts',{value:''}],
+    ['sweep-exclude-concepts',{value:''}], ['concept-descendants',{checked:true}],
+    ['use-concept',{checked:false}], ['concept-branch-status',{textContent:''}],
+  ]);
+  const context = { $: id => fields.get(id) };
+  const concepts = [
+    {id:'root',relations:[{predicate:'related',target_id:'unrelated'}]},
+    {id:'child',relations:[{predicate:'subclass_of',target_id:'root'}]},
+    {id:'leaf',relations:[{predicate:'skos:broader',target_id:'child'},{predicate:'narrower',target_id:'root'}]},
+    {id:'unrelated',relations:[]},
+    ...Array.from({ length: 8 }, (_,i) => ({id:'extra'+i,relations:[]})),
+  ];
+  context.concepts = concepts;
+  const ids = vm.runInNewContext(`
+    let conceptCatalog={concepts},focusConcept=concepts[0];
+    ${compute};
+    const branch=conceptBranchIDs(concepts,'root',true);
+    stageConceptBranch('concept-expansion-ids');
+    stageConceptBranch('sweep-include-concepts');
+    stageConceptBranch('sweep-exclude-concepts');
+    [branch, selectedExpansionIDs(), conceptBranchIDs(concepts,'root',false)];
+  `, context);
+  assert.deepEqual(JSON.parse(JSON.stringify(ids)), [['root','child','leaf'],['root','child','leaf'],['root']]);
+  assert.equal(fields.get('sweep-include-concepts').value,'');
+  assert.equal(fields.get('sweep-exclude-concepts').value,'root, child, leaf');
+  fields.get('concept-expansion-ids').value = Array.from({length:8},(_,i)=>'extra'+i).join(', ');
+  vm.runInNewContext("stageConceptBranch('concept-expansion-ids')",context);
+  assert.match(fields.get('concept-branch-status').textContent,/exceeds eight/);
+  assert.equal(fields.get('concept-expansion-ids').value.split(',').length,8);
+}
+
+{
+  // Planned full factorial: 2 scopes × 2 sizes × 2 hierarchy directions
+  // × 2 cycle conditions × 3 destinations. Every graph has a related-only negative.
+  const factors = {
+    descendants: [false, true], childCount: [3, 8],
+    direction: ['parent-to-child', 'child-to-parent'], cycle: [false, true],
+    destination: ['concept-expansion-ids', 'sweep-include-concepts', 'sweep-exclude-concepts'],
+  };
+  const branchFunctions = extract('function conceptIDsFromInput', 'for(const [button,destination]');
+  const buildRequest = extract('function buildSweepRequest()', 'function renderSweepFiles');
+  let trials = 0, accepted = 0, budgetRejected = 0;
+  for (const descendants of factors.descendants)
+  for (const childCount of factors.childCount)
+  for (const direction of factors.direction)
+  for (const cycle of factors.cycle)
+  for (const destination of factors.destination) {
+    trials++;
+    const fields = new Map([
+      ...['concept-expansion-ids','sweep-include-concepts','sweep-exclude-concepts','languages','media',
+        'sweep-genre','minseeders','minleechers','sweep-metadata-term','sweep-languages','sweep-local-budget',
+        'sweep-external-budget','sweep-metadata-kind','sweep-file-limit','sort','group',
+        'sweep-web','sweep-consent','sweep-inspect-files','use-concept'].map(id=>[id,{value:'',checked:false}]),
+      ['query',{value:'Synthetic query'}], ['concept-descendants',{checked:descendants}],
+      ['concept-branch-status',{textContent:''}],
+    ]);
+    const graph = [{id:'root',relations:[{predicate:'related',target_id:'related-only'}]}];
+    for (let index=1;index<=childCount;index++) {
+      const parent=graph.at(-1), child={id:'child'+index,relations:[]};
+      if(direction==='parent-to-child')parent.relations.push({predicate:'narrower',target_id:child.id});
+      else child.relations.push({predicate:'subclass_of',target_id:parent.id});
+      graph.push(child);
+    }
+    if(cycle)graph.at(-1).relations.push({predicate:'narrower',target_id:'root'});
+    graph.push({id:'related-only',relations:[]});
+    const result = vm.runInNewContext(`
+      let focusConcept=graph[0],conceptCatalog={concepts:graph};
+      ${branchFunctions};${buildRequest};
+      stageConceptBranch(destination);
+      buildSweepRequest();
+    `, {$:id=>fields.get(id),graph,destination});
+    const selected = descendants?graph.slice(0,-1).map(node=>node.id):['root'];
+    if (selected.length > 8) {
+      budgetRejected++;
+      assert.equal(fields.get(destination).value, '');
+      assert.match(fields.get('concept-branch-status').textContent,/exceeds eight/);
+      assert.equal(result.concept_ids.length,0);
+      assert.equal(result.concept_view,undefined);
+    } else {
+      accepted++;
+      assert.equal(fields.get(destination).value,selected.join(', '));
+      const transmitted = destination === 'concept-expansion-ids'?result.concept_ids:
+        destination === 'sweep-include-concepts'?result.concept_view.include:result.concept_view.exclude;
+      assert.deepEqual(Array.from(transmitted),selected);
+    }
+  }
+  assert.deepEqual({trials,accepted,budgetRejected},{trials:48,accepted:36,budgetRejected:12});
+  console.log('BRANCH_FACTORIAL_PASS: 48 trials, 36 accepted, 12 expected budget rejections, zero related-edge leakage');
+}

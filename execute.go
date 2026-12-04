@@ -25,6 +25,7 @@ var globalBitmagnetSlots = make(chan struct{}, 4)
 const gqlSearch = `query Search($input: TorrentContentSearchQueryInput!) { torrentContent { search(input: $input) { hasNextPage items { contentType title seeders leechers languages { id name } content { adult } torrent { infoHash name size } } } } }`
 
 type Observation struct {
+	MatchedConceptIDs   []string `json:"matched_concept_ids,omitempty"`
 	InfoHash            string   `json:"info_hash"`
 	Title               string   `json:"title"`
 	ContentType         string   `json:"content_type,omitempty"`
@@ -37,11 +38,21 @@ type Observation struct {
 	ConflictingMetadata []string `json:"conflicting_metadata,omitempty"`
 }
 type TermCoverage struct {
-	Track       string `json:"track"`
-	Term        string `json:"term"`
-	Returned    int    `json:"returned"`
-	HasNextPage *bool  `json:"has_next_page"`
+	CaptureStartedAt   time.Time `json:"capture_started_at"`
+	CaptureCompletedAt time.Time `json:"capture_completed_at"`
+	Track              string    `json:"track"`
+	Term               string    `json:"term"`
+	Returned           int       `json:"returned"`
+	HasNextPage        *bool     `json:"has_next_page"`
 }
+type TermFailure struct {
+	Track  string `json:"track"`
+	Term   string `json:"term"`
+	Reason string `json:"reason"`
+}
+
+var errBitmagnetTimeout = errors.New("Bitmagnet request failed or timed out")
+
 type Execution struct {
 	Version         string                `json:"version"`
 	ReadOnly        bool                  `json:"read_only"`
@@ -51,6 +62,7 @@ type Execution struct {
 	TrackCounts     map[string]int        `json:"track_counts"`
 	Failures        []string              `json:"failures"`
 	Warnings        []string              `json:"warnings"`
+	TermFailures    []TermFailure         `json:"term_failures,omitempty"`
 	Coverage        []TermCoverage        `json:"coverage"`
 	BeforeFilters   int                   `json:"before_filters"`
 	AfterFilters    int                   `json:"after_filters"`
@@ -117,6 +129,13 @@ func fetchTerm(ctx context.Context, client *http.Client, ep, term string, q Requ
 	req.Header.Set("Content-Type", "application/json")
 	res, e := client.Do(req)
 	if e != nil {
+		if errors.Is(e, context.Canceled) {
+			return nil, nil, context.Canceled
+		}
+		var timeout net.Error
+		if errors.Is(e, context.DeadlineExceeded) || (errors.As(e, &timeout) && timeout.Timeout()) {
+			return nil, nil, errBitmagnetTimeout
+		}
 		return nil, nil, errors.New("Bitmagnet request failed or timed out")
 	}
 	defer res.Body.Close()
@@ -207,6 +226,7 @@ func execute(ctx context.Context, q Request) (Execution, error) {
 			case <-ctx.Done():
 				mu.Lock()
 				out.Failures = append(out.Failures, j.track+": cancelled")
+				out.TermFailures = append(out.TermFailures, TermFailure{Track: j.track, Term: j.term, Reason: "cancelled_before_admission"})
 				mu.Unlock()
 				return
 			}
@@ -215,19 +235,30 @@ func execute(ctx context.Context, q Request) (Execution, error) {
 			case <-ctx.Done():
 				mu.Lock()
 				out.Failures = append(out.Failures, j.track+": global admission cancelled")
+				out.TermFailures = append(out.TermFailures, TermFailure{Track: j.track, Term: j.term, Reason: "cancelled_before_upstream_admission"})
 				mu.Unlock()
 				return
 			}
+			started := time.Now().UTC().Truncate(time.Microsecond)
 			rows, more, err := fetchTerm(ctx, client, ep, j.term, q)
+			completed := time.Now().UTC().Truncate(time.Microsecond)
 			<-globalBitmagnetSlots
 			mu.Lock()
 			defer mu.Unlock()
 			if err != nil {
 				out.Failures = append(out.Failures, j.track+": "+err.Error())
+				reason := "upstream_error"
+				switch {
+				case errors.Is(err, errBitmagnetTimeout):
+					reason = "upstream_timeout"
+				case errors.Is(err, context.Canceled):
+					reason = "cancelled"
+				}
+				out.TermFailures = append(out.TermFailures, TermFailure{Track: j.track, Term: j.term, Reason: reason})
 				return
 			}
 			out.TrackCounts[j.track] += len(rows)
-			out.Coverage = append(out.Coverage, TermCoverage{Track: j.track, Term: j.term, Returned: len(rows), HasNextPage: more})
+			out.Coverage = append(out.Coverage, TermCoverage{Track: j.track, Term: j.term, Returned: len(rows), HasNextPage: more, CaptureStartedAt: started, CaptureCompletedAt: completed})
 			for _, v := range rows {
 				existing, ok := merged[v.InfoHash]
 				if !ok {
@@ -257,6 +288,12 @@ func execute(ctx context.Context, q Request) (Execution, error) {
 	}
 	sort.Slice(out.Results, func(i, j int) bool { return out.Results[i].InfoHash < out.Results[j].InfoHash })
 	sort.Strings(out.Failures)
+	sort.Slice(out.TermFailures, func(i, j int) bool {
+		if out.TermFailures[i].Track != out.TermFailures[j].Track {
+			return out.TermFailures[i].Track < out.TermFailures[j].Track
+		}
+		return out.TermFailures[i].Term < out.TermFailures[j].Term
+	})
 	sort.Slice(out.Coverage, func(i, j int) bool {
 		if out.Coverage[i].Track != out.Coverage[j].Track {
 			return out.Coverage[i].Track < out.Coverage[j].Track
@@ -273,7 +310,7 @@ func execute(ctx context.Context, q Request) (Execution, error) {
 	out.Results, out.Groups = viewResults(out.Results, q)
 	out.AfterFilters = len(out.Results)
 	out.FilterScope = "bounded_returned_results_only"
-	out.Warnings = append(out.Warnings, "Content-type and language facets and peer-count sort are pushed to native Bitmagnet v0.10 when requested; numeric thresholds, adult metadata, some sorting and grouping still apply ONLY to fetched capped results and are not full-corpus counts or age/safety decisions")
+	out.Warnings = append(out.Warnings, "Content-type, language and genre facets and peer-count sort are pushed to native Bitmagnet v0.10 when requested; numeric thresholds, adult metadata, some sorting and grouping still apply ONLY to fetched capped results and are not full-corpus counts or age/safety decisions")
 	if len(out.Failures) > 0 {
 		out.State = "partial"
 		expected := len(jobs)

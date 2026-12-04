@@ -1,3 +1,4 @@
+import {readFile} from 'node:fs/promises';
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -16,7 +17,7 @@ const reflow=async(page,label)=>{
 
 test('real-source-shaped synthetic journey: search, selected graph, facet source counts, screenshot [real-synthetic-journey]',async({page},info)=>{
  const errors=await open(page);
- const node=page.locator('#concept-graph .graph-node').last();
+ const node=page.locator('#concept-graph .graph-node[data-id="public:edition"]');
  await node.focus();
  await page.keyboard.press('Enter');
  await expect(node).toHaveAttribute('aria-pressed','true');
@@ -70,7 +71,8 @@ test('narrow equivalent 400%-reflow and keyboard traversable graph',async({page}
  await reflow(page,'320 CSS px / 400%-equivalent reflow');
  const region=page.getByRole('region',{name:'Scrollable provisional concept diagram'});
  const dims=await region.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth}));
- expect(dims.scroll).toBeGreaterThan(dims.width);
+ expect(dims.scroll).toBeLessThanOrEqual(dims.width+1);
+ await expect(page.locator('#concept-graph')).toHaveAttribute('data-sparse','true');
  await region.focus();
  await expect(region).toBeFocused();
  await region.press('ArrowRight');
@@ -79,6 +81,19 @@ test('narrow equivalent 400%-reflow and keyboard traversable graph',async({page}
  await page.keyboard.press(' ');
  await expect(first).toHaveAttribute('aria-pressed','true');
  await expect(first).toBeFocused();
+
+ const nodes=Array.from({length:6},(_,index)=>({
+   id:'synthetic-'+index,label:'Synthetic '+index,definition:'Public fixture',
+   relations:index?[{predicate:'subclass_of',target_id:'synthetic-0'}]:[]
+ }));
+ await page.route('**/api/v1/concepts',route=>route.fulfill({json:{
+   snapshot_id:'dense-public-fixture',digest:'sha256:'+'a'.repeat(64),concepts:nodes
+ }}));
+ await page.reload();
+ await expect(page.locator('#concept-list button')).toHaveCount(6);
+ const dense=await region.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth}));
+ expect(dense.scroll).toBeGreaterThan(dense.width);
+ await reflow(page,'dense graph at 320 CSS px');
 });
 
 test('source unavailable and blocked external consent cannot impersonate empty results [source-unavailable-and-consent]',async({page})=>{
@@ -253,8 +268,17 @@ test('infohash clipboard copy success, fallback permission handling, and soverei
  await expect(page.locator('#observed-items pre.muted').first()).toContainText('UNVERIFIED MODEL HYPOTHESES');
 });
 
-test('multilingual sweep planning, bounded execution, budget limits, and consent authorization enforcement [multilingual-sweep-plan-and-execution]',async({page})=>{
+test('multilingual sweep planning, bounded execution, budget limits, and consent authorization enforcement [multilingual-sweep-plan-and-execution]',async({page},info)=>{
  await open(page);
+ await page.locator('#concept-descendants').check();
+ await page.locator('#concept-add-expansion').click();
+ const staged=await page.locator('#concept-expansion-ids').inputValue();
+ expect(staged).toBe('public:creative, public:edition');
+ await page.locator('#concept-add-include').click();
+ await expect(page.locator('#sweep-include-concepts')).toHaveValue(staged);
+ await page.locator('#concept-add-exclude').click();
+ await expect(page.locator('#sweep-include-concepts')).toHaveValue('');
+ await expect(page.locator('#sweep-exclude-concepts')).toHaveValue(staged);
  await page.locator('#sweep-languages').fill('en,de,th');
  await page.locator('#sweep-local-budget').fill('6');
  await page.locator('#sweep-external-budget').fill('2');
@@ -264,16 +288,69 @@ test('multilingual sweep planning, bounded execution, budget limits, and consent
  await expect(page.locator('#sweep-status')).toContainText('SearXNG JSON budget');
  await expect(page.locator('#sweep-details')).toContainText('max_searxng_json_requests_per_hour');
 
+ // The sweep reuses availability controls and exposes optional evidence views.
+ await page.locator('#sweep-include-concepts').fill('public:creative');
+ await page.locator('#sweep-exclude-concepts').fill('public:edition');
+ await page.locator('#sweep-genre').fill('documentary');
+ await page.locator('#sweep-metadata-kind').selectOption('actor');
+ await page.locator('#sweep-metadata-term').fill('Fictional Actor');
+ await page.locator('#sweep-inspect-files').check();
+ await page.locator('#sweep-file-limit').fill('2');
+ await page.locator('#advanced-settings > summary').click();
+ await expect(page.locator('#advanced-settings')).toHaveAttribute('open','');
+ await page.locator('#sort').selectOption('seeders_desc');
+ await page.locator('#group').selectOption('concept');
+ await page.locator('#minseeders').fill('1');
+ const planned=page.waitForRequest(request=>request.url().endsWith('/api/v1/sweeps/plan'));
  // Plan preview without external search
  await page.locator('#sweep-plan').click();
+ expect((await planned).postDataJSON()).toMatchObject({
+  concept_ids:staged.split(', '),sort:'seeders_desc',group_by:'concept',filters:{min_seeders:1,genres:['documentary']},
+  file_inspection:{max_torrents:2},metadata_terms:[{kind:'actor',term:'Fictional Actor'}],
+  concept_view:{include:['public:creative'],exclude:['public:edition']}
+ });
  await expect(page.locator('#sweep-status')).toContainText('Plan ready');
  await expect(page.locator('#sweep-details')).toContainText('bitmagnet_queries');
 
  // Execution with external search and consent
+ await page.route('**/api/v1/sweeps/execute',route=>route.fulfill({json:{
+  state:'partial',plan:{file_inspection:{max_torrents:2},bitmagnet_queries:[{term:'film'},{term:'other title'},{term:'failed title'}]},
+  bitmagnet:{
+   results:[{info_hash:'fixture',title:'Fictional film'},{info_hash:'empty',title:'Fictional package'}],
+   coverage:[{term:'film',returned:2},{term:'other title',returned:0}],
+   term_failures:[{term:'failed title',reason:'upstream_error'}]
+  },
+  file_inspection:{state:'complete',omitted_torrents:2,torrents:[
+   {info_hash:'fixture',seeders:5,state:'complete',has_more:false,
+    files:[{path:'Fictional/DETAILS.NFO',size:64,descriptor_kind:'release_notes'}]},
+   {info_hash:'empty',state:'complete',has_more:false,listing_outcome:'empty',files:[]}
+  ]}
+ }}));
  await page.locator('#sweep-web').check();
  await page.locator('#sweep-consent').check();
  await page.locator('#sweep-run').click();
- await expect(page.locator('#sweep-status')).toContainText('Sweep state: complete');
+ await expect(page.locator('#sweep-status')).toContainText('Sweep state: partial');
+ await expect(page.locator('#sweep-status')).toContainText('2/3 Bitmagnet queries completed');
+ await expect(page.locator('#sweep-status')).toContainText('1 with zero rows');
+ await expect(page.locator('#sweep-status')).toContainText('1 failed or canceled');
+ await expect(page.locator('#sweep-file-evidence')).toContainText('The returned package has an empty file list.');
+ await expect(page.locator('#sweep-file-evidence')).toContainText('DETAILS.NFO');
+ await expect(page.locator('#sweep-file-evidence')).toContainText('5 observed seeders');
+ await expect(page.getByRole('list',{name:'Bitmagnet query outcomes'})).toContainText('other title · Zero rows');
+ await expect(page.getByRole('list',{name:'Bitmagnet query outcomes'})).toContainText('failed title · Query failed or canceled');
+ await page.getByRole('button',{name:'Stage inspection of up to 3 packages'}).click();
+ await expect(page.locator('#sweep-file-limit')).toHaveValue('3');
+ await expect(page.locator('#sweep-status')).toContainText('Execute the sweep to inspect again.');
+
+ const graph=page.locator('#concept-graph');
+ const fits=await graph.evaluate(svg=>svg.getBoundingClientRect().width <= svg.parentElement.clientWidth+1);
+ expect(fits).toBe(true);
+ await reflow(page,'branch controls');
+ const screenshot=info.outputPath('branch-explorer.png');
+ await page.locator('#concepts').screenshot({path:screenshot});
+ await info.attach('branch-explorer',{path:screenshot,contentType:'image/png'});
+
+
 });
 
 test('secondary diagnostics disclosure, raw evidence inspection, and WCAG axe compliance on populated state [diagnostics-disclosure-and-wcag-axe]',async({page})=>{
@@ -296,4 +373,69 @@ test('secondary diagnostics disclosure, raw evidence inspection, and WCAG axe co
  const a11y=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22a','wcag22aa']).analyze();
  expect(a11y.violations,a11y.violations.map(x=>x.id+' '+x.description).join('; ')).toEqual([]);
  await reflow(page,'diagnostics populated');
+});
+
+test('availability visual candidate preserves both time axes [availability-visual-rdte]',async({page},info)=>{
+ const candidate=await readFile(new URL('../../testdata/visual-rdte/availability-timeline.html',import.meta.url),'utf8');
+ await page.setContent(candidate);
+ await expect(page.locator('#outcome')).toHaveText('Covered by the recorded claim');
+ await page.locator('#valid').focus();
+ await page.keyboard.press('Tab');
+ await expect(page.locator('#known')).toBeFocused();
+ await page.locator('#known').selectOption('2026-04-16');
+ await expect(page.locator('[data-axis="known"][data-selected="true"]')).toHaveText('Apr 16');
+ await expect(page.locator('#known')).toHaveValue('2026-04-16');
+ await expect(page.locator('#outcome')).toHaveText('Outside the recorded effective interval');
+ await expect(page.locator('#effective')).toHaveText('2026-04-07');
+ await page.locator('#valid').selectOption('2026-04-09');
+ await expect(page.locator('#outcome')).toHaveText('Covered by the recorded claim');
+ await page.locator('#known').selectOption('2026-04-06');
+ await expect(page.locator('#outcome')).toHaveText('No claim recorded by this date');
+ await reflow(page,'availability visual');
+ const accessibility=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+ expect(accessibility.violations).toEqual([]);
+ await page.locator('#known').selectOption('2026-04-16');
+ await page.locator('#valid').selectOption('2026-04-05');
+ const screenshot=info.outputPath('availability-visual.png');
+ await page.screenshot({path:screenshot,fullPage:true});
+ await info.attach('availability-visual',{path:screenshot,contentType:'image/png'});
+ await page.emulateMedia({colorScheme:'dark'});
+ const dark=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+ expect(dark.violations).toEqual([]);
+ const darkScreenshot=info.outputPath('availability-visual-dark.png');
+ await page.screenshot({path:darkScreenshot,fullPage:true});
+ await info.attach('availability-visual-dark',{path:darkScreenshot,contentType:'image/png'});
+});
+
+test('sweep evidence console stages a bounded second look [sweep-evidence-visual-rdte]',async({page},info)=>{
+ const candidate=await readFile(new URL('../../testdata/visual-rdte/sweep-evidence-console.html',import.meta.url),'utf8');
+ await page.setContent(candidate);
+ const action=page.getByRole('button',{name:'Inspect up to 3 packages'});
+ await expect(action).toBeDisabled();
+ await expect(page.getByText('Query failed')).toBeVisible();
+ await expect(page.getByText('Zero rows')).toBeVisible();
+ await page.getByRole('button',{name:'Unresolved film'}).click();
+ await expect(page.locator('#detail')).toContainText('Expected video format absent');
+ await expect(page.locator('#detail')).toContainText('1 package inspected');
+ await expect(action).toBeEnabled();
+ await action.focus();
+ await page.keyboard.press('Enter');
+ await expect(page.locator('#detail')).toContainText('3 packages inspected');
+ await expect(page.locator('#detail')).toContainText('1 format and filename candidate');
+ await expect(action).toBeDisabled();
+ await page.getByRole('button',{name:'Archive special'}).click();
+ await expect(page.locator('#detail')).toContainText('Empty file list');
+ await expect(action).toBeDisabled();
+ await page.getByRole('button',{name:'Unresolved film'}).click();
+ await expect(page.locator('#detail')).toContainText('3 packages inspected');
+ await reflow(page,'sweep evidence console');
+ const accessibility=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+ expect(accessibility.violations).toEqual([]);
+ const screenshot=info.outputPath('sweep-evidence-console.png');
+ await page.screenshot({path:screenshot,fullPage:true});
+ await info.attach('sweep-evidence-console',{path:screenshot,contentType:'image/png'});
+ await page.emulateMedia({colorScheme:'dark'});
+ const dark=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+ expect(dark.violations).toEqual([]);
+
 });
