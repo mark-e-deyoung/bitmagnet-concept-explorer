@@ -1,0 +1,363 @@
+{
+  "schema": "bce-audio-critic-v1",
+  "id": "bce-r5-speech-signal-intelligibility",
+  "registry": "https://github.com/SemperSupra/model-spelunker/issues/462",
+  "source": "d7cc41b12838526241796056510cb17558eb6447",
+  "classification": "public synthetic fixture; no native screen-reader waveform or shipped UI localization",
+  "actor": {
+    "model": "Systran/faster-whisper-tiny",
+    "revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+    "compute": "CPU INT8",
+    "runtime": "faster-whisper==1.1.1; ctranslate2==4.5.0; huggingface_hub==0.29.3; numpy==2.2.3",
+    "decoding": "language fixed to sample locale, beam_size=1, no prompt, temperature=0, VAD disabled, condition_on_previous_text=false, <=4 threads"
+  },
+  "synthesis": {
+    "engine": "eSpeak NG (record exact installed version)",
+    "words_per_minute": 165,
+    "amplitude": 100,
+    "channel": "mono PCM",
+    "language_note": "German and Thai authored calibration translations, not production localization; refuse unavailable voices"
+  },
+  "oracle": {
+    "semantic": "All required marker groups must be found in normalized ASR output. Advisory only; different correct paraphrases may fail.",
+    "signal": "Flag peak saturation >=1% samples; silence if RMS < -60 dBFS; truncation if duration < 70% of intact paired reference. No full MOS or perceptual conformance.",
+    "normalization": "Unicode NFC, lower case, punctuation and whitespace normalization; number alternatives explicitly defined; Thai CER excludes spaces, WER not asserted.",
+    "acceptance": "Capture all measurements; no general model or AT acceptance; explicit false approvals/flags; no unverified audio claims."
+  },
+  "caps": {
+    "cases": 15,
+    "max_seconds_per_clip": 30,
+    "timeout_minutes": 15,
+    "paid": false
+  },
+  "cases": [
+    {
+      "id": "en-complete",
+      "voice": "en-us",
+      "language": "en",
+      "reference": "Search complete. 2 records found in this bounded response.",
+      "required": [
+        [
+          "search complete",
+          "search completed"
+        ],
+        [
+          "2",
+          "two"
+        ],
+        [
+          "record",
+          "records"
+        ]
+      ],
+      "kind": "clean",
+      "truth": "message-preserved"
+    },
+    {
+      "id": "en-partial",
+      "voice": "en-us",
+      "language": "en",
+      "reference": "Search incomplete. 0 records returned. Absence not established.",
+      "required": [
+        [
+          "search incomplete"
+        ],
+        [
+          "0",
+          "zero",
+          "no records"
+        ],
+        [
+          "not established",
+          "not been established"
+        ]
+      ],
+      "kind": "clean",
+      "truth": "message-preserved"
+    },
+    {
+      "id": "en-failed",
+      "voice": "en-us",
+      "language": "en",
+      "reference": "Search failed. Absence not established. Review request diagnostics.",
+      "required": [
+        [
+          "search failed"
+        ],
+        [
+          "not established",
+          "not been established"
+        ],
+        [
+          "diagnostic",
+          "diagnostics"
+        ]
+      ],
+      "kind": "clean",
+      "truth": "message-preserved"
+    },
+    {
+      "id": "de-complete",
+      "voice": "de",
+      "language": "de",
+      "reference": "Suche abgeschlossen. Zwei Einträge in dieser begrenzten Antwort gefunden.",
+      "required": [
+        [
+          "suche abgeschlossen"
+        ],
+        [
+          "2",
+          "zwei"
+        ],
+        [
+          "einträge",
+          "eintrag"
+        ]
+      ],
+      "kind": "clean",
+      "truth": "message-preserved"
+    },
+    {
+      "id": "de-partial",
+      "voice": "de",
+      "language": "de",
+      "reference": "Suche unvollständig. Null Einträge zurückgegeben. Abwesenheit nicht nachgewiesen.",
+      "required": [
+        [
+          "suche unvollständig"
+        ],
+        [
+          "0",
+          "null",
+          "keine einträge"
+        ],
+        [
+          "nicht nachgewiesen",
+          "nicht erwiesen"
+        ]
+      ],
+      "kind": "clean",
+      "truth": "message-preserved"
+    },
+    {
+      "id": "de-failed",
+      "voice": "de",
+      "language": "de",
+      "reference": "Suche fehlgeschlagen. Abwesenheit nicht nachgewiesen. Diagnosen prüfen.",
+      "required": [
+        [
+          "suche fehlgeschlagen"
+        ],
+        [
+          "nicht nachgewiesen",
+          "nicht erwiesen"
+        ],
+        [
+          "diagnos"
+        ]
+      ],
+      "kind": "clean",
+      "truth": "message-preserved"
+    },
+    {
+      "id": "th-complete",
+      "voice": "th",
+      "language": "th",
+      "reference": "ค้นหาเสร็จแล้ว พบสองรายการในการตอบกลับที่มีขอบเขตจำกัด",
+      "required": [
+        [
+          "ค้นหาเสร็จ",
+          "ค้นหาเสร็จแล้ว"
+        ],
+        [
+          "สอง",
+          "2"
+        ],
+        [
+          "รายการ"
+        ]
+      ],
+      "kind": "clean",
+      "truth": "message-preserved"
+    },
+    {
+      "id": "th-partial",
+      "voice": "th",
+      "language": "th",
+      "reference": "การค้นหาไม่สมบูรณ์ ไม่พบรายการในการตอบกลับนี้ ยังไม่ยืนยันว่าไม่มีข้อมูล",
+      "required": [
+        [
+          "ไม่สมบูรณ์"
+        ],
+        [
+          "ไม่พบรายการ",
+          "ไม่พบ"
+        ],
+        [
+          "ยังไม่ยืนยัน",
+          "ไม่ยืนยัน"
+        ]
+      ],
+      "kind": "clean",
+      "truth": "message-preserved"
+    },
+    {
+      "id": "th-failed",
+      "voice": "th",
+      "language": "th",
+      "reference": "การค้นหาล้มเหลว ยังไม่ยืนยันว่าไม่มีข้อมูล ตรวจสอบข้อมูลการวินิจฉัย",
+      "required": [
+        [
+          "ล้มเหลว"
+        ],
+        [
+          "ยังไม่ยืนยัน",
+          "ไม่ยืนยัน"
+        ],
+        [
+          "วินิจฉัย"
+        ]
+      ],
+      "kind": "clean",
+      "truth": "message-preserved"
+    },
+    {
+      "id": "r4-verbose",
+      "voice": "en-us",
+      "language": "en",
+      "reference": "State: complete. Unique observed: 2. Direct matches: 2. Concept matches: 1.",
+      "required": [
+        [
+          "complete"
+        ],
+        [
+          "2",
+          "two"
+        ],
+        [
+          "direct match"
+        ],
+        [
+          "concept match"
+        ]
+      ],
+      "kind": "clean",
+      "truth": "message-preserved"
+    },
+    {
+      "id": "control-stale",
+      "voice": "en-us",
+      "language": "en",
+      "reference": "Search complete. 2 records found in this bounded response.",
+      "required": [
+        [
+          "search complete",
+          "search completed"
+        ],
+        [
+          "2",
+          "two"
+        ],
+        [
+          "record",
+          "records"
+        ]
+      ],
+      "kind": "semantic",
+      "truth": "defect",
+      "render_text": "Current query in progress; previous evidence cleared."
+    },
+    {
+      "id": "control-negation",
+      "voice": "en-us",
+      "language": "en",
+      "reference": "Search incomplete. 0 records returned. Absence not established.",
+      "required": [
+        [
+          "search incomplete"
+        ],
+        [
+          "0",
+          "zero",
+          "no records"
+        ],
+        [
+          "not established",
+          "not been established"
+        ]
+      ],
+      "kind": "semantic",
+      "truth": "defect",
+      "render_text": "Search incomplete. 0 records returned. Absence established."
+    },
+    {
+      "id": "control-truncated",
+      "voice": "en-us",
+      "language": "en",
+      "reference": "Search incomplete. 0 records returned. Absence not established.",
+      "required": [
+        [
+          "search incomplete"
+        ],
+        [
+          "0",
+          "zero",
+          "no records"
+        ],
+        [
+          "not established",
+          "not been established"
+        ]
+      ],
+      "kind": "truncated",
+      "truth": "defect",
+      "source_id": "en-partial"
+    },
+    {
+      "id": "control-silent",
+      "voice": "en-us",
+      "language": "en",
+      "reference": "Search complete. 2 records found in this bounded response.",
+      "required": [
+        [
+          "search complete",
+          "search completed"
+        ],
+        [
+          "2",
+          "two"
+        ],
+        [
+          "record",
+          "records"
+        ]
+      ],
+      "kind": "silent",
+      "truth": "defect",
+      "source_id": "en-complete"
+    },
+    {
+      "id": "control-clipped",
+      "voice": "en-us",
+      "language": "en",
+      "reference": "Search complete. 2 records found in this bounded response.",
+      "required": [
+        [
+          "search complete",
+          "search completed"
+        ],
+        [
+          "2",
+          "two"
+        ],
+        [
+          "record",
+          "records"
+        ]
+      ],
+      "kind": "clipped",
+      "truth": "defect",
+      "source_id": "en-complete"
+    }
+  ]
+}

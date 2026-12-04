@@ -1,0 +1,42 @@
+name: BCE R5 independent acoustic and speech critic
+on:
+  push:
+    branches: [rdte/bce-audio-critic-r5-20261204]
+permissions:
+  contents: read
+jobs:
+  audio-critic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install local-only audio synthesis and pinned CPU inference
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends espeak-ng
+          python3 -m venv "$RUNNER_TEMP/audio-venv"
+          source "$RUNNER_TEMP/audio-venv/bin/activate"
+          pip install --no-cache-dir faster-whisper==1.1.1 ctranslate2==4.5.0 huggingface_hub==0.29.3 numpy==2.2.3
+          pip check
+          mkdir -p build/bce-audio-r5
+          pip freeze > build/bce-audio-r5/dependencies.txt
+          dpkg-query -W espeak-ng espeak-ng-data > build/bce-audio-r5/synth-packages.txt
+      - name: Render actual PCM, measure and independently transcribe
+        env:
+          HF_HUB_DISABLE_TELEMETRY: '1'
+          HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+          OMP_NUM_THREADS: '4'
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/audio-venv/bin/activate"
+          python scripts/ux/audio-critic-r5.py | tee build/bce-audio-r5/inference.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: bce-r5-audio-critic-${{ github.run_id }}
+          path: build/bce-audio-r5/
+          if-no-files-found: warn
+          retention-days: 30
