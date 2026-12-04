@@ -89,9 +89,9 @@ func makePlan(q Request) (Plan, error) {
 			if node == nil {
 				return Plan{}, errors.New("selected concept not in pinned projection")
 			}
-			resolved = append(resolved, Expansion{Term: node.Label, ConceptID: node.ID, Provenance: "digest-pinned-preview:" + graph.SnapshotID})
+			resolved = append(resolved, Expansion{Term: preferredSearchForm(node.Label, node.SearchForm), ConceptID: node.ID, Provenance: "digest-pinned-preview:" + graph.SnapshotID})
 			for _, lex := range node.Lexicalizations {
-				resolved = append(resolved, Expansion{Term: lex.Term, Language: lex.Language, ConceptID: node.ID, Provenance: "digest-pinned-preview:" + graph.SnapshotID})
+				resolved = append(resolved, Expansion{Term: preferredSearchForm(lex.Term, lex.SearchForm), Language: lex.Language, ConceptID: node.ID, Provenance: "digest-pinned-preview:" + graph.SnapshotID})
 			}
 		}
 	}

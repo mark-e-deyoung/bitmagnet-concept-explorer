@@ -266,13 +266,13 @@ func makeSweepPlan(r SweepRequest) (SweepPlan, error) {
 				}
 				found = true
 				// The preview label has no declared language, so do not invent one.
-				forms = append(forms, SweepQuery{Term: node.Label, Language: "und", ConceptID: id, Provenance: "pinned-preview:" + cat.SnapshotID})
+				forms = append(forms, SweepQuery{Term: preferredSearchForm(node.Label, node.SearchForm), Language: "und", ConceptID: id, Provenance: "pinned-preview:" + cat.SnapshotID})
 				for _, lex := range node.Lexicalizations {
 					lang := strings.ToLower(lex.Language)
 					if len(wanted) > 0 && !wanted[lang] {
 						continue
 					}
-					forms = append(forms, SweepQuery{Term: lex.Term, Language: lang, ConceptID: id, Provenance: "pinned-preview:" + cat.SnapshotID})
+					forms = append(forms, SweepQuery{Term: preferredSearchForm(lex.Term, lex.SearchForm), Language: lang, ConceptID: id, Provenance: "pinned-preview:" + cat.SnapshotID})
 				}
 				break
 			}

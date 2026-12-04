@@ -604,8 +604,8 @@ function chooseConcept(id,focusOrigin){
  const relationText=[...outgoing,...incoming].join(', ')||'none shown';
  for(const id of ['concept-add-expansion','concept-add-include','concept-add-exclude'])$(id).disabled=false;
  $('concept-detail').textContent='Selected provisional concept: '+n.label+' — '+(n.definition||'No description')+' · '+n.id+' · relations: '+relationText+' · Search input has been prepared but no query was executed.';
- $('query').value=n.label;
- $('terms').value=(n.lexicalizations||[]).filter(x=>x.term&&x.term!==n.label).slice(0,31).map(x=>x.term).join('\n');
+ $('query').value=n.search_form||n.label;
+ $('terms').value=(n.lexicalizations||[]).filter(x=>x.term&&x.term!==n.label).slice(0,31).map(x=>x.search_form||x.term).join('\n');
  renderConceptMap();
  // Rendering replaces SVG groups and selector buttons. Restore the exact
  // keyboard/pointer selection target so another Tab/Enter can continue the
