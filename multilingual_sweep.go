@@ -292,19 +292,26 @@ func makeSweepPlan(r SweepRequest) (SweepPlan, error) {
 	// One Bitmagnet FTS expression per distinct literal term, regardless of
 	// how many CPE lexicalization records refer to it.
 	seenLocal := map[string]int{}
+	eligibleForms := make([]SweepQuery, 0, len(forms))
 	for _, f := range forms {
 		v := strings.TrimSpace(f.Term)
 		if v == "" || utf8.RuneCountInString(v) > 512 {
 			return SweepPlan{}, errors.New("invalid sweep term")
 		}
 		key := strings.ToLower(v)
-		// Validate every generated source form, even when it would collapse
-		// into a user-authored native expression or another source form.
+		// A user-authored native expression may coincide with an unsafe
+		// preview form. Retain the direct query, but never borrow its syntax
+		// authority for the unsafe generated binding or a second transport.
 		if isPinnedProjectionProvenance(f.Provenance) {
 			if err := validateBitmagnetSafeLiteral(f.Term); err != nil {
+				if key == strings.ToLower(base) {
+					plan.Omitted = append(plan.Omitted, "unsafe pinned duplicate omitted: "+f.Language)
+					continue
+				}
 				return SweepPlan{}, fmt.Errorf("CPE-generated lexicalization is not admitted as a native FTS literal: %w", err)
 			}
 		}
+		eligibleForms = append(eligibleForms, f)
 		f.Term = v
 		if idx, exists := seenLocal[key]; exists {
 			if idx >= 0 {
@@ -326,7 +333,7 @@ func makeSweepPlan(r SweepRequest) (SweepPlan, error) {
 			return SweepPlan{}, errors.New("unattended external sweep requires operator-attested private SearXNG /search endpoint; public instances are not automatically swept")
 		}
 		seenExternal := map[string]int{}
-		for _, f := range prioritizeExternalLocales(forms, r.Languages) {
+		for _, f := range prioritizeExternalLocales(eligibleForms, r.Languages) {
 			f.Term = strings.TrimSpace(f.Term)
 			// Filter by language on the backend only when the lexical form has
 			// explicit language provenance. 'und' is sent without a language hint.
@@ -350,7 +357,7 @@ func makeSweepPlan(r SweepRequest) (SweepPlan, error) {
 			plan.Searxng = append(plan.Searxng, f)
 		}
 	}
-	plan.LocaleCoverage = sweepLocaleCoverage(r.Languages, forms, plan)
+	plan.LocaleCoverage = sweepLocaleCoverage(r.Languages, forms, eligibleForms, plan)
 	plan.Warnings = append(plan.Warnings, "Query bindings retain source records after existing case-folded transport deduplication; shared transport keys are not sense equivalence. Locale coverage is planned only; Bitmagnet queries are unscoped.")
 	sort.Strings(plan.Omitted)
 	return plan, nil

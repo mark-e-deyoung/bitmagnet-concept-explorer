@@ -90,14 +90,22 @@ func TestSweepLocaleCoverageSeparatesMissingFromBudgetAndDisabled(t *testing.T) 
 }
 
 func TestSweepUnsafePinnedDuplicateCannotBorrowUserFTSAuthority(t *testing.T) {
-	setupFixtureGraph(t, `{"schema_version":"bce-graph-preview-v1","snapshot_id":"synthetic-unsafe","concepts":[{"id":"fixture.unsafe","label":"fiction | alternate"}]}`)
+	setupFixtureGraph(t, `{"schema_version":"bce-graph-preview-v1","snapshot_id":"synthetic-unsafe","concepts":[{"id":"fixture.unsafe","label":"fiction | alternate","lexicalizations":[{"language":"de","term":"fiction | alternate"}]}]}`)
 	q := SweepRequest{Query: "fiction | alternate"}
 	if p, err := makeSweepPlan(q); err != nil || p.Bitmagnet[0].Term != q.Query {
 		t.Fatalf("user FTS changed: %+v %v", p, err)
 	}
 	q.ConceptIDs = []string{"fixture.unsafe"}
-	if _, err := makeSweepPlan(q); err == nil || !strings.Contains(err.Error(), "CPE-generated lexicalization") {
-		t.Fatalf("unsafe pinned duplicate bypassed validation: %v", err)
+	q.Languages = []string{"de"}
+	p, err := makeSweepPlan(q)
+	if err != nil || len(p.Bitmagnet) != 1 || p.Bitmagnet[0].Term != q.Query ||
+		len(p.Bitmagnet[0].Bindings) != 1 || p.Bitmagnet[0].Bindings[0].SourceKind != "user-direct" ||
+		p.Bitmagnet[0].ConceptID != "" || len(p.Omitted) != 2 {
+		t.Fatalf("unsafe duplicate borrowed direct syntax authority or removed the direct query: %+v %v", p, err)
+	}
+	if len(p.LocaleCoverage) != 1 || p.LocaleCoverage[0].MatchingBindings != 1 ||
+		p.LocaleCoverage[0].BitmagnetEligibleTerms != 0 || p.LocaleCoverage[0].BitmagnetState != "no_eligible_term" {
+		t.Fatalf("unsafe duplicate misreported locale coverage: %+v", p.LocaleCoverage)
 	}
 }
 

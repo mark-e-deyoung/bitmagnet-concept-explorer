@@ -56,7 +56,7 @@ func bindingMatchesLocale(binding SweepQueryBinding, lang string) bool {
 	return binding.SourceKind == "preview-lexicalization" && strings.ToLower(binding.SourceLanguage) == lang
 }
 
-func sweepLocaleCoverage(requested []string, forms []SweepQuery, plan SweepPlan) []SweepLocaleCoverage {
+func sweepLocaleCoverage(requested []string, forms, eligibleForms []SweepQuery, plan SweepPlan) []SweepLocaleCoverage {
 	coverage := make([]SweepLocaleCoverage, 0, len(requested))
 	for _, raw := range requested {
 		lang := strings.ToLower(strings.TrimSpace(raw))
@@ -65,10 +65,16 @@ func sweepLocaleCoverage(requested []string, forms []SweepQuery, plan SweepPlan)
 		eligible := map[string]bool{}
 		for _, form := range forms {
 			for _, b := range form.Bindings {
+				if bindingMatchesLocale(b, lang) {
+					row.MatchingBindings++
+				}
+			}
+		}
+		for _, form := range eligibleForms {
+			for _, b := range form.Bindings {
 				if !bindingMatchesLocale(b, lang) {
 					continue
 				}
-				row.MatchingBindings++
 				term := strings.TrimSpace(form.Term)
 				localEligible[strings.ToLower(term)] = true
 				if lang != "und" && safeExternalSweepTerm(term) {
@@ -88,6 +94,8 @@ func sweepLocaleCoverage(requested []string, forms []SweepQuery, plan SweepPlan)
 		}
 		if row.MatchingBindings > 0 {
 			switch {
+			case row.BitmagnetEligibleTerms == 0:
+				row.BitmagnetState = "no_eligible_term"
 			case row.BitmagnetBoundQueries == 0:
 				row.BitmagnetState = "omitted_budget"
 			case row.BitmagnetBoundQueries < row.BitmagnetEligibleTerms:
