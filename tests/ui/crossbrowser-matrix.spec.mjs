@@ -704,6 +704,8 @@ test('CQE composition preserves source search forms and distinct receipt outcome
  await expect(page.locator('#submit')).toHaveText('Run read-only search');
  const posts=[];page.on('request',req=>{if(req.method()==='POST')posts.push(new URL(req.url()).pathname)});
  await page.locator('#query').fill('keep pending');
+ await page.locator('#advanced-settings > summary').click();
+ await expect(page.locator('#advanced-settings')).toHaveAttribute('open','');
  await page.locator('#web').check();
  await page.locator('#concept-list button').first().click();
  await expect(page.locator('#query')).toHaveValue('keep pending');
