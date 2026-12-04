@@ -453,7 +453,7 @@ html[data-workspace=search] #results{margin-top:1rem}
 <div id="sweep-file-evidence"></div><pre id="sweep-details"></pre></section>
 <section class="panel" id="technical-evidence" data-workspace="developer"><h2>Request diagnostics</h2><details class="advanced"><summary>Show raw evidence, groups, coverage and failures</summary><pre id="details"></pre></details></section>
 <section class="machine-note" data-workspace="developer" aria-label="Automation and agent access"><details><summary>Developer and agent access</summary><p>Use the same read-only service contracts as this workbench. Prefer structured endpoints to scraping this page; authority remains research-only.</p><p><a href="/api/v1/capabilities">Service capabilities (JSON)</a> · <a href="/api/v1/concepts">Concept preview (JSON)</a></p></details></section>
-</main><footer class="site-footer"><div class="shell footer-inner"><span>Bitmagnet Concept Explorer · read-only research interface</span><span>Observations, not policy or licensing decisions.</span><a id="all-tools" href="#all-tools" data-route>All tools</a></div></footer>
+</main><footer class="site-footer"><div class="shell footer-inner"><span>Bitmagnet Concept Explorer · read-only research interface</span><span>Observations, not CPE assessments or license determinations.</span><a id="all-tools" href="#all-tools" data-route>All tools</a></div></footer>
 <script>
 const $=id=>document.getElementById(id);
 let canExecute=false,canInfer=false,queryToken=0,facetToken=0,sweepToken=0,limitsToken=0,sweepDisplayToken=0;
@@ -969,7 +969,7 @@ const workspaceAnchors={search:'#search',explore:'#concepts',inspect:'#observati
 function renderWorkspace(hash,focus=false){
  const ws=workspaceRoutes[hash]||'search';
  document.documentElement.dataset.workspace=ws;
- document.querySelectorAll('[data-workspace]').forEach(node=>{node.hidden=ws!=='all'&&node.dataset.workspace!==ws;});
+ document.querySelectorAll('main > [data-workspace]').forEach(node=>{node.hidden=ws!=='all'&&node.dataset.workspace!==ws;});
  const primary=hash==='#results'?'#results':workspaceAnchors[ws];
  document.querySelectorAll('.primary-nav [data-route]').forEach(a=>{
   if(a.getAttribute('href')===primary)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
@@ -978,7 +978,7 @@ function renderWorkspace(hash,focus=false){
  if(ws==='research'||ws==='all')$('research-query').textContent=$('query').value?'Query: '+$('query').value:'No search phrase prepared.';
  if(focus){
   const target=$(hash.slice(1))||$(workspaceAnchors[ws]?.slice(1))||$('main-content');
-  const heading=target.querySelector('h2,h1')||target;
+  const heading=hash==='#search'?$('query'):(target.querySelector('h2,h1')||target);
   if(!heading.hasAttribute('tabindex'))heading.setAttribute('tabindex','-1');
   heading.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:'instant'});
  }
