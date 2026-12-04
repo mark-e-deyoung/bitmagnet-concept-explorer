@@ -208,7 +208,9 @@ func searchSearXNGDetailed(ctx context.Context, query, language string) (SearXNG
 		return SearXNGResearchEnvelope{}, fmt.Errorf("SearXNG returned HTTP %d (JSON may be disabled)", resp.StatusCode)
 	}
 	var payload struct {
-		Suggestions []json.RawMessage `json:"suggestions"`
+		Suggestions         []json.RawMessage `json:"suggestions"`
+		UnresponsiveEngines json.RawMessage   `json:"unresponsive_engines"`
+		Errors              json.RawMessage   `json:"errors"`
 		Results     []struct {
 			Title   string   `json:"title"`
 			URL     string   `json:"url"`
@@ -223,6 +225,22 @@ func searchSearXNGDetailed(ctx context.Context, query, language string) (SearXNG
 	// Never convert malformed provider success into evidence of zero hits.
 	if payload.Results == nil {
 		return SearXNGResearchEnvelope{}, errors.New("SearXNG JSON missing required results array")
+	}
+	// A successful relay HTTP response does not imply upstream coverage.
+	// Decline incomplete responses in this bounded profile, even with usable
+	// hits; callers must not present them as successful empty observations.
+	// Provider-specific error text and engine identifiers remain transient.
+	for _, raw := range []json.RawMessage{payload.UnresponsiveEngines, payload.Errors} {
+		if len(raw) == 0 {
+			continue
+		}
+		var entries []json.RawMessage
+		if err := json.Unmarshal(raw, &entries); err != nil || entries == nil {
+			return SearXNGResearchEnvelope{}, errors.New("invalid SearXNG engine failure metadata")
+		}
+		if len(entries) != 0 {
+			return SearXNGResearchEnvelope{}, errors.New("SearXNG reported incomplete upstream coverage")
+		}
 	}
 	out := make([]ExternalObservation, 0, 20)
 	for _, item := range payload.Results {
@@ -248,6 +266,9 @@ func searchSearXNGDetailed(ctx context.Context, query, language string) (SearXNG
 			engines = engines[:8]
 		}
 		out = append(out, ExternalObservation{Title: title, URL: u.String(), Engines: engines, Source: "searxng"})
+	}
+	if len(payload.Results) > 0 && len(out) == 0 {
+		return SearXNGResearchEnvelope{}, errors.New("SearXNG returned no eligible result records")
 	}
 	hints := []string{}
 	seenHints := map[string]bool{}
