@@ -80,9 +80,15 @@ func recordBitmagnetSweepReceipts(result *SweepResult) {
 			}
 			receipt.Status, receipt.ResultState = "accepted", "hits"
 			receipt.Returned, receipt.HasNextPage = sweepInt(row.Returned), row.HasNextPage
+			receipt.ResponseRecords = sweepInt(row.ResponseRecords)
+			receipt.RejectedRecords = sweepInt(row.RejectedRecords)
 			switch {
 			case row.HasNextPage != nil && *row.HasNextPage:
 				receipt.ResultState = "capped"
+			case row.RejectedRecords > 0:
+				receipt.ResultState = "filtered"
+			case row.HasNextPage == nil:
+				receipt.ResultState = "pagination_unknown"
 			case row.Returned == 0:
 				receipt.ResultState = "empty"
 			}
@@ -96,6 +102,7 @@ func recordBitmagnetSweepReceipts(result *SweepResult) {
 				// Conflicting acquisition evidence is not a successful receipt.
 				receipt.Status, receipt.Reason = "unknown", "conflicting_term_receipts"
 				receipt.Returned, receipt.HasNextPage, receipt.ResultState = nil, nil, ""
+				receipt.ResponseRecords, receipt.RejectedRecords = nil, nil
 				break
 			}
 			receipt.Status, receipt.Reason = "failed", row.Reason
