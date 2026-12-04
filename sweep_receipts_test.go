@@ -1,0 +1,145 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+)
+
+func TestSweepReceiptDistinguishesFailedEmptyAndFileStageFailure(t *testing.T) {
+	hash := strings.Repeat("a", 40)
+	for _, tc := range []struct {
+		name, search, state, queryStatus, queryResult, fileState string
+		accepted, failed, unavailable                            int
+	}{
+		{"failed search", "failed", "failed", "failed", "", "unavailable", 0, 1, 0},
+		{"genuine empty", "empty", "complete", "accepted", "empty", "not_applicable", 1, 0, 0},
+		{"file stage unavailable", "hit", "partial", "accepted", "hits", "unavailable", 1, 0, 1},
+		{"bounded page", "capped", "partial", "accepted", "capped", "unavailable", 1, 0, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				// Read only the GraphQL operation; no external endpoint is used.
+				var payload struct{ Query string }
+				if err := decodeBoundedJSON(r.Body, 64<<10, &payload); err != nil {
+					t.Error(err)
+					http.Error(w, "bad fixture", http.StatusBadRequest)
+					return
+				}
+				if strings.Contains(payload.Query, "torrent { files") || tc.search == "failed" {
+					http.Error(w, "synthetic failure", http.StatusServiceUnavailable)
+					return
+				}
+				if tc.search == "empty" {
+					_, _ = fmt.Fprint(w, `{"data":{"torrentContent":{"search":{"hasNextPage":false,"items":[]}}}}`)
+					return
+				}
+				fmt.Fprintf(w, `{"data":{"torrentContent":{"search":{"hasNextPage":%t,"items":[{"title":"fictional","torrent":{"infoHash":%q}}]}}}}`, tc.search == "capped", hash)
+			}))
+			defer server.Close()
+			t.Setenv("BCE_BITMAGNET_GRAPHQL", server.URL+"/graphql")
+			result, err := runSweep(context.Background(), SweepRequest{Query: "fictional", FileInspection: &SweepFileOptions{MaxTorrents: 1, MaxFilesPerTorrent: 2}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			c := result.ExecutionCoverage
+			if result.State != tc.state || c.PlannedQueries != 1 || c.AcceptedQueries != tc.accepted ||
+				c.FailedQueries != tc.failed || len(c.Queries) != 1 || c.Queries[0].Status != tc.queryStatus ||
+				c.Queries[0].ResultState != tc.queryResult || c.Files == nil || c.Files.State != tc.fileState ||
+				c.Files.UnavailableListings != tc.unavailable {
+				t.Fatalf("unexpected receipt: state=%s coverage=%+v files=%+v queries=%+v", result.State, c, c.Files, c.Queries)
+			}
+			if tc.state == "partial" && !contains(result.Failures, "file_inspection: unavailable") {
+				t.Fatalf("file stage failure missing: %+v", result.Failures)
+			}
+		})
+	}
+}
+
+func TestSweepReceiptRetainsNotReachedAfterRelayRefusal(t *testing.T) {
+	setupFixtureGraph(t, sweepFixture)
+	local := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprint(w, `{"data":{"torrentContent":{"search":{"hasNextPage":false,"items":[]}}}}`)
+	}))
+	defer local.Close()
+	var calls atomic.Int32
+	relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if calls.Add(1) == 1 {
+			_, _ = fmt.Fprint(w, `{"results":[]}`)
+			return
+		}
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer relay.Close()
+	t.Setenv("BCE_BITMAGNET_GRAPHQL", local.URL+"/graphql")
+	t.Setenv("BCE_SEARXNG_URL", relay.URL+"/search")
+	t.Setenv("BCE_SEARXNG_SWEEP_ALLOWED", "true")
+	isolateSyntheticSearXNGPace(t, relay.URL+"/search")
+	result, err := runSweep(context.Background(), SweepRequest{
+		Query: "fictional", ConceptIDs: []string{"media.animation"}, Languages: []string{"de", "th"},
+		IncludeSearxng: true, ExternalConsent: true, MaxBitmagnetQueries: 1, MaxSearxngQueries: 3,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := result.ExecutionCoverage
+	if result.State != "partial" || calls.Load() != 2 || c.PlannedQueries != 4 ||
+		c.AcceptedQueries != 2 || c.EmptyQueries != 2 || c.FailedQueries != 1 || c.NotReachedQueries != 1 ||
+		len(c.Queries) != 4 || c.Queries[2].RelayRequestStarted == nil || !*c.Queries[2].RelayRequestStarted ||
+		c.Queries[3].Status != "not_reached" || c.Queries[3].Returned != nil {
+		t.Fatalf("refusal or remaining lane lost: calls=%d coverage=%+v", calls.Load(), c)
+	}
+}
+
+func TestSweepRelayReceiptCountsRejectedAndUnexaminedRecords(t *testing.T) {
+	relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprint(w, `{"results":[{"title":"invalid","url":"file:///synthetic"}`)
+		for i := 0; i < 22; i++ {
+			fmt.Fprintf(w, `,{"title":"Fixture %d","url":"https://example.invalid/%d"}`, i, i)
+		}
+		_, _ = fmt.Fprint(w, "]}")
+	}))
+	defer relay.Close()
+	t.Setenv("BCE_SEARXNG_URL", relay.URL+"/search")
+	isolateSyntheticSearXNGPace(t, relay.URL+"/search")
+	packet, err := searchSearXNGDetailed(context.Background(), "fictional", "en")
+	if err != nil || !packet.RequestStarted || len(packet.Hits) != 20 || packet.ResponseRecords != 23 ||
+		packet.RejectedRecords != 1 || packet.UnexaminedRecords != 2 {
+		t.Fatalf("relay capture accounting: %+v %v", packet, err)
+	}
+	r := SweepResult{Plan: SweepPlan{Searxng: []SweepQuery{{Term: "fictional", Language: "en"}}}}
+	r.ExecutionCoverage = newSweepExecutionCoverage(r.Plan)
+	recordSearxngSweepReceipt(&r, 0, packet, nil)
+	finalizeSweepExecutionCoverage(&r)
+	if r.State != "complete" || r.ExecutionCoverage.CappedQueries != 1 || r.ExecutionCoverage.Queries[0].HasNextPage != nil {
+		t.Fatalf("cap incorrectly equated with upstream coverage: %+v", r.ExecutionCoverage)
+	}
+}
+
+func TestSweepRelayAdmissionRefusalDoesNotClaimRequest(t *testing.T) {
+	var calls atomic.Int32
+	relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		_, _ = fmt.Fprint(w, `{"results":[]}`)
+	}))
+	defer relay.Close()
+	t.Setenv("BCE_SEARXNG_URL", relay.URL+"/search")
+	isolateSyntheticSearXNGPace(t, relay.URL+"/search")
+	searXNGBackoff(relay.URL+"/search", 429, "60")
+	packet, err := searchSearXNGDetailed(context.Background(), "fictional", "en")
+	if err == nil || packet.RequestStarted || calls.Load() != 0 {
+		t.Fatalf("pre-admission refusal recorded as request: %+v %v", packet, err)
+	}
+	r := SweepResult{Plan: SweepPlan{Searxng: []SweepQuery{{Term: "fictional", Language: "en"}}}}
+	r.ExecutionCoverage = newSweepExecutionCoverage(r.Plan)
+	recordSearxngSweepReceipt(&r, 0, packet, err)
+	finalizeSweepExecutionCoverage(&r)
+	row := r.ExecutionCoverage.Queries[0]
+	if r.State != "failed" || row.Status != "not_started" || row.RelayRequestStarted == nil || *row.RelayRequestStarted || row.Returned != nil {
+		t.Fatalf("invalid blocked receipt: %+v", r.ExecutionCoverage)
+	}
+}

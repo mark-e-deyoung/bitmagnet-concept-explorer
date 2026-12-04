@@ -95,6 +95,7 @@ type SweepExternalObservation struct {
 	Suggestions []string              `json:"suggestions,omitempty"`
 }
 type SweepResult struct {
+	ExecutionCoverage     SweepExecutionCoverage     `json:"execution_coverage"`
 	ExternalConceptGroups []ResultGroup              `json:"external_concept_groups,omitempty"`
 	FileInspection        *SweepFileInspection       `json:"file_inspection,omitempty"`
 	State                 string                     `json:"state"`
@@ -427,6 +428,7 @@ func runSweep(ctx context.Context, req SweepRequest) (SweepResult, error) {
 	}
 	result := SweepResult{State: "complete", DeadlineSeconds: int(sweepExecutionDeadline / time.Second), Plan: plan, External: []SweepExternalObservation{}, Failures: []string{}, Evidence: []SweepDiscoveryEvidence{}, ResearchProposals: []SweepDiscoveryDraft{}, CPEWrite: false,
 		Warning: "Research/metadata retrieval only. External results are independent neutral observations; enrichment requires CPE #202 review, grounding, counterexamples and promotion authority."}
+	result.ExecutionCoverage = newSweepExecutionCoverage(plan)
 	if len(plan.Bitmagnet) > 0 {
 		q := Request{Query: plan.Bitmagnet[0].Term, Filters: req.Filters, Sort: plan.Sort, GroupBy: plan.GroupBy, Expansions: []Expansion{}}
 		if q.GroupBy == "concept" {
@@ -448,6 +450,7 @@ func runSweep(ctx context.Context, req SweepRequest) (SweepResult, error) {
 			}
 		}
 	}
+	recordBitmagnetSweepReceipts(&result)
 	// Sequential external execution avoids burst patterns even when the local
 	// backend permits parallel searches. The source-wide pacer independently
 	// enforces inter-request spacing and cooldown on 403/429/503.
@@ -459,12 +462,13 @@ func runSweep(ctx context.Context, req SweepRequest) (SweepResult, error) {
 		knownTerms[strings.ToLower(strings.TrimSpace(q.Term))] = true
 	}
 	suggested := map[string]bool{}
-	for _, item := range plan.Searxng {
+	for index, item := range plan.Searxng {
 		if ctx.Err() != nil {
 			result.Failures = append(result.Failures, "external sweep canceled")
 			break
 		}
 		packet, e := searchSearXNGDetailed(ctx, item.Term, item.Language)
+		recordSearxngSweepReceipt(&result, index, packet, e)
 		if e != nil {
 			result.Failures = append(result.Failures, "searxng "+item.Language+": "+e.Error())
 			// Rate/permission refusal stops the whole source, not just this lane.
@@ -508,14 +512,10 @@ func runSweep(ctx context.Context, req SweepRequest) (SweepResult, error) {
 			result.FileInspection.State = "unavailable"
 		}
 	}
+	// Finalize capture receipts before a concept view filters displayed rows.
+	finalizeSweepExecutionCoverage(&result)
 	applySweepConceptView(&result, req)
 	addSweepEvidence(&result)
-	if len(result.Failures) > 0 {
-		result.State = "partial"
-		if result.Bitmagnet == nil && len(result.External) == 0 {
-			result.State = "failed"
-		}
-	}
 	return result, nil
 }
 func registerSweeps(mux *http.ServeMux) {
