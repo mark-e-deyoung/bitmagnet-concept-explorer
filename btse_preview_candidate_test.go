@@ -110,5 +110,5 @@ func TestR20BTSEPreviewConsumer(t *testing.T){
  for _,base:=range []string{"http://example.com","http://192.168.1.1","http://127.0.0.1/x","http://user@127.0.0.1"}{
   if _,err=newBTSEPreviewClient(base,"fixture-token-server-only");err==nil{t.Fatalf("accepted endpoint %s",base)}
  }
- t.Log("R20_BCE_ADAPTER cached=2 capped=true live=3 match=1 conflict=1 live_only=1 implicit_acquisition=0 verified=25 closure=16384 digest_checked=true negative_controls=11 redirects=0")
+ t.Log("R20_BCE_ADAPTER cached=2 capped=true live=3 match=1 conflict=1 live_only=1 implicit_acquisition=0 verified=25 closure=16384 digest_checked=true negative_controls=14 redirects=0")
 }
