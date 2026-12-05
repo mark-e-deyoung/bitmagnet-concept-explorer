@@ -63,7 +63,20 @@ fi
 
 # Launch Mobile Safari in the iOS simulator pointing to our fixture server
 echo "==> Launching Mobile Safari in iOS Simulator..."
-xcrun simctl openurl "$DEVICE_UUID" "http://127.0.0.1:4175/"
+NAV_LOG=build/ios-simulator/openurl.log
+for attempt in 1 2 3; do
+  if xcrun simctl openurl "$DEVICE_UUID" "http://127.0.0.1:4175/" >"$NAV_LOG" 2>&1; then
+    break
+  else
+    nav_status=$?
+  fi
+  cat "$NAV_LOG"
+  if [ "$nav_status" -ne 60 ] || [ "$attempt" -eq 3 ]; then
+    exit "$nav_status"
+  fi
+  echo "==> Mobile Safari launch timed out (attempt $attempt); retrying"
+  sleep 3
+done
 
 # Wait for Mobile Safari to load page, execute JS, and complete initial DOM mount
 sleep 8
