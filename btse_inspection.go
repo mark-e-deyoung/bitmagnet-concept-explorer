@@ -178,4 +178,3 @@ func inspectionIntent(r *http.Request) bool {
 	}
 	return true
 }
-
