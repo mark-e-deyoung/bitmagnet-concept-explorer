@@ -109,6 +109,10 @@ func decodeNFO(data []byte, full bool) nfoObservation {
 		return o
 	}
 	data = bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf})
+	if bytes.IndexByte(data, 0) >= 0 {
+		o.Format = "BINARY_OR_UNSUPPORTED_ENCODING"
+		return o
+	}
 	if utf8.Valid(data) {
 		o.Text = string(data)
 	} else {
@@ -211,7 +215,11 @@ func decodeNFO(data []byte, full bool) nfoObservation {
 	o.Format = "RELEASE_TEXT"
 	allowed := map[string]string{"title": "title", "resolution": "resolution", "video": "video", "audio": "audio", "runtime": "runtime", "language": "language", "subtitles": "subtitles", "source": "source"}
 	duplicates := map[string]bool{}
-	for _, line := range strings.Split(strings.ReplaceAll(o.Text, "\r\n", "\n"), "\n") {
+	lines := strings.Split(strings.ReplaceAll(o.Text, "\r\n", "\n"), "\n")
+	if !full && len(lines) > 0 {
+		lines = lines[:len(lines)-1]
+	}
+	for _, line := range lines {
 		k, v, ok := strings.Cut(line, ":")
 		if canonical, yes := allowed[strings.ToLower(strings.TrimSpace(k))]; ok && yes {
 			if _, exists := o.Claims[canonical]; exists {
