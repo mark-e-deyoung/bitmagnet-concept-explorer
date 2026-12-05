@@ -1,0 +1,63 @@
+name: R23 descriptor enrichment
+on:
+  pull_request:
+    paths:
+      - 'descriptor_enrichment*.go'
+      - 'btse_inspection.go'
+      - 'web/inspection.html'
+      - 'rdte/r23/**'
+      - '.github/workflows/r23-descriptor.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screen:
+    name: descriptor-${{ matrix.arm }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [Parser, Journey]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - uses: actions/checkout@v4
+        if: matrix.arm == 'Journey'
+        with:
+          repository: mark-e-deyoung/BTSE
+          ref: ad8d46afcad882a27481b4e295c8935ec426078d
+          path: btse-source
+          persist-credentials: false
+      - name: Run bounded parser and ranking tests
+        if: matrix.arm == 'Parser'
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          gofmt -l descriptor_enrichment.go descriptor_enrichment_test.go btse_inspection.go | tee evidence/format.txt
+          GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOFLAGS=-mod=readonly go test -race -v -count=3 -run '^(TestDescriptorCandidates|TestNFOObservations)$' . | tee evidence/result.txt
+      - name: Build actual application and install existing browser dependencies
+        if: matrix.arm == 'Journey'
+        run: |
+          mkdir -p bin evidence
+          GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOFLAGS=-mod=readonly go build -o bin/bce .
+          GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOFLAGS=-mod=readonly go build -o bin/bce-cli ./cmd/bce
+          npm install --ignore-scripts --no-audit --no-fund
+      - name: Run descriptor journey
+        if: matrix.arm == 'Journey'
+        shell: bash
+        run: |
+          set -o pipefail
+          /usr/bin/python3 rdte/r23/descriptor_fixture.py 2>&1 | tee evidence/result.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r23-descriptor-${{ matrix.arm }}
+          path: evidence/
+          retention-days: 7
