@@ -1,0 +1,26 @@
+name: R20 canonical Go formatting witness
+on:
+  push:
+    branches: ['research/r20-gofmt-witness']
+    paths: ['.github/workflows/r20-gofmt-witness.yml']
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 28b48456b4d94efe8fdaa73a60a37a61fca1432b
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - name: Produce exact canonical source without mutating branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in btse_preview_candidate.go btse_preview_candidate_test.go; do
+            printf 'R20_GOFMT %s %s\n' "$f" "$(gofmt "$f" | base64 -w0)"
+          done
