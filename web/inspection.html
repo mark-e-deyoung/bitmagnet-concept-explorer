@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inspect torrent files · Bitmagnet Concept Explorer</title>
+<style>
+*{box-sizing:border-box} :root{color-scheme:light dark;font:16px/1.55 system-ui;--accent:#176875}
+body{max-width:980px;margin:1.5rem auto;padding:0 1rem} h1{font-size:clamp(1.6rem,4vw,2.4rem);line-height:1.2}
+section{border:1px solid #8889;border-radius:12px;padding:1rem;margin:1rem 0}
+p,td,pre,code{overflow-wrap:anywhere} button,input,select{font:inherit;min-height:44px;padding:.5rem;max-width:100%}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #b45c30;outline-offset:3px}
+label{display:block;font-weight:650;margin-top:.7rem} input:not([type=checkbox]),select{width:100%}
+table{width:100%;table-layout:fixed;border-collapse:collapse;text-align:left} td,th{padding:.45rem;border-bottom:1px solid #8885;overflow-wrap:anywhere}
+pre{white-space:pre-wrap;max-height:24rem;overflow:auto;border:1px solid #8888;padding:.8rem} .note{font-size:.92rem}
+fieldset{border:1px solid #8887;border-radius:8px;margin:.8rem 0;padding:.75rem} .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:.5rem}
+[hidden]{display:none!important} #status{min-height:1.5rem} button{cursor:pointer} button:disabled{cursor:not-allowed;opacity:.65}
+@media(max-width:520px){table{font-size:.8rem}section{padding:.7rem}}
+</style></head>
+<body><main id="main"><header><a href="/">Back to search</a><p class="note">Experimental · explicitly enabled · one admitted operator and target</p><h1>Torrent inspection</h1>
+<p>Inspect cached file observations and verified metadata, then explicitly request a bounded sample. Browsing does not request payload.</p></header>
+<section aria-labelledby="manifest-title"><h2 id="manifest-title">File manifest</h2>
+<p id="target">Reading configured capability…</p>
+<button id="manifest" disabled>Query cached and live manifest</button>
+<p id="cache-state">No cached observation requested.</p><p id="live-state">No live manifest requested.</p>
+<table><thead><tr><th scope="col" style="width:12%">Index</th><th scope="col">File identity</th><th scope="col" style="width:26%">Evidence</th></tr></thead><tbody id="rows"></tbody></table>
+</section>
+<section aria-labelledby="sample-title"><h2 id="sample-title">Request a verified sample</h2>
+<label for="file">File from verified manifest</label><select id="file" disabled></select>
+<div class="fields"><div><label for="offset">Offset (bytes)</label><input id="offset" type="number" min="0" value="0"></div>
+<div><label for="length">Length (bytes)</label><input id="length" type="number" min="1" max="4096" value="25"></div>
+<div><label for="budget">Piece budget (bytes)</label><input id="budget" type="number" min="1" max="65536" value="16384"></div></div>
+<label for="request-id">Request ID (retained for explicit identical replay)</label><input id="request-id" maxlength="64">
+<button id="new-id" type="button" disabled>New request ID</button>
+<label><input id="confirm" type="checkbox"> I intend this bounded acquisition, including required piece overhead.</label>
+<button id="sample" disabled>Acquire and verify sample</button>
+<p class="note">Do not reuse an ID for different parameters. Failed or unresolved operations are not automatically retried.</p>
+<p id="status" role="status" aria-live="polite">No acquisition requested.</p></section>
+<section id="result" aria-labelledby="result-title" hidden><h2 id="result-title">Verified sample</h2>
+<p id="receipt"></p><p>Only this inspected range is verified. Complete file/torrent availability and meaning remain unknown.</p>
+<label for="view">Display</label><select id="view"><option value="text">UTF-8 text</option><option value="hex">Hexadecimal bytes</option></select>
+<pre id="content" aria-label="Verified sample bytes"></pre>
+</section></main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+let capability=null,manifest=null,busy=false,bytes=null;
+const text=(id,value)=>{$(id).textContent=value};
+function controls(){
+ $("manifest").disabled=busy||!capability;
+ $("file").disabled=busy||!manifest;
+ $("new-id").disabled=busy||!manifest;
+ $("sample").disabled=busy||!manifest||!$("confirm").checked;
+ for(const id of ["offset","length","budget","request-id","confirm"])$(id).disabled=busy;
+}
+async function request(path,body){
+ const res=await fetch(path,body===undefined?{cache:"no-store"}:{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json","X-BCE-Intent":"preview-v1"},body:JSON.stringify(body)});
+ let v;try{v=await res.json()}catch{throw Error("HTTP_"+res.status)}
+ if(!res.ok)throw Error(v.error||"HTTP_"+res.status);
+ return v;
+}
+function resetResult(){bytes=null;$("result").hidden=true;$("confirm").checked=false}
+function addRow(index,identity,state){
+ const row=document.createElement("tr");for(const value of [index,identity,state]){const cell=document.createElement("td");cell.textContent=value;row.append(cell)}$("rows").append(row)
+}
+function render(){
+ if(!bytes)return;
+ if($("view").value==="hex"){let out=[];for(let i=0;i<bytes.length;i+=16)out.push(i.toString(16).padStart(8,"0")+"  "+Array.from(bytes.slice(i,i+16),b=>b.toString(16).padStart(2,"0")).join(" "));text("content",out.join("\n"))}
+ else text("content",new TextDecoder("utf-8").decode(bytes));
+}
+function newID(){$("request-id").value=crypto.randomUUID()}
+$("new-id").addEventListener("click",newID);
+$("confirm").addEventListener("change",controls);
+$("view").addEventListener("change",render);
+(async()=>{try{capability=await request("/api/v1/inspection/capabilities");text("target","Admitted target: "+capability.target);controls()}catch{ text("target","Inspection unavailable.");}})();
+$("manifest").addEventListener("click",async()=>{
+ if(busy||!capability)return;
+ busy=true;manifest=null;resetResult();controls();$("rows").replaceChildren();$("file").replaceChildren();
+ text("status","Querying manifest…");
+ try{
+ const out=await request("/api/v1/inspection/manifest?target="+encodeURIComponent(capability.target));
+ text("cache-state","Cached: "+out.cache_state+" · "+out.cached.length+" observed rows. Missing cached rows do not establish absence.");
+ text("live-state","Live: "+out.live_state);
+ if(out.comparison){for(const x of out.comparison){let identity=x.live?x.live.path+" · "+x.live.size+" bytes":"";
+ if(x.cached)identity+=(identity?" | ":"")+("Cached: "+x.cached.path+" · "+x.cached.size+" bytes");
+ addRow(x.index,identity,x.state)}}
+ else for(const x of out.cached)addRow(x.index,x.path,"Cached only");
+ if(out.live_state==="VERIFIED"&&out.manifest&&out.manifest.target===capability.target){
+ manifest=out.manifest;
+ if(!out.comparison)for(const x of manifest.files)addRow(x.index,x.path+" · "+x.size+" bytes","Live only");
+ for(const x of manifest.files){let o=document.createElement("option");o.value=x.index;o.textContent=x.path+" ("+x.size+" B)";$("file").append(o)}
+ newID();text("status","Verified manifest ready. No payload requested.");
+ }else text("status","Live manifest unresolved. Acquisition unavailable.");
+ }catch(e){text("status","Manifest request unresolved: "+e.message)}
+ finally{busy=false;controls()}
+});
+$("sample").addEventListener("click",async()=>{
+ if(busy||!manifest||!$("confirm").checked)return;
+ const q={request_id:$("request-id").value,target:manifest.target,manifest_sha256:manifest.manifest_sha256,file_index:Number($("file").value),offset:Number($("offset").value),length:Number($("length").value),max_piece_bytes:Number($("budget").value),epoch:capability.epoch};
+ if(![q.file_index,q.offset,q.length,q.max_piece_bytes].every(Number.isSafeInteger)||q.offset<0||q.length<1||q.length>4096||q.max_piece_bytes<q.length||q.max_piece_bytes>65536){text("status","Invalid range or budget.");return}
+ busy=true;resetResult();controls();text("status","Acquiring bounded range…");
+ try{
+ const out=await request("/api/v1/inspection/sample",q),r=out.receipt;
+ const received=Uint8Array.from(atob(out.content_base64),c=>c.charCodeAt(0));
+ const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",received)),b=>b.toString(16).padStart(2,"0")).join("");
+ if(out.request_id!==q.request_id||r.target!==q.target||r.manifest_sha256!==q.manifest_sha256||r.file_index!==q.file_index||r.offset!==q.offset||r.length!==q.length||r.epoch!==q.epoch||r.piece_bytes>q.max_piece_bytes||r.complete_torrent!==false||r.verification!=="VERIFIED_RANGE"||r.semantic_scope!=="INSPECTED_RANGE_ONLY"||received.length!==q.length||digest!==r.sha256)throw Error("RECEIPT_OR_DIGEST_MISMATCH");
+ bytes=received;text("receipt",r.length+" verified bytes · offset "+r.offset+" · piece closure "+r.piece_bytes+" B · SHA-256 "+r.sha256);render();$("result").hidden=false;text("status","Verified sample ready.");
+ }catch(e){text("status","Sample unresolved: "+e.message+". Retain request ID for explicit reconciliation.")}
+ finally{busy=false;controls()}
+});
+</script></body></html>
