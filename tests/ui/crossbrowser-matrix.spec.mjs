@@ -281,7 +281,9 @@ test('infohash clipboard copy success, fallback permission handling, and soverei
  // Sovereign hypothesis opt-in button
  const sovereignBtn=page.locator('#observed-items button').first();
  await expect(sovereignBtn).toContainText('Ask sovereign model for hypotheses');
+ await expect(page.locator('#observed-items pre.muted').first()).toBeHidden();
  await sovereignBtn.click();
+ await expect(page.locator('#observed-items pre.muted').first()).toBeVisible();
  await expect(page.locator('#observed-items pre.muted').first()).toContainText('UNVERIFIED MODEL HYPOTHESES');
 });
 
@@ -778,4 +780,47 @@ test('ordinary search separates local capture limits from external observations 
  await expect(page.locator('#status')).toHaveAttribute('data-ui-state','ready');
  await info.attach('ordinary-query-announcement',{body:await page.locator('#query-announcement').textContent(),contentType:'text/plain'});
  await reflow(page,'ordinary mixed coverage');
+});
+
+test('sparse observed map fits actual narrow viewport; dense map retains scroll and text route [observed-map-internal-geometry]',async({page},info)=>{
+ await page.setViewportSize({width:320,height:700});
+ await open(page);
+ const graph=page.locator('#observed-graph');
+ const region=page.getByRole('region',{name:'Scrollable observed evidence diagram'});
+ const query=page.locator('#query');
+ await query.fill('creative work');
+ await page.locator('#submit').click();
+ await expect(page.locator('#observed-list button')).toHaveCount(2);
+ await expect(graph).toHaveAttribute('data-sparse','true');
+ await expect(graph).toHaveAttribute('viewBox','250 0 200 340');
+ const sparse=await region.evaluate(el=>{
+  const bounds=el.getBoundingClientRect();
+  const shapes=[...el.querySelectorAll('.graph-node-shape,.graph-node-label,.graph-center,.graph-center-label')].map(node=>{
+   const r=node.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};
+  });
+  return {width:el.clientWidth,scroll:el.scrollWidth,shapes,bounds:{left:bounds.left,right:bounds.right,top:bounds.top,bottom:bounds.bottom}};
+ });
+ expect(sparse.scroll).toBeLessThanOrEqual(sparse.width+1);
+ expect(sparse.shapes).toHaveLength(6);
+ for(const shape of sparse.shapes){
+  expect(shape.width).toBeGreaterThan(0);
+  expect(shape.height).toBeGreaterThan(0);
+  expect(shape.left).toBeGreaterThanOrEqual(sparse.bounds.left-1);
+  expect(shape.right).toBeLessThanOrEqual(sparse.bounds.right+1);
+  expect(shape.top).toBeGreaterThanOrEqual(sparse.bounds.top-1);
+  expect(shape.bottom).toBeLessThanOrEqual(sparse.bounds.bottom+1);
+ }
+ await region.screenshot({path:info.outputPath('observed-map-sparse-320.png')});
+ await info.attach('observed-sparse-geometry',{body:JSON.stringify(sparse,null,2),contentType:'application/json'});
+ const denseNodes=Array.from({length:6},(_,index)=>({id:'synthetic-'+index,label:'Synthetic '+index,distinct_returned_torrents:1}));
+ await page.route('**/api/v1/query/observed-graph',route=>route.fulfill({json:{status:'lexical_candidates_observed',concepts:denseNodes,evidence_edges:[]}}));
+ await page.locator('#submit').click();
+ await expect(page.locator('#observed-list button')).toHaveCount(6);
+ await expect(graph).toHaveAttribute('data-sparse','false');
+ await expect(graph).toHaveAttribute('viewBox','0 0 700 340');
+ const dense=await region.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth}));
+ expect(dense.scroll).toBeGreaterThan(dense.width);
+ await page.locator('#observed-list button').last().click();
+ await expect(page.locator('#observed-list button').last()).toHaveAttribute('aria-pressed','true');
+ await reflow(page,'dense observed graph at 320 CSS px');
 });

@@ -203,6 +203,9 @@ code{font-family:ui-monospace,Consolas,monospace}
  overflow:visible;background:var(--viz-bg);border:0;border-radius:0}
 .viz-scroller .graph:empty{display:none}
 .viz-scroller #concept-graph[data-sparse="true"]{min-width:0}
+/* A one/two-node observed map is vertical. Crop empty horizontal canvas,
+   not labels: fit the complete diagram before requiring horizontal scrolling. */
+.viz-scroller #observed-graph[data-sparse="true"]{min-width:0;max-width:260px;margin-inline:auto}
 .graph-link{stroke:var(--viz-edge);stroke-linecap:round}
 .graph-node-shape{fill:var(--viz-node);stroke:var(--viz-stroke);stroke-width:2;transition:fill .15s ease}
 .graph-node[data-evidence="observed"] .graph-node-shape{fill:var(--viz-observed)}
@@ -607,7 +610,7 @@ const ns='http://www.w3.org/2000/svg';
 let observedToken=0;
 async function renderObservedGraph(rows){
  const token=++observedToken,graph=$('observed-graph'),list=$('observed-list'),items=$('observed-items'),status=$('observed-status');
- graph.replaceChildren();list.replaceChildren();items.replaceChildren();$('observed-selection').textContent='';
+ graph.replaceChildren();graph.removeAttribute('data-sparse');graph.setAttribute('viewBox','0 0 700 340');list.replaceChildren();items.replaceChildren();$('observed-selection').textContent='';
  if(!rows.length){status.textContent='No returned records for an observed concept graph. This does not prove concept absence.';return;}
  const subset=rows.slice(0,200);
  status.textContent='Projecting lexical evidence from '+subset.length+' supplied results…';
@@ -619,6 +622,9 @@ async function renderObservedGraph(rows){
   status.textContent='Evidence state: '+data.status+' · '+concepts.length+' lexical candidates · '+edges.length+' evidence links'+(rows.length>subset.length?' · first 200 returned rows only':'')+' · Not CPE assertions';
   if(!concepts.length)return;
   const selected=concepts.slice(0,16),center={x:350,y:170},positions=[];
+   const sparse=selected.length<=2;
+   graph.setAttribute('data-sparse',String(sparse));
+   graph.setAttribute('viewBox',sparse?'250 0 200 340':'0 0 700 340');
   const centerCircle=svgElem('circle',{cx:center.x,cy:center.y,r:48,class:'graph-center'});
   graph.append(centerCircle);
   const centerLabel=svgElem('text',{x:center.x,y:center.y+4,'text-anchor':'middle',class:'graph-center-label'});centerLabel.textContent='Results';graph.append(centerLabel);
@@ -639,9 +645,9 @@ async function renderObservedGraph(rows){
     const p=document.createElement('p');p.className='item';p.textContent=(rec.title||'(untitled)')+' · Field: '+e.surface+' · Matched: '+e.matched_term+' · Assessment eligibility: NO · Infohash: '+e.info_hash.slice(0,14)+'…';items.append(p);
     if(canInfer){
      const btn=document.createElement('button');btn.type='button';btn.textContent='Ask sovereign model for hypotheses on this metadata (opt-in)';
-     const note=document.createElement('pre');note.className='muted';
+     const note=document.createElement('pre');note.className='muted';note.hidden=true;
      btn.addEventListener('click',async()=>{
-      btn.disabled=true;note.textContent='Sending this one supplied metadata record to the configured local-only provider…';
+      btn.disabled=true;note.hidden=false;note.textContent='Sending this one supplied metadata record to the configured local-only provider…';
       try{
        const res=await fetch('/api/v1/inference/propose',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:rec.title,content_type:rec.content_type||'',candidate_concept_ids:[node.id]})});
        const obj=await res.json();if(!res.ok)throw Error(obj.error||'local model unavailable');
