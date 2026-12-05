@@ -1,0 +1,44 @@
+name: Direct source Wave I
+on:
+  push:
+    branches: [qualification/direct-source-wave-i-20261205]
+    paths:
+      - '.github/workflows/direct-source-wave-i.yml'
+      - 'research/direct-source-bakeoff/wave-i/**'
+permissions:
+  contents: read
+jobs:
+  sqlite-wal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: audit
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: donor
+          ref: 98e4980fc27f977cab22bf5f3002fd8748986148
+      - name: Actual SQLite WAL scale and process crash recovery
+        run: |
+          set -euo pipefail
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C donor rev-parse HEAD)" = 98e4980fc27f977cab22bf5f3002fd8748986148
+          mkdir -p /tmp/wavei-evidence
+          printf '%s\n' "$GITHUB_SHA" "$(git -C donor rev-parse HEAD)" > /tmp/wavei-evidence/source.txt
+          python3 -B donor/research/direct-source-bakeoff/r4/fixture.py /tmp/wavei-evidence/corpus.json
+          cd audit/research/direct-source-bakeoff
+          sha256sum wave-h/fixture.py wave-h/sqlite_lifecycle.py wave-i/sqlite_wal_recovery.py /tmp/wavei-evidence/corpus.json > /tmp/wavei-evidence/hashes.txt
+          python3 --version > /tmp/wavei-evidence/python.txt
+          /usr/bin/time -v -o /tmp/wavei-evidence/resources.txt timeout 150 python3 -B wave-i/sqlite_wal_recovery.py /tmp/wavei-evidence/corpus.json | tee /tmp/wavei-evidence/results.jsonl
+          grep -Fx 'WAVE_I_SQLITE_WAL_PASS=1' /tmp/wavei-evidence/results.jsonl
+          test -z "$(git -C "$GITHUB_WORKSPACE/audit" status --porcelain)"
+          test -z "$(git -C "$GITHUB_WORKSPACE/donor" status --porcelain)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: wavei-sqlite-wal
+          path: /tmp/wavei-evidence
+          retention-days: 14
