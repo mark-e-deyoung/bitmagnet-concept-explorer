@@ -25,7 +25,7 @@ func main() {
 	service := flag.String("server", "http://127.0.0.1:3086", "Concept Explorer origin")
 	query := flag.String("query", "", "Literal query for plan/execute")
 	expansions := flag.String("expand", "", "Comma-separated exploratory terms")
-	operation := flag.String("operation", "capabilities", "capabilities, limits, concepts, concept, plan, execute, facets, observed-graph, cpe-preflight, infer, sweep-plan, sweep or discovery-preview")
+	operation := flag.String("operation", "capabilities", "capabilities, limits, concepts, concept, plan, execute, facets, observed-graph, cpe-preflight, infer, sweep-plan, sweep, discovery-preview, inspect-capabilities, inspect-manifest or inspect-sample")
 	languages := flag.String("languages", "", "Comma-separated observed language IDs")
 	media := flag.String("media", "", "Native Bitmagnet media type")
 	minSeeders := flag.Int("min-seeders", -1, "Minimum observed seeders (-1 unset)")
@@ -56,6 +56,14 @@ func main() {
 	switch *operation {
 	case "limits":
 		req, err = http.NewRequest("GET", serviceOrigin+"/api/v1/sweeps/limits", nil)
+	case "inspect-capabilities":
+		req, err = http.NewRequest("GET", serviceOrigin+"/api/v1/inspection/capabilities", nil)
+	case "inspect-manifest":
+		if len(*query) != 40 {
+			fmt.Fprintln(os.Stderr, "-query requires the admitted 40-character infohash")
+			os.Exit(2)
+		}
+		req, err = http.NewRequest("GET", serviceOrigin+"/api/v1/inspection/manifest?target="+url.QueryEscape(*query), nil)
 	case "capabilities":
 		req, err = http.NewRequest("GET", serviceOrigin+"/api/v1/capabilities", nil)
 	case "concepts":
@@ -70,7 +78,7 @@ func main() {
 			os.Exit(2)
 		}
 		req, err = http.NewRequest("GET", serviceOrigin+"/api/v1/concepts/"+*conceptID, nil)
-	case "observed-graph", "cpe-preflight", "infer", "sweep-plan", "sweep", "discovery-preview":
+	case "observed-graph", "cpe-preflight", "infer", "sweep-plan", "sweep", "discovery-preview", "inspect-sample":
 		var body []byte
 		var r io.Reader = os.Stdin
 		if *inputJSON != "-" {
@@ -87,10 +95,13 @@ func main() {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(2)
 		}
-		route := map[string]string{"observed-graph": "/api/v1/query/observed-graph", "cpe-preflight": "/api/v1/cpe/adapter-plan/preflight", "infer": "/api/v1/inference/propose", "sweep-plan": "/api/v1/sweeps/plan", "sweep": "/api/v1/sweeps/execute", "discovery-preview": "/api/v1/sweeps/discovery/preview"}[*operation]
+		route := map[string]string{"observed-graph": "/api/v1/query/observed-graph", "cpe-preflight": "/api/v1/cpe/adapter-plan/preflight", "infer": "/api/v1/inference/propose", "sweep-plan": "/api/v1/sweeps/plan", "sweep": "/api/v1/sweeps/execute", "discovery-preview": "/api/v1/sweeps/discovery/preview", "inspect-sample": "/api/v1/inspection/sample"}[*operation]
 		req, err = http.NewRequest("POST", serviceOrigin+route, bytes.NewReader(body))
 		if err == nil {
 			req.Header.Set("Content-Type", "application/json")
+			if *operation == "inspect-sample" {
+				req.Header.Set("X-BCE-Intent", "preview-v1")
+			}
 		}
 	case "facets":
 		if strings.TrimSpace(*query) == "" {
@@ -202,6 +213,9 @@ func isLoopbackHost(host string) bool {
 }
 
 func operationInputLimit(operation string) (int64, bool) {
+	if operation == "inspect-sample" {
+		return 8192, true
+	}
 	return contracts.CLIInputLimit(operation)
 }
 
