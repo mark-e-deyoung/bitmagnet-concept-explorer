@@ -22,6 +22,7 @@ fieldset{border:1px solid #8887;border-radius:8px;margin:.8rem 0;padding:.75rem}
 <p id="cache-state">No cached observation requested.</p><p id="live-state">No live manifest requested.</p>
 <table><thead><tr><th scope="col" style="width:12%">Index</th><th scope="col">File identity</th><th scope="col" style="width:26%">Evidence</th></tr></thead><tbody id="rows"></tbody></table>
 </section>
+<section aria-labelledby="descriptor-title"><h2 id="descriptor-title">Suggested descriptor-first inspection</h2><p>Filename hints only. Choosing a suggestion prepares a range; it does not acquire anything. Piece closure is still checked by BTSE.</p><div id="descriptor-candidates"></div><p id="descriptor-status" role="status" aria-live="polite">Query a verified manifest to discover suggestions.</p></section>
 <section aria-labelledby="sample-title"><h2 id="sample-title">Request a verified sample</h2>
 <label for="file">File from verified manifest</label><select id="file" disabled></select>
 <div class="fields"><div><label for="offset">Offset (bytes)</label><input id="offset" type="number" min="0" value="0"></div>
@@ -36,7 +37,7 @@ fieldset{border:1px solid #8887;border-radius:8px;margin:.8rem 0;padding:.75rem}
 <section id="result" aria-labelledby="result-title" hidden><h2 id="result-title">Verified sample</h2>
 <p id="receipt"></p><p>Only this inspected range is verified. Complete file/torrent availability and meaning remain unknown.</p>
 <label for="view">Display</label><select id="view"><option value="text">UTF-8 text</option><option value="hex">Hexadecimal bytes</option></select>
-<pre id="content" aria-label="Verified sample bytes"></pre>
+<pre id="content" aria-label="Verified sample bytes"></pre><section id="descriptor-result" hidden aria-labelledby="descriptor-result-title"><h3 id="descriptor-result-title">NFO observation</h3><p id="descriptor-provenance"></p><dl id="descriptor-claims"></dl><pre id="descriptor-text" aria-label="Decoded NFO text"></pre></section>
 </section></main>
 <script>
 "use strict";
@@ -49,6 +50,7 @@ function controls(){
  $("new-id").disabled=busy||!manifest;
  $("sample").disabled=busy||!manifest||!$("confirm").checked;
  for(const id of ["offset","length","budget","request-id","confirm"])$(id).disabled=busy;
+ for(const b of $("descriptor-candidates").querySelectorAll("button"))b.disabled=busy||!manifest;
 }
 async function request(path,body){
  const res=await fetch(path,body===undefined?{cache:"no-store"}:{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json","X-BCE-Intent":"preview-v1"},body:JSON.stringify(body)});
@@ -56,7 +58,7 @@ async function request(path,body){
  if(!res.ok)throw Error(v.error||"HTTP_"+res.status);
  return v;
 }
-function resetResult(){bytes=null;$("result").hidden=true;$("confirm").checked=false}
+function resetResult(){bytes=null;$("result").hidden=true;$("descriptor-result").hidden=true;$("confirm").checked=false}
 function addRow(index,identity,state){
  const row=document.createElement("tr");for(const value of [index,identity,state]){const cell=document.createElement("td");cell.textContent=value;row.append(cell)}$("rows").append(row)
 }
@@ -66,13 +68,21 @@ function render(){
  else text("content",new TextDecoder("utf-8").decode(bytes));
 }
 function newID(){$("request-id").value=crypto.randomUUID()}
+function showDescriptors(candidates){
+ const box=$("descriptor-candidates");box.replaceChildren();
+ text("descriptor-status",candidates.length?candidates.length+" suggested descriptors or media samples.":"No recognized hints in the verified manifest.");
+ for(const c of candidates){const row=document.createElement("p");const label=document.createElement("span");label.textContent=c.path+" · "+c.kind+" · "+c.size+" B · "+c.mode+" ";row.append(label);
+ if(c.length>0&&c.length<=4096){const b=document.createElement("button");b.type="button";b.textContent="Prepare "+c.path;b.addEventListener("click",()=>{if(busy||!manifest)return;resetResult();$("file").value=c.index;$("offset").value=0;$("length").value=c.length;newID();text("status","Descriptor request prepared. Set the piece budget and explicitly confirm acquisition.");controls();$("budget").focus()});row.append(b)}
+ else{const msg=document.createElement("span");msg.textContent="Requires a format-aware acquisition adapter.";row.append(msg)}box.append(row)}
+}
+function showNFO(o){if(!o||o.trust!=="SOURCE_CLAIMS_NOT_VERIFIED")return;text("descriptor-provenance",o.format+" · "+o.encoding+" · "+o.coverage+" · Source claims, not verified facts.");const dl=$("descriptor-claims");dl.replaceChildren();for(const [k,v] of Object.entries(o.claims||{})){const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=k;dd.textContent=v;dl.append(dt,dd)}text("descriptor-text",o.text||"");$("descriptor-result").hidden=false}
 $("new-id").addEventListener("click",newID);
 $("confirm").addEventListener("change",controls);
 $("view").addEventListener("change",render);
 (async()=>{try{capability=await request("/api/v1/inspection/capabilities");text("target","Admitted target: "+capability.target);controls()}catch{ text("target","Inspection unavailable.");}})();
 $("manifest").addEventListener("click",async()=>{
  if(busy||!capability)return;
- busy=true;manifest=null;resetResult();controls();$("rows").replaceChildren();$("file").replaceChildren();
+ busy=true;manifest=null;resetResult();controls();$("rows").replaceChildren();$("file").replaceChildren();$("descriptor-candidates").replaceChildren();text("descriptor-status","Querying manifest…");
  text("status","Querying manifest…");
  try{
  const out=await request("/api/v1/inspection/manifest?target="+encodeURIComponent(capability.target));
@@ -86,7 +96,7 @@ $("manifest").addEventListener("click",async()=>{
  manifest=out.manifest;
  if(!out.comparison)for(const x of manifest.files)addRow(x.index,x.path+" · "+x.size+" bytes","Live only");
  for(const x of manifest.files){let o=document.createElement("option");o.value=x.index;o.textContent=x.path+" ("+x.size+" B)";$("file").append(o)}
- newID();text("status","Verified manifest ready. No payload requested.");
+ showDescriptors(out.descriptor_candidates||[]);newID();text("status","Verified manifest ready. No payload requested.");
  }else text("status","Live manifest unresolved. Acquisition unavailable.");
  }catch(e){text("status","Manifest request unresolved: "+e.message)}
  finally{busy=false;controls()}
@@ -101,7 +111,7 @@ $("sample").addEventListener("click",async()=>{
  const received=Uint8Array.from(atob(out.content_base64),c=>c.charCodeAt(0));
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",received)),b=>b.toString(16).padStart(2,"0")).join("");
  if(out.request_id!==q.request_id||r.target!==q.target||r.manifest_sha256!==q.manifest_sha256||r.file_index!==q.file_index||r.offset!==q.offset||r.length!==q.length||r.epoch!==q.epoch||r.piece_bytes>q.max_piece_bytes||r.complete_torrent!==false||r.verification!=="VERIFIED_RANGE"||r.semantic_scope!=="INSPECTED_RANGE_ONLY"||received.length!==q.length||digest!==r.sha256)throw Error("RECEIPT_OR_DIGEST_MISMATCH");
- bytes=received;text("receipt",r.length+" verified bytes · offset "+r.offset+" · piece closure "+r.piece_bytes+" B · SHA-256 "+r.sha256);render();$("result").hidden=false;text("status","Verified sample ready.");
+ bytes=received;text("receipt",r.length+" verified bytes · offset "+r.offset+" · piece closure "+r.piece_bytes+" B · SHA-256 "+r.sha256);render();$("result").hidden=false;showNFO(out.descriptor_enrichment);text("status","Verified sample ready.");
  }catch(e){text("status","Sample unresolved: "+e.message+". Retain request ID for explicit reconciliation.")}
  finally{busy=false;controls()}
 });
