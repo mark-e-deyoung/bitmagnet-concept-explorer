@@ -140,6 +140,7 @@ func handler() http.Handler {
 	registerSweepLimits(mux)
 	registerProposals(mux)
 	registerConceptCatalog(mux)
+	inspectionEnabled := registerBTSEInspection(mux)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"status": "ok", "mode": "read-only-optional"})
 	})
@@ -179,6 +180,9 @@ func handler() http.Handler {
 		if err != nil {
 			http.Error(w, "unavailable", 500)
 			return
+		}
+		if inspectionEnabled {
+			data = []byte(strings.Replace(string(data), "</nav>", `<a href="/inspect">Torrent inspection</a></nav>`, 1))
 		}
 		_, _ = w.Write(data)
 	})
