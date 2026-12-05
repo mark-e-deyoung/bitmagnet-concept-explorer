@@ -10,7 +10,9 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -103,6 +105,8 @@ func registerBTSEInspection(mux *http.ServeMux) bool {
 			writeJSON(w, 200, out)
 			return
 		}
+		out["descriptor_candidates"] = descriptorCandidates(m)
+		out["descriptor_authority"] = "FILENAME_HINTS_ONLY_NO_ACQUISITION"
 		comparison, e := compareBTSEFiles(cached, m)
 		if e != nil {
 			out["cache_state"] = "CONFLICT"
@@ -155,7 +159,11 @@ func registerBTSEInspection(mux *http.ServeMux) bool {
 			writeJSON(w, 502, map[string]any{"error": "SAMPLE_READ_UNRESOLVED", "request_id": q.RequestID, "receipt": receipt})
 			return
 		}
-		writeJSON(w, 200, map[string]any{"request_id": q.RequestID, "receipt": receipt, "content_base64": data})
+		out := map[string]any{"request_id": q.RequestID, "receipt": receipt, "content_base64": data}
+		if q.FileIndex >= 0 && q.FileIndex < len(m.Files) && strings.EqualFold(path.Ext(m.Files[q.FileIndex].Path), ".nfo") && q.Offset == 0 {
+			out["descriptor_enrichment"] = decodeNFO(data, q.Length == m.Files[q.FileIndex].Size)
+		}
+		writeJSON(w, 200, out)
 	})))
 	return true
 }
