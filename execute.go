@@ -55,6 +55,9 @@ type TermFailure struct {
 
 var errBitmagnetTimeout = errors.New("Bitmagnet request failed or timed out")
 
+// Relay response acceptance is not evidence that every upstream engine was valid or complete.
+const externalUpstreamCoverageUnattested = "unattested"
+
 type Execution struct {
 	Version         string                `json:"version"`
 	ReadOnly        bool                  `json:"read_only"`
@@ -70,6 +73,8 @@ type Execution struct {
 	AfterFilters    int                   `json:"after_filters"`
 	Groups          []ResultGroup         `json:"groups"`
 	FilterScope     string                `json:"filter_scope"`
+
+	ExternalUpstreamCoverage string `json:"external_upstream_coverage,omitempty"`
 }
 type gqlResult struct {
 	Data struct {
@@ -203,6 +208,8 @@ func execute(ctx context.Context, q Request) (Execution, error) {
 	var mu sync.Mutex
 	var externalWG sync.WaitGroup
 	if q.IncludeWeb {
+		out.ExternalUpstreamCoverage = externalUpstreamCoverageUnattested
+		out.Warnings = append(out.Warnings, "External observations are bounded relay responses; upstream engine coverage is unattested")
 		externalWG.Add(1)
 		go func() {
 			defer externalWG.Done()
