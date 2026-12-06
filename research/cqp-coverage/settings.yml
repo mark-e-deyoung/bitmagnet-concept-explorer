@@ -1,0 +1,47 @@
+# Public synthetic hermetic fixture only. No public/provider engines.
+use_default_settings:
+  engines:
+    keep_only:
+      - cqp alpha
+      - cqp beta
+general:
+  debug: false
+  instance_name: CQP two-engine coverage fixture
+server:
+  secret_key: "FIXTURE-ONLY-NOT-FOR-PRODUCTION-20261206"
+  bind_address: "0.0.0.0"
+  port: 8080
+  limiter: false
+  public_instance: false
+  image_proxy: false
+search:
+  formats:
+    - html
+    - json
+engines:
+  - name: cqp alpha
+    engine: json_engine
+    shortcut: cqa
+    categories: [general]
+    disabled: false
+    paging: false
+    timeout: 5.0
+    enable_http: true
+    search_url: http://fixture-coverage:8090/alpha?q={query}
+    results_query: results
+    url_query: url
+    title_query: title
+    content_query: content
+  - name: cqp beta
+    engine: json_engine
+    shortcut: cqb
+    categories: [general]
+    disabled: false
+    paging: false
+    timeout: 5.0
+    enable_http: true
+    search_url: http://fixture-coverage:8090/beta?q={query}
+    results_query: results
+    url_query: url
+    title_query: title
+    content_query: content
