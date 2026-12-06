@@ -1,6 +1,6 @@
 """Bounded owned-source validation experiment, NOT a general proxy or native engine patch."""
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
-import hashlib,json,http.client,sys
+import base64,hashlib,json,http.client,os,sys
 from urllib.parse import urlsplit,parse_qs,urlencode
 
 MAX_BYTES=65536
@@ -48,13 +48,16 @@ class Guard(BaseHTTPRequestHandler):
         if u.path not in ("/alpha","/beta") or len(case)!=1 or case[0] not in CASES or set(q)!={"q"}:
             return self.send(422,b'{"error":"unrecognized fixture request"}')
         conn=http.client.HTTPConnection("fixture-coverage",8090,timeout=3)
-        receipt={"case":case[0],"engine":u.path[1:],"scope":"owned_fixture_response_only"}
+        receipt={"case":case[0],"engine":u.path[1:],"scope":"owned_fixture_response_only",
+            "run_id":os.environ["Q5_RUN_ID"],"plan_sha256":os.environ["Q5_PLAN_SHA256"]}
         try:
             conn.request("GET",u.path+"?"+urlencode({"q":case[0]}))
             res=conn.getresponse()
             raw=res.read(MAX_BYTES+1)
             receipt["source_status"]=res.status
             receipt["body_sha256"]=hashlib.sha256(raw).hexdigest()
+            # Exact generated fixture bytes only; not a production logging policy.
+            receipt["fixture_body_b64"]=base64.b64encode(raw).decode("ascii")
             if res.status!=200:
                 receipt.update(verdict="source_error",relay_status=502)
                 self.send(502,b'{"error":"source response not accepted"}')
