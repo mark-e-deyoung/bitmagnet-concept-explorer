@@ -93,6 +93,14 @@ func TestSweepReceiptRetainsNotReachedAfterRelayRefusal(t *testing.T) {
 		c.Queries[3].Status != "not_reached" || c.Queries[3].Returned != nil {
 		t.Fatalf("refusal or remaining lane lost: calls=%d coverage=%+v", calls.Load(), c)
 	}
+	for _, row := range c.Queries {
+		if row.Source == "searxng" && row.UpstreamCoverage != "unattested" {
+			t.Fatalf("missing upstream boundary on %s receipt: %+v", row.Status, row)
+		}
+		if row.Source == "bitmagnet" && row.UpstreamCoverage != "" {
+			t.Fatalf("relay coverage incorrectly applied to native index: %+v", row)
+		}
+	}
 }
 
 func TestSweepRelayReceiptCountsRejectedAndUnexaminedRecords(t *testing.T) {
@@ -115,7 +123,7 @@ func TestSweepRelayReceiptCountsRejectedAndUnexaminedRecords(t *testing.T) {
 	r.ExecutionCoverage = newSweepExecutionCoverage(r.Plan)
 	recordSearxngSweepReceipt(&r, 0, packet, nil)
 	finalizeSweepExecutionCoverage(&r)
-	if r.State != "complete" || r.ExecutionCoverage.CappedQueries != 1 || r.ExecutionCoverage.Queries[0].HasNextPage != nil {
+	if r.State != "complete" || r.ExecutionCoverage.CappedQueries != 1 || r.ExecutionCoverage.Queries[0].HasNextPage != nil || r.ExecutionCoverage.Queries[0].UpstreamCoverage != "unattested" {
 		t.Fatalf("cap incorrectly equated with upstream coverage: %+v", r.ExecutionCoverage)
 	}
 }
@@ -177,6 +185,35 @@ func TestBitmagnetSweepReceiptPreservesRejectedRowsAndPagination(t *testing.T) {
 				got.RejectedRecords == nil || *got.RejectedRecords != tc.rejected ||
 				(got.HasNextPage != nil) != tc.knownPagination || coverage.EmptyQueries != tc.empty {
 				t.Fatalf("unexpected receipt: %+v", got)
+			}
+		})
+	}
+}
+
+func TestAcceptedRelayRowsNeverAttestUpstreamCoverage(t *testing.T) {
+	for _, tc := range []struct {
+		name, body, resultState string
+		want int
+	}{
+		{"empty relay", `{"results":[],"unresponsive_engines":[]}`, "empty", 0},
+		{"one relay observation", `{"results":[{"title":"Fixture","url":"https://example.invalid/fixture","engines":["cqp alpha"]}],"unresponsive_engines":[]}`, "hits", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = fmt.Fprint(w, tc.body)
+			}))
+			defer relay.Close()
+			t.Setenv("BCE_SEARXNG_URL", relay.URL+"/search")
+			isolateSyntheticSearXNGPace(t, relay.URL+"/search")
+			packet, err := searchSearXNGDetailed(context.Background(), "fictional", "en")
+			if err != nil { t.Fatal(err) }
+			r := SweepResult{Plan: SweepPlan{Searxng: []SweepQuery{{Term:"fictional", Language:"en"}}}}
+			r.ExecutionCoverage = newSweepExecutionCoverage(r.Plan)
+			recordSearxngSweepReceipt(&r, 0, packet, nil)
+			finalizeSweepExecutionCoverage(&r)
+			row := r.ExecutionCoverage.Queries[0]
+			if row.Status != "accepted" || row.ResultState != tc.resultState || row.Returned == nil || *row.Returned != tc.want || row.UpstreamCoverage != "unattested" || row.HasNextPage != nil {
+				t.Fatalf("relay capture incorrectly attests coverage: %+v", row)
 			}
 		})
 	}
