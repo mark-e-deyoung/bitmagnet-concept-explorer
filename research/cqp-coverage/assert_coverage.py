@@ -1,5 +1,5 @@
 """Actual pinned SearXNG API observed from its own isolated container."""
-import json,sys,time,urllib.request,urllib.parse,urllib.error
+import json,os,sys,time,urllib.request,urllib.parse,urllib.error
 
 case=sys.argv[1]
 expected={
@@ -34,6 +34,7 @@ results=doc.get("results")
 unresponsive=doc.get("unresponsive_engines")
 # Retain the actual observation before enforcing contract.
 record={"case":case,"status":status,"upstream":witness,
+    "run_id":os.environ["Q5_RUN_ID"],"plan_sha256":os.environ["Q5_PLAN_SHA256"],
     "results":[{"url":r.get("url"),"engines":r.get("engines"),"engine":r.get("engine")} for r in (results or [])],
     "unresponsive_engines":unresponsive}
 print(json.dumps(record,ensure_ascii=False),flush=True)
