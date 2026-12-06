@@ -16,6 +16,7 @@ type SweepQueryReceipt struct {
 	ResponseRecords     *int   `json:"response_records,omitempty"`
 	RejectedRecords     *int   `json:"rejected_records,omitempty"`
 	UnexaminedRecords   *int   `json:"unexamined_records,omitempty"`
+	UpstreamCoverage    string `json:"upstream_coverage,omitempty"`
 }
 
 type SweepFileStageReceipt struct {
@@ -57,7 +58,7 @@ func newSweepExecutionCoverage(plan SweepPlan) SweepExecutionCoverage {
 		out.Queries = append(out.Queries, SweepQueryReceipt{Source: "bitmagnet", QueryIndex: i, Status: "unknown"})
 	}
 	for i := range plan.Searxng {
-		out.Queries = append(out.Queries, SweepQueryReceipt{Source: "searxng", QueryIndex: i, Status: "not_reached"})
+		out.Queries = append(out.Queries, SweepQueryReceipt{Source: "searxng", QueryIndex: i, Status: "not_reached", UpstreamCoverage: externalUpstreamCoverageUnattested})
 	}
 	out.PlannedQueries = len(out.Queries)
 	return out
@@ -137,7 +138,7 @@ func recordSearxngSweepReceipt(result *SweepResult, index int, packet SearXNGRes
 	case len(packet.Hits) == 0:
 		receipt.ResultState = "empty"
 	}
-	// The relay's upstream page/fan-out completeness is not attested.
+	// UpstreamCoverage remains unattested even for accepted hits or zero relay rows.
 }
 
 func finalizeSweepExecutionCoverage(result *SweepResult) {
