@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -97,6 +98,9 @@ func parseStrict(raw []byte, v *Intent) error {
 	if !utf8.Valid(raw) {
 		return errors.New("invalid UTF-8 input")
 	}
+	if err := validateEscapedScalars(raw); err != nil {
+		return err
+	}
 	if err := rejectDuplicateKeys(raw); err != nil {
 		return err
 	}
@@ -108,6 +112,53 @@ func parseStrict(raw []byte, v *Intent) error {
 	var extra any
 	if err := dec.Decode(&extra); err != io.EOF {
 		return errors.New("trailing intent JSON")
+	}
+	return nil
+}
+
+// Go's JSON decoder replaces unpaired escaped UTF-16 surrogates with U+FFFD.
+// Reject those lossy spellings before tokenization; retain valid pairs and
+// literal escaped backslashes. The ordinary decoder still validates JSON grammar.
+func validateEscapedScalars(raw []byte) error {
+	inString := false
+	for i := 0; i < len(raw); i++ {
+		switch raw[i] {
+		case '"':
+			inString = !inString
+		case '\\':
+			if !inString {
+				continue
+			}
+			i++
+			if i >= len(raw) {
+				return errors.New("truncated JSON escape")
+			}
+			if raw[i] != 'u' {
+				continue
+			}
+			if i+4 >= len(raw) {
+				return errors.New("truncated Unicode escape")
+			}
+			n, err := strconv.ParseUint(string(raw[i+1:i+5]), 16, 16)
+			if err != nil {
+				return errors.New("invalid Unicode escape")
+			}
+			i += 4
+			if n >= 0xDC00 && n <= 0xDFFF {
+				return errors.New("unpaired low surrogate")
+			}
+			if n < 0xD800 || n > 0xDBFF {
+				continue
+			}
+			if i+6 >= len(raw) || raw[i+1] != '\\' || raw[i+2] != 'u' {
+				return errors.New("unpaired high surrogate")
+			}
+			low, err := strconv.ParseUint(string(raw[i+3:i+7]), 16, 16)
+			if err != nil || low < 0xDC00 || low > 0xDFFF {
+				return errors.New("invalid low surrogate")
+			}
+			i += 6
+		}
 	}
 	return nil
 }
