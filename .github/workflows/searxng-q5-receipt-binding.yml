@@ -1,0 +1,31 @@
+name: SearXNG Q5 owned source receipt reconciliation
+on:
+  push:
+    branches: [qualification/searxng-q5-receipt-binding-20261206]
+    paths:
+      - 'research/cqp-q5/**'
+      - 'research/cqp-q4/**'
+      - 'research/cqp-coverage/**'
+      - '.github/workflows/searxng-q5-receipt-binding.yml'
+permissions:
+  contents: read
+jobs:
+  binding:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Pinned actual relay and fixture-bound source receipts
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bash research/cqp-q4/run.sh
+          test -z "$(git status --porcelain)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: cqp-q5-receipt-binding
+          path: ${{ runner.temp }}/cqp-q5
+          retention-days: 14
