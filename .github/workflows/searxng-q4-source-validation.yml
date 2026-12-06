@@ -1,0 +1,28 @@
+name: SearXNG Q4 owned source validation
+on:
+  push:
+    branches: [qualification/searxng-q4-source-validation-20261206]
+    paths:
+      - 'research/cqp-q4/**'
+      - '.github/workflows/searxng-q4-source-validation.yml'
+permissions:
+  contents: read
+jobs:
+  source-validation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Pinned SearXNG with strict owned-source witness
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bash research/cqp-q4/run.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: cqp-q4-source-validation
+          path: ${{ runner.temp }}/cqp-q4
+          retention-days: 14
