@@ -259,16 +259,16 @@ const renderFiles = extract('function renderSweepFiles(inspection, rows, bitmagn
   };
   vm.runInNewContext(`${renderFiles}
     renderSweepFiles({state:'partial',omitted_torrents:0,torrents:[],capture_summary:{state:'partial',inspected_torrents:2,omitted_torrents:1}},
-     [],{}, {bitmagnet_queries:[{term:'fixture'},{term:'invalid'},{term:'unknown'},{term:'mixed'}],searxng_queries:[{term:'one'},{term:'two'},{term:'capped'}]},
+     [],{}, {bitmagnet_queries:[{term:'fixture'},{term:'invalid'},{term:'unknown'},{term:'mixed'}],searxng_queries:[{term:'one'},{term:'two'},{term:'capped'},{term:'empty relay'}]},
      {queries:[{source:'bitmagnet',query_index:0,status:'accepted',returned:0,result_state:'empty'},
       {source:'bitmagnet',query_index:1,status:'accepted',returned:0,result_state:'filtered',response_records:2,rejected_records:2,has_next_page:false},
       {source:'bitmagnet',query_index:2,status:'accepted',returned:0,result_state:'pagination_unknown',response_records:0,rejected_records:0},
       {source:'bitmagnet',query_index:3,status:'accepted',returned:0,result_state:'filtered',response_records:2,rejected_records:2},
       {source:'searxng',query_index:0,status:'failed'},{source:'searxng',query_index:1,status:'not_reached'},
-      {source:'searxng',query_index:2,status:'accepted',result_state:'capped',returned:1,response_records:5,rejected_records:1,unexamined_records:3}],
+      {source:'searxng',query_index:2,status:'accepted',result_state:'capped',returned:1,response_records:5,rejected_records:1,unexamined_records:3},{source:'searxng',query_index:3,status:'accepted',result_state:'empty',returned:0,upstream_coverage:'unattested'}],
       files:{state:'unavailable'}});
   `,context);
-  assert.deepEqual(lists[0].children,['Bitmagnet · fixture · Zero rows','Bitmagnet · invalid · 0 eligible rows (filtered records) · 2 rejected of 2 response records','Bitmagnet · unknown · 0 eligible rows (pagination unknown)','Bitmagnet · mixed · 0 eligible rows (filtered records; pagination unknown) · 2 rejected of 2 response records','SearXNG · one · Query failed','SearXNG · two · Not reached','SearXNG · capped · 1 eligible rows (bounded cap) · 1 rejected of 5 response records · 3 unexamined response records']);
+  assert.deepEqual(lists[0].children,['Bitmagnet · fixture · Zero rows','Bitmagnet · invalid · 0 eligible rows (filtered records) · 2 rejected of 2 response records','Bitmagnet · unknown · 0 eligible rows (pagination unknown)','Bitmagnet · mixed · 0 eligible rows (filtered records; pagination unknown) · 2 rejected of 2 response records','SearXNG · one · Query failed','SearXNG · two · Not reached','SearXNG · capped · 1 eligible rows (bounded cap) · 1 rejected of 5 response records · 3 unexamined response records · Upstream coverage not established','SearXNG · empty relay · Zero relay rows · Upstream coverage not established']);
   assert.ok(rendered.includes('Original capture: 2 inspected · 1 omitted · partial; counts below describe the displayed view.'));
   assert.ok(rendered.some(s=>s.startsWith('File inspection: unavailable')));
 }
@@ -280,8 +280,8 @@ console.log('PASS: sweep receipt view retains failures, not-reached queries and 
   [limits,queryOutcomeAnnouncement('complete',0,2,true,limits),queryOutcomeAnnouncement('partial',0,1,true,[]),queryOutcomeAnnouncement('complete',2)]
  `,{});
  assert.deepEqual(Array.from(outcome[0]),['3 native response rows rejected','1 native query has more pages','1 native query has unknown pagination','Local view filters excluded 2 unique records']);
- assert.equal(outcome[1],'Search complete. 0 local records; 2 external observations. 3 native response rows rejected; 1 native query has more pages; 1 native query has unknown pagination; Local view filters excluded 2 unique records. Absence not established.');
- assert.equal(outcome[2],'Search incomplete. 0 local records; 1 external observation. Absence not established.');
+ assert.equal(outcome[1],'Search complete. 0 local records; 2 external observations. 3 native response rows rejected; 1 native query has more pages; 1 native query has unknown pagination; Local view filters excluded 2 unique records. External upstream coverage not established. Absence not established.');
+ assert.equal(outcome[2],'Search incomplete. 0 local records; 1 external observation. External upstream coverage not established. Absence not established.');
  assert.equal(outcome[3],'Search complete. 2 records found in this bounded response.');
 }
 console.log('PASS: ordinary local/external outcomes and concurrent capture/view limitations remain distinct');
