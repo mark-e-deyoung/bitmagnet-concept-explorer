@@ -1,0 +1,35 @@
+name: Q6 owned source TLS profile
+on:
+  push:
+    branches: [qualification/searxng-q6-tls-profile-20261206]
+    paths:
+      - 'research/cqp-q6/**'
+      - '.github/workflows/searxng-q6-tls-profile.yml'
+permissions:
+  contents: read
+jobs:
+  tls-profile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Actual loopback TLS and negative controls
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p /tmp/q6-evidence
+          printf '%s\n' "$GITHUB_SHA" > /tmp/q6-evidence/source.txt
+          sha256sum research/cqp-q6/tls_profile.py > /tmp/q6-evidence/hashes.txt
+          openssl version > /tmp/q6-evidence/openssl.txt
+          python3 --version > /tmp/q6-evidence/python.txt
+          python3 -B research/cqp-q6/tls_profile.py | tee /tmp/q6-evidence/results.jsonl
+          grep -F '"Q6_TLS_PROFILE_PASS": 1' /tmp/q6-evidence/results.jsonl
+          test -z "$(git status --porcelain)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: q6-tls-profile
+          path: /tmp/q6-evidence
+          retention-days: 14
