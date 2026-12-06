@@ -1,0 +1,33 @@
+name: CQE P2 synthetic input boundary
+on:
+  push:
+    branches: [qualification/cqe-p2-input-boundary-20261206]
+    paths:
+      - 'research/cqp-r0/**'
+      - '.github/workflows/cqe-p2-input-boundary.yml'
+permissions:
+  contents: read
+jobs:
+  boundary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Exact source and offline Go regression
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p /tmp/cqe-p2
+          git rev-parse HEAD > /tmp/cqe-p2/source.txt
+          go version | tee /tmp/cqe-p2/toolchain.txt
+          sha256sum research/cqp-r0/*.go > /tmp/cqe-p2/hashes.txt
+          GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GO111MODULE=off go test -race -v -count=1 ./research/cqp-r0 | tee /tmp/cqe-p2/results.txt
+          test -z "$(git status --porcelain)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: cqe-p2-boundary
+          path: /tmp/cqe-p2
+          retention-days: 14
