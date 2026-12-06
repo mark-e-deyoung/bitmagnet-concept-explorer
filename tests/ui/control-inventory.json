@@ -3,7 +3,7 @@
   "authority": "mark-e-deyoung/bitmagnet-concept-explorer",
   "generated_at": "2026-10-31T20:30:00Z",
   "audit_reference": "bitmagnet-tools#18 comment 6546349724",
-  "total_controls": 45,
+  "total_controls": 70,
   "controls": [
     {
       "control_id": "skip-link",
@@ -464,7 +464,7 @@
       "tag": "input",
       "selector": "input#concept-filter",
       "action": "fill",
-      "expected_semantic_result": "Filters concept catalog by label or lexical term and selects first matching concept node",
+      "expected_semantic_result": "Filters native concept choices without changing selected concept or pending query",
       "required_browsers": [
         "chromium-desktop",
         "firefox-desktop",
@@ -538,6 +538,132 @@
       "selector": "input#sweep-external-budget",
       "action": "fill",
       "expected_semantic_result": "Numeric budget (1-3) serialized into sweep request max_searxng_queries",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "sweep-include-concepts",
+      "category": "sweep",
+      "type": "static",
+      "tag": "input",
+      "selector": "input#sweep-include-concepts",
+      "action": "fill",
+      "expected_semantic_result": "Include observed concept IDs",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "sweep-exclude-concepts",
+      "category": "sweep",
+      "type": "static",
+      "tag": "input",
+      "selector": "input#sweep-exclude-concepts",
+      "action": "fill",
+      "expected_semantic_result": "Exclude observed concept IDs",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "sweep-genre",
+      "category": "sweep",
+      "type": "static",
+      "tag": "input",
+      "selector": "input#sweep-genre",
+      "action": "fill",
+      "expected_semantic_result": "Use native genre facet values",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "sweep-metadata-kind",
+      "category": "sweep",
+      "type": "static",
+      "tag": "select",
+      "selector": "select#sweep-metadata-kind",
+      "action": "select",
+      "expected_semantic_result": "Select text-search context",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "sweep-metadata-term",
+      "category": "sweep",
+      "type": "static",
+      "tag": "input",
+      "selector": "input#sweep-metadata-term",
+      "action": "fill",
+      "expected_semantic_result": "Search indexed text for a name or aesthetic",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "sweep-inspect-files",
+      "category": "sweep",
+      "type": "static",
+      "tag": "input",
+      "selector": "input#sweep-inspect-files",
+      "action": "check",
+      "expected_semantic_result": "Opt in to torrent file evidence",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "sweep-file-limit",
+      "category": "sweep",
+      "type": "static",
+      "tag": "input",
+      "selector": "input#sweep-file-limit",
+      "action": "fill",
+      "expected_semantic_result": "Bound inspection to the first selected torrents",
       "required_browsers": [
         "chromium-desktop",
         "firefox-desktop",
@@ -737,7 +863,7 @@
       "tag": "g",
       "selector": "#concept-graph .graph-node",
       "action": "click_or_keyboard",
-      "expected_semantic_result": "Selects concept, sets aria-pressed=true, populates #query and #terms",
+      "expected_semantic_result": "Selects concept and restores node focus, no implicit query change",
       "required_browsers": [
         "chromium-desktop",
         "firefox-desktop",
@@ -756,7 +882,7 @@
       "tag": "button",
       "selector": "#concept-list button",
       "action": "click",
-      "expected_semantic_result": "Accessible button alternative to SVG node, sets aria-pressed=true and populates #query",
+      "expected_semantic_result": "Selects concept, retains keyboard focus, displays text evidence without changing pending query",
       "required_browsers": [
         "chromium-desktop",
         "firefox-desktop",
@@ -823,6 +949,334 @@
       "testcase_ids": [
         "real-synthetic-journey",
         "advanced-search-payload-verification"
+      ]
+    },
+    {
+      "control_id": "concept-descendants",
+      "category": "sweep",
+      "type": "static",
+      "tag": "input",
+      "selector": "input#concept-descendants",
+      "action": "check",
+      "expected_semantic_result": "Traverse demonstrated narrower hierarchy",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "concept-add-expansion",
+      "category": "sweep",
+      "type": "static",
+      "tag": "button",
+      "selector": "button#concept-add-expansion",
+      "action": "click",
+      "expected_semantic_result": "Stage branch as expansion IDs",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "concept-add-include",
+      "category": "sweep",
+      "type": "static",
+      "tag": "button",
+      "selector": "button#concept-add-include",
+      "action": "click",
+      "expected_semantic_result": "Stage branch as included sweep concepts",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "concept-add-exclude",
+      "category": "sweep",
+      "type": "static",
+      "tag": "button",
+      "selector": "button#concept-add-exclude",
+      "action": "click",
+      "expected_semantic_result": "Stage branch as excluded sweep concepts",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "concept-expansion-ids",
+      "category": "sweep",
+      "type": "static",
+      "tag": "input",
+      "selector": "input#concept-expansion-ids",
+      "action": "fill",
+      "expected_semantic_result": "Review or edit the staged expansion IDs",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "multilingual-sweep-plan-and-execution"
+      ]
+    },
+    {
+      "control_id": "result-track-all",
+      "category": "results",
+      "type": "static",
+      "tag": "input",
+      "selector": "input[name=\"result-track\"][value=\"all\"]",
+      "action": "select native radio",
+      "expected_semantic_result": "Change presentation only; retain exact response and no additional retrieval; new query resets to all groups",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "journey-recovery-r1"
+      ]
+    },
+    {
+      "control_id": "result-track-direct",
+      "category": "results",
+      "type": "static",
+      "tag": "input",
+      "selector": "input[name=\"result-track\"][value=\"direct\"]",
+      "action": "select native radio",
+      "expected_semantic_result": "Change presentation only; retain exact response and no additional retrieval; new query resets to all groups",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "journey-recovery-r1"
+      ]
+    },
+    {
+      "control_id": "result-track-overlap",
+      "category": "results",
+      "type": "static",
+      "tag": "input",
+      "selector": "input[name=\"result-track\"][value=\"overlap\"]",
+      "action": "select native radio",
+      "expected_semantic_result": "Change presentation only; retain exact response and no additional retrieval; new query resets to all groups",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "journey-recovery-r1"
+      ]
+    },
+    {
+      "control_id": "result-track-concept",
+      "category": "results",
+      "type": "static",
+      "tag": "input",
+      "selector": "input[name=\"result-track\"][value=\"concept\"]",
+      "action": "select native radio",
+      "expected_semantic_result": "Change presentation only; retain exact response and no additional retrieval; new query resets to all groups",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "journey-recovery-r1"
+      ]
+    },
+    {
+      "control_id": "edit-search",
+      "category": "navigation",
+      "type": "static",
+      "tag": "a",
+      "selector": "#edit-search",
+      "action": "click or keyboard activate",
+      "expected_semantic_result": "Return to editable search phrase without running retrieval or losing submitted scope",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "journey-recovery-r1",
+        "journey-recovery-r2-state"
+      ]
+    },
+    {
+      "control_id": "concept-prepare",
+      "category": "accessibility",
+      "type": "static",
+      "tag": "button",
+      "selector": "#concept-prepare",
+      "action": "keyboard activate",
+      "expected_semantic_result": "Explicitly replace pending query/terms, reset external opt-in, return focus to input, no request",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "assistive-text-route-r3",
+        "real-synthetic-journey"
+      ]
+    },
+    {
+      "control_id": "concept-visual",
+      "category": "accessibility",
+      "type": "static",
+      "tag": "summary",
+      "selector": "#concept-visual > summary",
+      "action": "keyboard activate",
+      "expected_semantic_result": "Optional diagram; native text route is usable with disclosure closed",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "assistive-text-route-r3",
+        "real-synthetic-journey"
+      ]
+    },
+    {
+      "control_id": "observed-visual",
+      "category": "accessibility",
+      "type": "static",
+      "tag": "summary",
+      "selector": "#observed-visual > summary",
+      "action": "keyboard activate",
+      "expected_semantic_result": "Optional visual evidence map; native controls remain available",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "assistive-text-route-r3",
+        "real-synthetic-journey"
+      ]
+    },
+    {
+      "control_id": "nav-inspect",
+      "category": "navigation",
+      "type": "static",
+      "tag": "a",
+      "selector": ".primary-nav a[href=\"#observations\"]",
+      "action": "activate",
+      "expected_semantic_result": "Open source and observation inspection workspace",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "discoverable-workspaces-r6"
+      ]
+    },
+    {
+      "control_id": "nav-developer",
+      "category": "navigation",
+      "type": "static",
+      "tag": "a",
+      "selector": ".primary-nav a[href=\"#technical-evidence\"]",
+      "action": "activate",
+      "expected_semantic_result": "Open developer evidence workspace",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "discoverable-workspaces-r6"
+      ]
+    },
+    {
+      "control_id": "all-tools",
+      "category": "navigation",
+      "type": "static",
+      "tag": "a",
+      "selector": "#all-tools",
+      "action": "activate",
+      "expected_semantic_result": "Explicitly reveal full tool surface without request",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "discoverable-workspaces-r6"
+      ]
+    },
+    {
+      "control_id": "record-details",
+      "category": "navigation",
+      "type": "dynamic",
+      "tag": "summary",
+      "selector": ".record-details summary",
+      "action": "activate",
+      "expected_semantic_result": "Disclose exact record match evidence and copy control",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "discoverable-workspaces-r6"
+      ]
+    },
+    {
+      "control_id": "relation-pivot",
+      "category": "navigation",
+      "type": "dynamic",
+      "tag": "button",
+      "selector": ".relation-pivot",
+      "action": "activate",
+      "expected_semantic_result": "Explore a known related endpoint without mutating query or retrieving",
+      "required_browsers": [
+        "chromium-desktop",
+        "firefox-desktop",
+        "webkit-desktop",
+        "webkit-mobile"
+      ],
+      "testcase_ids": [
+        "discoverable-workspaces-r6"
       ]
     }
   ]

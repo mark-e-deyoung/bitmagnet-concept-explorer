@@ -57,6 +57,9 @@ func TestSearXNGExecutionSeparation(t *testing.T) {
 	if e != nil || result.State != "complete" || len(result.Results) != 1 || len(result.ExternalResults) != 1 {
 		returnBad(t, result, e)
 	}
+	if result.ExternalUpstreamCoverage != "unattested" {
+		t.Fatalf("ordinary external observations lack upstream boundary: %+v", result)
+	}
 	if result.Results[0].Title == result.ExternalResults[0].Title {
 		t.Fatal("external and Bitmagnet records incorrectly coalesced")
 	}
