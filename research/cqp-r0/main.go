@@ -13,6 +13,7 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -93,6 +94,9 @@ func parseStrict(raw []byte, v *Intent) error {
 	if len(raw) == 0 || len(raw) > 65536 {
 		return errors.New("input bytes out of bounds")
 	}
+	if !utf8.Valid(raw) {
+		return errors.New("invalid UTF-8 input")
+	}
 	if err := rejectDuplicateKeys(raw); err != nil {
 		return err
 	}
@@ -132,6 +136,13 @@ func rejectDuplicateKeys(raw []byte) error {
 				key, ok := k.(string)
 				if !ok {
 					return errors.New("nonstring object key")
+				}
+				// The v1 schema has exclusively lower ASCII snake-case field names.
+				// Go JSON field matching otherwise accepts case-folded aliases.
+				for _, r := range key {
+					if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '_') {
+						return errors.New("noncanonical JSON object key")
+					}
 				}
 				if seen[key] {
 					return errors.New("duplicate JSON object key")
@@ -209,6 +220,16 @@ func cleanForm(f LexicalForm) (LexicalForm, error) {
 	return f, nil
 }
 func normalizeIntent(input Intent) (Intent, error) {
+	// A value copy of a struct is not a copy of its slice backing arrays.
+	// Keep normalization private to this invocation, even on rejection.
+	input.Clauses = slices.Clone(input.Clauses)
+	for i := range input.Clauses {
+		input.Clauses[i].Forms = slices.Clone(input.Clauses[i].Forms)
+	}
+	input.Targets = slices.Clone(input.Targets)
+	for i := range input.Targets {
+		input.Targets[i].Capabilities = slices.Clone(input.Targets[i].Capabilities)
+	}
 	if input.Schema != intentSchema || input.Provenance != provenance || !tokenPattern.MatchString(input.IntentID) || !digestPattern.MatchString(input.ProjectionDigest) {
 		return Intent{}, errors.New("invalid synthetic intent authority or projection identity")
 	}
