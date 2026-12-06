@@ -550,7 +550,7 @@ function queryOutcomeAnnouncement(state,count,externalCount=0,includeWeb=false,l
   const prefix=state==='complete'?'Search complete.':state==='failed'?'Search failed.':'Search incomplete.';
   const local=count+' local '+(count===1?'record':'records');
   const external=includeWeb?'; '+externalCount+' external '+(externalCount===1?'observation':'observations'):'';
-  return prefix+' '+local+external+'.'+(limits.length?' '+limits.join('; ')+'.':'')+' Absence not established.';
+  return prefix+' '+local+external+'.'+(limits.length?' '+limits.join('; ')+'.':'')+(includeWeb?' External upstream coverage not established.':'')+' Absence not established.';
  }
  if(state==='complete')return count===0?'Search complete. No matches in this bounded response. Absence not established.':'Search complete. '+count+' '+(count===1?'record':'records')+' found in this bounded response.';
  if(state==='failed')return 'Search failed. '+count+' '+(count===1?'record':'records')+' returned. Absence not established.';
@@ -585,11 +585,11 @@ $('q').addEventListener('submit',async event=>{
  const limits=nativeCoverageLimitations(data.coverage,data.before_filters,rows.length);
  const noLocal=body.include_web||limits.length?' · No eligible local records in this bounded view; absence not established.':' · No matches in this bounded response; absence not established.';
  const outcome=complete?(rows.length?'':noLocal):' · Incomplete evidence; absence not established.';
- $('status').textContent='State: '+state+' · Unique observed: '+rows.length+' (local) · Direct matches: '+(data.track_counts?.direct??0)+' · Concept matches: '+(data.track_counts?.concept??0)+(body.include_web?' · External observations: '+externalRows.length:'')+outcome+(limits.length?' · '+limits.join(' · '):'');
+ $('status').textContent='State: '+state+' · Unique observed: '+rows.length+' (local) · Direct matches: '+(data.track_counts?.direct??0)+' · Concept matches: '+(data.track_counts?.concept??0)+(body.include_web?' · External observations: '+externalRows.length+' · External upstream coverage not established':'')+outcome+(limits.length?' · '+limits.join(' · '):'');
  $('status').setAttribute?.('data-ui-state',complete?'ready':state==='failed'?'error':'blocked');
  $('query-announcement').textContent=queryOutcomeAnnouncement(state,rows.length,externalRows.length,body.include_web,limits);
  if(!complete&&!rows.length)for(const id of ['direct','concept','overlap'])$(id).textContent='No observations returned in this incomplete response; absence not established.';
- $('details').textContent=JSON.stringify({failures:data.failures,warnings:data.warnings,track_counts:data.track_counts,scope:data.filter_scope,before_filters:data.before_filters,after_filters:data.after_filters,groups:data.groups,coverage:data.coverage,term_failures:data.term_failures},null,2);
+ $('details').textContent=JSON.stringify({failures:data.failures,warnings:data.warnings,external_upstream_coverage:data.external_upstream_coverage,track_counts:data.track_counts,scope:data.filter_scope,before_filters:data.before_filters,after_filters:data.after_filters,groups:data.groups,coverage:data.coverage,term_failures:data.term_failures},null,2);
  $('native-facet-status').textContent='Counts not requested for this search.';$('native-facet-status').setAttribute?.('data-ui-state','idle');
  $('native-facet-data').textContent='';
  $('sweep-status').textContent='No sweep run for this search. External web search is off by default.';$('sweep-status').setAttribute?.('data-ui-state','idle');
@@ -907,7 +907,7 @@ function renderSweepFiles(inspection, rows, bitmagnet, plan, executionCoverage){
  const receipts=executionCoverage?.queries;
  const outcomes=Array.isArray(receipts)?receipts.map(row=>{
   const query=(row.source==='bitmagnet'?plan?.bitmagnet_queries:plan?.searxng_queries)?.[row.query_index];
-  const acceptedLabel=row.result_state==='empty'?'Zero rows':row.returned+' eligible rows';
+  const acceptedLabel=row.result_state==='empty'?(row.source==='searxng'?'Zero relay rows':'Zero rows'):row.returned+' eligible rows';
   const scopes=[];
   if(row.result_state==='capped')scopes.push('bounded cap');
   if(row.result_state==='filtered')scopes.push('filtered records');
@@ -915,7 +915,8 @@ function renderSweepFiles(inspection, rows, bitmagnet, plan, executionCoverage){
   const scope=scopes.length?' ('+scopes.join('; ')+')':'';
   const rejected=row.rejected_records>0?' · '+row.rejected_records+' rejected of '+row.response_records+' response records':'';
   const unexamined=row.unexamined_records>0?' · '+row.unexamined_records+' unexamined response records':'';
-  const outcome=row.status==='accepted'?acceptedLabel+scope+rejected+unexamined:
+  const upstream=row.source==='searxng'?' · Upstream coverage not established':'';
+  const outcome=row.status==='accepted'?acceptedLabel+scope+rejected+unexamined+upstream:
    row.status==='not_reached'?'Not reached':row.status==='not_started'?'Not started':row.status==='failed'?'Query failed':'Outcome unknown';
   return [(row.source==='bitmagnet'?'Bitmagnet':'SearXNG')+' · '+(query?.term||'query '+(row.query_index+1)),outcome];
  }):[
@@ -1017,6 +1018,7 @@ async function sweepAction(execute){
    status.textContent=receipt?
     'Sweep state: '+data.state+' · '+receipt.accepted_queries+'/'+receipt.planned_queries+' queries accepted · '+receipt.empty_queries+' with zero rows · '+receipt.capped_queries+' capped · '+receipt.failed_queries+' failed · '+(receipt.not_started_queries+receipt.not_reached_queries)+' not started/reached · '+receipt.unknown_queries+' unknown'+(receipt.files?' · files: '+receipt.files.state:''):
     'Sweep state: '+data.state+' · '+completed+'/'+planned+' Bitmagnet queries completed · '+empty+' with zero rows · '+failed+' failed or canceled';
+   if((data.plan?.searxng_queries?.length||0)>0||receipt?.queries?.some(row=>row.source==='searxng'))status.textContent+=' · SearXNG upstream coverage not established';
   }else{
    status.textContent='Plan ready; '+data.bitmagnet_queries.length+' Bitmagnet / '+data.searxng_queries.length+' SearXNG queries';
   }
