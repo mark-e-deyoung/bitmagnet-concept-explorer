@@ -1,0 +1,44 @@
+name: Direct source Wave K native OAI-PMH
+on:
+  push:
+    branches: [qualification/direct-source-wave-k-20261206]
+    paths:
+      - 'research/direct-source-bakeoff/wave-k/**'
+      - '.github/workflows/direct-source-wave-k.yml'
+permissions:
+  contents: read
+jobs:
+  oai-pmh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: audit
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: donor
+          ref: 98e4980fc27f977cab22bf5f3002fd8748986148
+      - name: Actual loopback native XML and SQLite state qualification
+        run: |
+          set -euo pipefail
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C donor rev-parse HEAD)" = 98e4980fc27f977cab22bf5f3002fd8748986148
+          mkdir -p /tmp/wavek-evidence
+          printf '%s\n' "$GITHUB_SHA" "$(git -C donor rev-parse HEAD)" > /tmp/wavek-evidence/source.txt
+          python3 -B donor/research/direct-source-bakeoff/r4/fixture.py /tmp/wavek-evidence/corpus.json
+          cd audit/research/direct-source-bakeoff
+          sha256sum wave-h/fixture.py wave-h/sqlite_lifecycle.py wave-j/incremental_index.py wave-k/oai_pmh.py /tmp/wavek-evidence/corpus.json > /tmp/wavek-evidence/hashes.txt
+          python3 --version > /tmp/wavek-evidence/python.txt
+          /usr/bin/time -v -o /tmp/wavek-evidence/resources.txt timeout 150 python3 -B wave-k/oai_pmh.py /tmp/wavek-evidence/corpus.json | tee /tmp/wavek-evidence/results.jsonl
+          grep -F '"WAVE_K_OAI_PMH_PASS": 1' /tmp/wavek-evidence/results.jsonl
+          test -z "$(git -C "$GITHUB_WORKSPACE/audit" status --porcelain)"
+          test -z "$(git -C "$GITHUB_WORKSPACE/donor" status --porcelain)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: wavek-oai-pmh
+          path: /tmp/wavek-evidence
+          retention-days: 14
