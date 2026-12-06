@@ -193,7 +193,7 @@ func TestBitmagnetSweepReceiptPreservesRejectedRowsAndPagination(t *testing.T) {
 func TestAcceptedRelayRowsNeverAttestUpstreamCoverage(t *testing.T) {
 	for _, tc := range []struct {
 		name, body, resultState string
-		want int
+		want                    int
 	}{
 		{"empty relay", `{"results":[],"unresponsive_engines":[]}`, "empty", 0},
 		{"one relay observation", `{"results":[{"title":"Fixture","url":"https://example.invalid/fixture","engines":["cqp alpha"]}],"unresponsive_engines":[]}`, "hits", 1},
@@ -206,8 +206,10 @@ func TestAcceptedRelayRowsNeverAttestUpstreamCoverage(t *testing.T) {
 			t.Setenv("BCE_SEARXNG_URL", relay.URL+"/search")
 			isolateSyntheticSearXNGPace(t, relay.URL+"/search")
 			packet, err := searchSearXNGDetailed(context.Background(), "fictional", "en")
-			if err != nil { t.Fatal(err) }
-			r := SweepResult{Plan: SweepPlan{Searxng: []SweepQuery{{Term:"fictional", Language:"en"}}}}
+			if err != nil {
+				t.Fatal(err)
+			}
+			r := SweepResult{Plan: SweepPlan{Searxng: []SweepQuery{{Term: "fictional", Language: "en"}}}}
 			r.ExecutionCoverage = newSweepExecutionCoverage(r.Plan)
 			recordSearxngSweepReceipt(&r, 0, packet, nil)
 			finalizeSweepExecutionCoverage(&r)
