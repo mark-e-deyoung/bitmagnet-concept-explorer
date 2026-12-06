@@ -771,11 +771,12 @@ test('ordinary search separates local capture limits from external observations 
  const status=page.locator('#status');
  await expect(status).toContainText('Unique observed: 0 (local)');
  await expect(status).toContainText('External observations: 1');
+ await expect(status).toContainText('External upstream coverage not established');
  await expect(status).toContainText('No eligible local records in this bounded view');
  await expect(status).toContainText('2 native response rows rejected');
  await expect(status).toContainText('1 native query has unknown pagination');
  await expect(status).not.toContainText('No matches in this bounded response');
- await expect(page.locator('#query-announcement')).toHaveText('Search complete. 0 local records; 1 external observation. 2 native response rows rejected; 1 native query has unknown pagination. Absence not established.');
+ await expect(page.locator('#query-announcement')).toHaveText('Search complete. 0 local records; 1 external observation. 2 native response rows rejected; 1 native query has unknown pagination. External upstream coverage not established. Absence not established.');
  await expect(page.locator('#external')).toContainText('Synthetic external observation');
  await expect(page.locator('#status')).toHaveAttribute('data-ui-state','ready');
  await info.attach('ordinary-query-announcement',{body:await page.locator('#query-announcement').textContent(),contentType:'text/plain'});
