@@ -102,7 +102,7 @@ jobs:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Install reviewed browser test dependencies
-        run: npm ci --ignore-scripts --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund && git diff --exit-code -- package.json package-lock.json
       - name: Install Chromium for real interaction and axe tests
         run: npx playwright install --with-deps chromium
       - name: Run two-viewport browser journeys, theme, axe and screenshot QA
