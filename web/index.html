@@ -407,6 +407,14 @@ html[data-workspace=search] #results{margin-top:1rem}
 <section class="panel" aria-labelledby="overlap-title" data-result-track="overlap"><h3 id="overlap-title">Shared matches</h3><div id="overlap">Not searched</div></section>
 <section class="panel" aria-labelledby="concept-title" data-result-track="concept"><h3 id="concept-title">Expanded-only matches</h3><div id="concept">Not searched</div></section>
 </div></section>
+<section class="panel section-space" id="shortlist" data-workspace="search" aria-labelledby="shortlist-heading">
+<h2 id="shortlist-heading">Selection shortlist <span class="scope-tag">Advisory · no download</span></h2>
+<p>Choose up to eight results from the current search. This only prepares a selection proposal; no torrent content is requested.</p>
+<p id="shortlist-status" role="status" aria-live="polite">0 of 8 selected.</p>
+<ol id="shortlist-selected"></ol>
+<p><button id="shortlist-copy" type="button" disabled>Copy proposal JSON</button> <button id="shortlist-clear" type="button" disabled>Clear shortlist</button></p>
+<details><summary>Inspect machine-readable proposal</summary><pre id="shortlist-json" aria-label="Advisory selection proposal"></pre></details>
+</section>
 <section class="panel section-space" id="external-evidence" data-workspace="inspect"><h2>Web results <span class="scope-tag">External</span></h2><div id="external">Not requested.</div></section>
 <section id="concepts" data-workspace="explore" class="panel section-space" aria-labelledby="concept-heading"><h2 id="concept-heading">Explore related concepts</h2><p id="graph-status" class="note" role="status">Checking configured concept projection…</p>
 <label for="concept-filter">Find a concept</label><input id="concept-filter" dir="auto" placeholder="Search concept labels and aliases" aria-describedby="concept-filter-status">
@@ -467,6 +475,44 @@ html[data-workspace=search] #results{margin-top:1rem}
 <script>
 const $=id=>document.getElementById(id);
 let canExecute=false,canInfer=false,queryToken=0,facetToken=0,sweepToken=0,limitsToken=0,sweepDisplayToken=0,inspectionTarget='';
+let shortlistItems=new Map(),shortlistQuery='';
+function shortlistDraft(){
+ return {schema:'btse-shortlist-preview-v0',authority:'ADVISORY_ONLY',
+  provenance:'BCE_READ_ONLY_RESULT',submitted_query:shortlistQuery,
+  candidates:[...shortlistItems.values()],implicit_acquisition:false,
+  acquired_bytes:0,review_required:true};
+}
+function renderShortlist(){
+ const list=$('shortlist-selected');list.replaceChildren();
+ for(const x of shortlistItems.values()){
+  const li=document.createElement('li');li.textContent=x.title+' · '+x.info_hash+' ';
+  const b=document.createElement('button');b.type='button';b.textContent='Remove';
+  b.setAttribute('aria-label','Remove '+x.title+' from shortlist');
+  b.addEventListener('click',()=>{shortlistItems.delete(x.info_hash);renderShortlist()});
+  li.append(b);list.append(li);
+ }
+ $('shortlist-json').textContent=JSON.stringify(shortlistDraft(),null,2);
+ $('shortlist-status').textContent=shortlistItems.size+' of 8 selected. Advisory only; no payload has been requested.';
+ $('shortlist-clear').disabled=shortlistItems.size===0;
+ $('shortlist-copy').disabled=shortlistItems.size===0;
+ for(const b of document.querySelectorAll('[data-shortlist-infohash]')){
+  const selected=shortlistItems.has(b.dataset.shortlistInfohash);
+  b.textContent=selected?'Remove from shortlist':'Add to shortlist';
+  b.setAttribute('aria-pressed',String(selected));
+ }
+}
+function shortlistAdd(hash,title){
+ if(typeof hash!=='string'||!/^[a-f0-9]{40}$/i.test(hash))return false;
+ const id=hash.toLowerCase();
+ if(shortlistItems.has(id)){shortlistItems.delete(id)}
+ else{
+  if(shortlistItems.size>=8)return false;
+  shortlistItems.set(id,{info_hash:id,title:String(title||'(untitled)').slice(0,160),
+   evidence:'CACHED_TITLE_AND_INFOHASH_UNVERIFIED'});
+ }
+ renderShortlist();return true;
+}
+
 function displayItems(id,items){
  const node=$(id);node.replaceChildren();
  if(items.length===0){node.textContent='No matches in this response.';return;}
@@ -506,6 +552,10 @@ function displayItems(id,items){
     }catch(_){notice.textContent='Copy unavailable. Select the displayed infohash to copy manually.';button.textContent='Select text';}
    });
    row.append(button,notice);disclosure.append(row);
+    const choose=document.createElement('button');choose.type='button';choose.dataset.shortlistInfohash=hash.toLowerCase();
+    choose.textContent='Add to shortlist';choose.setAttribute('aria-pressed','false');
+    choose.addEventListener('click',()=>{shortlistAdd(hash,x.title||'(untitled)')});
+    disclosure.append(choose);
     if(inspectionTarget && hash.toLowerCase()===inspectionTarget){
      const link=document.createElement('a');link.href='/inspect';
      link.textContent='Prepare file inspection (no payload request)';
@@ -574,7 +624,7 @@ async function capabilities(){
  catch(e){$('mode').textContent='Connection check failed · Planning may be available';$('mode').dataset.state='error';}
 }
 $('q').addEventListener('submit',async event=>{
- event.preventDefault();const token=++queryToken;clearQueryEvidence('Current query in progress; previous evidence cleared.');const expansions=$('terms').value.split('\n').map(s=>s.trim()).filter(Boolean).map(term=>({term,provenance:'manual-unverified'}));
+ event.preventDefault();const token=++queryToken;clearQueryEvidence('Current query in progress; previous evidence cleared.');shortlistItems.clear();shortlistQuery='';renderShortlist();const expansions=$('terms').value.split('\n').map(s=>s.trim()).filter(Boolean).map(term=>({term,provenance:'manual-unverified'}));
  const filters={languages:$('languages').value.split(',').map(x=>x.trim()).filter(Boolean),content_types:$('media').value?[$('media').value]:[],adult_metadata:$('adult').value};
  if($('minseeders').value!=='')filters.min_seeders=Number($('minseeders').value);
  if($('minleechers').value!=='')filters.min_leechers=Number($('minleechers').value);
@@ -591,6 +641,7 @@ $('q').addEventListener('submit',async event=>{
  const response=await fetch(route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  const data=await response.json();if(token!==queryToken)return;if(!response.ok)throw Error(data.error||('HTTP '+response.status));
  if(!canExecute){for(const id of ['direct','concept','overlap','external'])$(id).textContent='Not searched: planning only.';$('status').textContent='Plan generated; execution not configured.';$('status').setAttribute?.('data-ui-state','blocked');$('query-announcement').textContent='Search plan prepared. Execution is not configured. No records searched.';$('details').textContent=JSON.stringify(data,null,2);return;}
+ shortlistQuery=body.query;
  const rows=data.results||[];displayItems('direct',rows.filter(x=>x.tracks?.includes('direct')&&!x.tracks?.includes('concept')));displayItems('concept',rows.filter(x=>x.tracks?.includes('concept')&&!x.tracks?.includes('direct')));displayItems('overlap',rows.filter(x=>x.tracks?.includes('concept')&&x.tracks?.includes('direct')));
  // The primary retrieval result must not wait on a derived graph.
  const state=data.state||'unknown';const complete=state==='complete';
@@ -1097,6 +1148,16 @@ document.querySelectorAll('[data-route],.product-brand').forEach(a=>a.addEventLi
 }));
 window.addEventListener('hashchange',()=>{if(Object.hasOwn(workspaceRoutes,location.hash)||!location.hash)renderWorkspace(location.hash||'#search',true);});
 window.addEventListener('popstate',()=>{if(Object.hasOwn(workspaceRoutes,location.hash)||!location.hash)renderWorkspace(location.hash||'#search',false);});
+$('shortlist-clear').addEventListener('click',()=>{shortlistItems.clear();renderShortlist()});
+$('shortlist-copy').addEventListener('click',async()=>{
+ const data=JSON.stringify(shortlistDraft(),null,2);
+ try{
+  if(!navigator.clipboard?.writeText)throw Error('Clipboard unavailable');
+  await navigator.clipboard.writeText(data);
+  $('shortlist-status').textContent='Proposal JSON copied. No payload has been requested.';
+ }catch(_){$('shortlist-status').textContent='Copy unavailable; proposal JSON is displayed below.';}
+});
+renderShortlist();
 $('query').addEventListener('input',()=>{$('research-query').textContent=$('query').value?'Query: '+$('query').value:'No search phrase prepared.';});
 renderWorkspace(Object.hasOwn(workspaceRoutes,location.hash)?location.hash:'#search');
 // Example phrases fill the search field without silently executing a query.
