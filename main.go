@@ -189,17 +189,53 @@ func handler() http.Handler {
 	return mux
 }
 
+const maxAuthPasswordBytes = 1024
+
+// File-backed authentication is resolved once at process startup. The path and
+// credential bytes are never included in an error or emitted to diagnostics.
+func resolveAuthPassword(password, path string) (string, error) {
+	if path == "" {
+		return password, nil
+	}
+	if password != "" {
+		return "", errors.New("set only one of BCE_AUTH_PASSWORD and BCE_AUTH_PASSWORD_FILE")
+	}
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return "", errors.New("BCE_AUTH_PASSWORD_FILE must name a readable regular file")
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return "", errors.New("could not open BCE_AUTH_PASSWORD_FILE")
+	}
+	defer file.Close()
+	// Read at most 1024 bytes plus one CRLF and a sentinel byte.
+	raw, err := io.ReadAll(io.LimitReader(file, maxAuthPasswordBytes+3))
+	if err != nil {
+		return "", errors.New("could not read BCE_AUTH_PASSWORD_FILE")
+	}
+	if strings.HasSuffix(string(raw), "\r\n") {
+		raw = raw[:len(raw)-2]
+	} else if strings.HasSuffix(string(raw), "\n") {
+		raw = raw[:len(raw)-1]
+	}
+	if len(raw) == 0 || len(raw) > maxAuthPasswordBytes {
+		return "", errors.New("BCE_AUTH_PASSWORD_FILE must contain a nonempty password of at most 1024 bytes")
+	}
+	return string(raw), nil
+}
+
 func validateListenAuth(addr, user, password string) error {
 	if (user == "") != (password == "") {
-		return errors.New("BCE_AUTH_USER and BCE_AUTH_PASSWORD must be configured together")
+		return errors.New("BCE_AUTH_USER and a password must be configured together")
 	}
 	if user != "" {
-		if len(user) > 256 || strings.ContainsAny(user, ":\r\n") || len(password) < 16 || len(password) > 1024 || strings.ContainsAny(password, "\r\n") {
+		if len(user) > 256 || strings.ContainsAny(user, ":\r\n") || len(password) < 16 || len(password) > maxAuthPasswordBytes || strings.ContainsAny(password, "\r\n") {
 			return errors.New("invalid Basic Auth credentials: username must be bounded and password must contain 16-1024 bytes")
 		}
 	}
 	if !isLoopbackBind(addr) && user == "" {
-		return errors.New("non-loopback bind requires BCE_AUTH_USER and BCE_AUTH_PASSWORD")
+		return errors.New("non-loopback bind requires BCE_AUTH_USER and a password")
 	}
 	return nil
 }
@@ -237,7 +273,11 @@ func main() {
 		}
 		return
 	}
-	user, password := os.Getenv("BCE_AUTH_USER"), os.Getenv("BCE_AUTH_PASSWORD")
+	user := os.Getenv("BCE_AUTH_USER")
+	password, err := resolveAuthPassword(os.Getenv("BCE_AUTH_PASSWORD"), os.Getenv("BCE_AUTH_PASSWORD_FILE"))
+	if err != nil {
+		log.Fatal(err)
+	}
 	if err := validateListenAuth(*addr, user, password); err != nil {
 		log.Fatal(err)
 	}
