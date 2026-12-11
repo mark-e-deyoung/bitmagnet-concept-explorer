@@ -4,8 +4,8 @@ A read-only Go application for exploring metadata indexed by Bitmagnet. It provi
 
 ## Security and network behavior
 
-- Network-facing routes require Basic Auth. Set `BCE_AUTH_USER` and `BCE_AUTH_PASSWORD` together; the password must contain at least 16 bytes.
-- Basic Auth does not encrypt traffic. Keep the app unexposed or access it through a TLS-terminating reverse proxy. The TrueNAS package exposes the port only for inter-app access and does not offer direct host-port publishing.
+- Network-facing routes require Basic Auth. Set `BCE_AUTH_USER` with exactly one credential source: `BCE_AUTH_PASSWORD` or `BCE_AUTH_PASSWORD_FILE`. File mode accepts an existing readable regular file (16–1024 bytes after one optional LF/CRLF), read once at startup. The password bytes and host path are not logged. Restart after rotation. File mount is the preferred TrueNAS configuration; never commit secrets.
+- Basic Auth does not encrypt traffic. Keep the app private or use independently qualified TLS termination. The source candidate defaults to container-only exposure; explicit host-port publishing must be configured and verified separately. Rendering a chart is not evidence that real TrueNAS ingress or protected research egress is qualified.
 - The optional Bitmagnet GraphQL endpoint must use a literal private or loopback IP address or localhost. The app performs read-only queries.
 - SearXNG is an explicit opt-in; selected query terms may be forwarded by its configured engines to third parties.
 - The app runs as UID/GID 65532 with a read-only root filesystem in the TrueNAS package.
@@ -22,7 +22,7 @@ sha256sum ./graph.json
 # Mount the directory read-only at /data and restart with both settings.
 ```
 
-When updating the projection, replace the versioned file and update its digest together, then restart the app. A mismatch fails closed. The current TrueNAS package does not expose a projection file mount or these settings, so it cannot yet load an operator-provided graph from the catalog UI. No graph is bundled as policy data. A usable CPE projection must first be published and accepted by the upstream Concept Policy Engine authority.
+When updating the projection, replace the versioned file and update its digest together, then restart the app. A mismatch fails closed. The candidate TrueNAS wizard has optional, read-only source/digest mounts for this provisional projection, but native installation and accepted CPE publication remain separate gates. No graph is bundled as policy data. A usable CPE projection must first be published and accepted by the upstream Concept Policy Engine authority.
 
 ## Sweep time and admission
 
