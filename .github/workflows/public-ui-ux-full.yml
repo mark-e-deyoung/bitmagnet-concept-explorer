@@ -141,7 +141,7 @@ jobs:
         env:
           CI: "1"
         run: npx playwright test --config playwright.crossbrowser.config.mjs --project=webkit-desktop --project=webkit-mobile --workers=1
-      - name: Retain native macOS WebKit evidence and iOS Simulator screenshots
+      - name: Retain independent macOS WebKit traces and screenshots
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
