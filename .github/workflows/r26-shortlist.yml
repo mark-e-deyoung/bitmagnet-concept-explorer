@@ -1,0 +1,42 @@
+name: R26 advisory multi-result shortlist qualification
+on:
+  pull_request:
+    paths:
+      - 'web/index.html'
+      - 'rdte/r26/shortlist.test.mjs'
+      - '.github/workflows/r26-shortlist.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shortlist:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.14.0'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - name: Run bounded shortlist and existing UI contract tests
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          node --test rdte/r26/shortlist.test.mjs web/ux_contract.test.mjs 2>&1 | tee evidence/r26-shortlist.txt
+      - name: Compile real BCE Go binary without external provider traffic
+        shell: bash
+        run: |
+          set -o pipefail
+          GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOFLAGS=-mod=readonly go build -o /tmp/bce-r26 . 2>&1 | tee evidence/r26-build.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r26-shortlist
+          path: evidence/
+          retention-days: 7
