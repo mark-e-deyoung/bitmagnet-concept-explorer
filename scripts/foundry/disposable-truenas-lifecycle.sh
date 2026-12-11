@@ -235,6 +235,30 @@ docker build \
   --build-arg "RELEASE_VERSION=${RELEASE_VERSION}" \
   -f "${REPO_ROOT}/Containerfile" -t "${CONTAINER_IMAGE}" "${REPO_ROOT}"
 
+# Negative build admissions are deliberately source-only and disposable.
+# Require the exact *identity rejection*, not an unrelated builder/network failure.
+if docker build --target build \
+    --build-arg "SOURCE_REVISION=not-a-source-commit" \
+    --build-arg "RELEASE_VERSION=${RELEASE_VERSION}" \
+    -f "${REPO_ROOT}/Containerfile" "${REPO_ROOT}" >"${WORK_DIR}/invalid-revision.log" 2>&1; then
+  echo "::error::Builder accepted an invalid source revision" >&2
+  exit 1
+fi
+if ! grep -q 'SOURCE_REVISION must be a lowercase 40-hex source commit' "${WORK_DIR}/invalid-revision.log"; then
+  echo "::error::Invalid revision did not fail at the intended admission guard" >&2
+  exit 1
+fi
+if docker build --target build \
+    --build-arg "SOURCE_REVISION=${SOURCE_REVISION}" \
+    -f "${REPO_ROOT}/Containerfile" "${REPO_ROOT}" >"${WORK_DIR}/missing-version.log" 2>&1; then
+  echo "::error::Builder accepted an omitted release version" >&2
+  exit 1
+fi
+if ! grep -q 'RELEASE_VERSION must be an explicit semantic version' "${WORK_DIR}/missing-version.log"; then
+  echo "::error::Missing version did not fail at the intended admission guard" >&2
+  exit 1
+fi
+
 echo "Verifying local OCI container image metadata..."
 IMAGE_USER="$(docker image inspect "${CONTAINER_IMAGE}" --format '{{.Config.User}}')"
 IMAGE_EXPOSE="$(docker image inspect "${CONTAINER_IMAGE}" --format '{{range $p, $v := .Config.ExposedPorts}}{{$p}} {{end}}')"
