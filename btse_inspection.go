@@ -21,15 +21,27 @@ var inspectionPage embed.FS
 
 const inspectionPieceCap = 65536
 
+// The standalone variant remains available to synthetic tests, which do not
+// start the process through main(). Production passes one pre-resolved secret.
 func registerBTSEInspection(mux *http.ServeMux) bool {
 	if os.Getenv("BCE_BTSE_INSPECTION") != "1" {
 		return false
 	}
 	user := os.Getenv("BCE_AUTH_USER")
-	password, passwordErr := resolveAuthPassword(os.Getenv("BCE_AUTH_PASSWORD"), os.Getenv("BCE_AUTH_PASSWORD_FILE"))
+	password, err := resolveAuthPassword(os.Getenv("BCE_AUTH_PASSWORD"), os.Getenv("BCE_AUTH_PASSWORD_FILE"))
+	if err != nil {
+		return false
+	}
+	return registerBTSEInspectionWithCredentials(mux, user, password)
+}
+
+func registerBTSEInspectionWithCredentials(mux *http.ServeMux, user, password string) bool {
+	if os.Getenv("BCE_BTSE_INSPECTION") != "1" {
+		return false
+	}
 	target := os.Getenv("BCE_BTSE_PREVIEW_TARGET")
 	epoch, err := strconv.ParseInt(os.Getenv("BCE_BTSE_PREVIEW_EPOCH"), 10, 64)
-	if passwordErr != nil || user == "" || validateListenAuth("127.0.0.1:3086", user, password) != nil || !btseHex(target, 20) || err != nil || epoch <= 0 {
+	if user == "" || validateListenAuth("127.0.0.1:3086", user, password) != nil || !btseHex(target, 20) || err != nil || epoch <= 0 {
 		return false
 	}
 	client, err := newBTSEPreviewClient(os.Getenv("BCE_BTSE_PREVIEW_URL"), os.Getenv("BCE_BTSE_PREVIEW_TOKEN"))
