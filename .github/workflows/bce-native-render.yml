@@ -170,3 +170,43 @@ jobs:
             exit 1
           fi
           echo "EXPECTED_NEGATIVE: missing graph digest was refused by native source renderer"
+
+      - name: Qualify mutually exclusive password-file admission in pinned iX renderer
+        working-directory: truenas-apps
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          for fixture in auth-file-missing-values.yaml auth-file-dual-values.yaml; do
+            if /tmp/bce-render-venv/bin/python .github/scripts/ci.py \
+              --app bitmagnet-concept-explorer --train community \
+              --test-file "$fixture" --render-only=True --skip-metadata \
+              >"$RUNNER_TEMP/bce-invalid-password-source.log" 2>&1; then
+              echo "::error::Invalid password-source fixture rendered successfully" >&2
+              exit 1
+            fi
+            grep -q "Configure exactly one Explorer login password source" "$RUNNER_TEMP/bce-invalid-password-source.log"
+          done
+          /tmp/bce-render-venv/bin/python .github/scripts/ci.py \
+            --app bitmagnet-concept-explorer --train community \
+            --test-file auth-file-only-values.yaml --render-only=True --skip-metadata
+          /tmp/bce-render-venv/bin/python - <<'PY'
+          import pathlib,yaml
+          path=pathlib.Path("ix-dev/community/bitmagnet-concept-explorer/templates/rendered/docker-compose.yaml")
+          obj=yaml.safe_load(path.read_text())
+          svc=obj["services"]["bitmagnet-concept-explorer"]
+          env=svc.get("environment",{})
+          if isinstance(env,list):
+              env=dict(item.split("=",1) for item in env)
+          assert "BCE_AUTH_PASSWORD" not in env, "plaintext password env was exposed"
+          assert env.get("BCE_AUTH_PASSWORD_FILE")=="/run/secrets/bce-auth-password"
+          matches=[v for v in svc.get("volumes",[]) if v.get("target")=="/run/secrets/bce-auth-password"]
+          assert len(matches)==1
+          v=matches[0]
+          assert v["source"]=="/mnt/fixture/bce-auth.password"
+          assert v["type"]=="bind" and v["read_only"] is True
+          assert v.get("bind",{}).get("create_host_path") is False
+          assert svc.get("read_only") is True
+          assert str(svc["user"]) in ("65532","65532:65532")
+          assert not svc.get("ports"), "file mount must not change default exposed-only network"
+          print("FILE_BACKED_AUTH_SOURCE_RENDER_PASS; native TrueNAS and physical credential file NOT observed")
+          PY

@@ -1,0 +1,20 @@
+# PUBLIC SYNTHETIC ONLY; no host file is created by source rendering.
+explorer:
+  auth_user: fixture-user
+  auth_password: fixture-password-not-for-deployment
+  auth_password_file: /mnt/fixture/bce-auth.password
+
+bitmagnet:
+  graphql_url: ""
+
+network:
+  web_port:
+    bind_mode: exposed
+    port_number: 3086
+    host_ips:
+      - 127.0.0.1
+
+resources:
+  limits:
+    cpus: 2
+    memory: 1024
