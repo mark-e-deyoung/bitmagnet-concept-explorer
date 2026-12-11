@@ -13,7 +13,6 @@ jobs:
         with:
           persist-credentials: false
       - run: |
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           npm ci --ignore-scripts --no-audit --no-fund
           npx playwright install --with-deps chromium
           node web/ux_contract.test.mjs
