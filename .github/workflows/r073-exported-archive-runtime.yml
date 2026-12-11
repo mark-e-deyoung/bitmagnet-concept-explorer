@@ -1,0 +1,117 @@
+name: R073 exact exported CQP archive to rendered runtime witness
+on:
+  push:
+    branches: [qualification/bce-r073-exported-archive-runtime-20261211]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  archive-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Checkout the exact public artifact source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: cd43ba980721829578eda29e414f7a96618d21e4
+      - name: Verify and consume the immutable successful public artifact without rebuilding
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = cd43ba980721829578eda29e414f7a96618d21e4
+          test "$GITHUB_REPOSITORY" = mark-e-deyoung/bitmagnet-concept-explorer
+          out="$RUNNER_TEMP/r073-archive-runtime"
+          mkdir -p "$out"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48747679898" > "$out/run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16501779123" > "$out/artifact.json"
+          python3 - "$out" <<'PY'
+          import json, pathlib, sys
+          p=pathlib.Path(sys.argv[1])
+          run=json.loads((p/"run.json").read_text())
+          art=json.loads((p/"artifact.json").read_text())
+          assert run["id"]==48747679898
+          assert run["head_sha"]=="cd43ba980721829578eda29e414f7a96618d21e4"
+          assert run["status"]=="completed" and run["conclusion"]=="success"
+          assert art["id"]==16501779123 and not art["expired"]
+          assert art["name"]=="cqp-local-bce-oci-48747679898"
+          assert art["workflow_run"]["id"]==run["id"]
+          assert art["size_in_bytes"] <= 32*1024*1024
+          PY
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16501779123/zip" > "$out/artifact.zip"
+          printf '%s  %s\n' '9d2e7374aeff10792215f129b816015c6134453ae4ff98817feaa625d1c88b49' "$out/artifact.zip" | sha256sum -c -
+          python3 - "$out" <<'PY'
+          import hashlib, json, pathlib, subprocess, sys, zipfile
+          p=pathlib.Path(sys.argv[1])
+          names=("bce-cqp-candidate-image.tar","SHA256SUMS","candidate-manifest.json")
+          with zipfile.ZipFile(p/"artifact.zip") as z:
+              for name in names:
+                  entries=[i for i in z.infolist() if i.filename==name]
+                  assert len(entries)==1, "unexpected artifact layout: "+name
+                  assert entries[0].file_size <= (128*1024*1024 if name.endswith(".tar") else 65536)
+                  # Read only exact named members, never extract arbitrary paths.
+                  (p/name).write_bytes(z.read(entries[0]))
+          m=json.loads((p/"candidate-manifest.json").read_text())
+          assert m["schema"]=="cqp-oci-candidate-v1"
+          assert m["source_sha"]=="cd43ba980721829578eda29e414f7a96618d21e4"
+          assert m["source_tree"]==subprocess.check_output(["git","rev-parse","HEAD^{tree}"],text=True).strip()
+          assert m["containerfile_blob"]==subprocess.check_output(["git","hash-object","Containerfile"],text=True).strip()
+          assert m["version"]==pathlib.Path("VERSION").read_text().strip()
+          assert m["image_name"]=="cqp-local-bce:src-cd43ba980721"
+          assert m["image_config_id"]=="sha256:2733250041752c4998994c232f0663962ae4d87b9a39febfdf166f63954f75d4"
+          assert m["registry_digest"] is None and m["release_admitted"] is False
+          assert m["archive_reload_identity"]=="PASS" and m["health"]=="healthy"
+          tar=p/"bce-cqp-candidate-image.tar"
+          with tar.open("rb") as f: digest=hashlib.file_digest(f,"sha256").hexdigest()
+          assert digest=="a4ba3cb249ef7a700b3e8d52ce0c3f9db09d5b0df9ef284c1f52c8d20612326d"
+          assert digest==m["archive_sha256"]==(p/"SHA256SUMS").read_text().split()[0]
+          assert tar.stat().st_size==m["archive_bytes"]
+          receipt={"schema":"bce-archive-runtime-witness/v1","source_sha":m["source_sha"],"version":m["version"],"workflow_run_id":48747679898,"artifact_id":16501779123,"archive_sha256":digest,"image_config_id":m["image_config_id"],"registry_digest":None,"release_admitted":False,"native_truenas_qualified":False}
+          (p/"receipt.json").write_text(json.dumps(receipt,sort_keys=True,indent=2)+"\n")
+          PY
+          docker image load -i "$out/bce-cqp-candidate-image.tar"
+          image='cqp-local-bce:src-cd43ba980721'
+          expected='sha256:2733250041752c4998994c232f0663962ae4d87b9a39febfdf166f63954f75d4'
+          test "$(docker image inspect "$image" --format '{{.Id}}')" = "$expected"
+          alias="ghcr.io/mark-e-deyoung/bitmagnet-concept-explorer:$(tr -d '\r\n' <VERSION)"
+          docker image tag "$image" "$alias"
+          test "$(docker image inspect "$alias" --format '{{.Id}}')" = "$expected"
+          rm -f "$out/artifact.zip" "$out/bce-cqp-candidate-image.tar"
+          echo "R073_EXACT_EXPORTED_ARCHIVE_LOADED_AND_LOCALLY_BOUND_PASS"
+      - name: Checkout pinned upstream TrueNAS catalog renderer
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: truenas/apps
+          ref: 77058ecb5b28199f35150912cacb13283a6fb244
+          path: truenas-apps
+          persist-credentials: false
+      - name: Realize and restart the exact archived image using the qualified generated-only catalog fixture
+        shell: bash
+        env:
+          BCE_AUTH_IMAGE_PREBUILT: "1"
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          set -Eeuo pipefail
+          bash -n scripts/foundry/graph-mount-runtime-smoke.sh
+          bash scripts/foundry/graph-mount-runtime-smoke.sh | tee "$RUNNER_TEMP/r073-archive-runtime/runtime.log"
+          grep -q '^RENDERED_CONTAINER_EXACT_LOCAL_IMAGE_BIND_PASS' "$RUNNER_TEMP/r073-archive-runtime/runtime.log"
+          grep -q '^RESTART_EXACT_LOCAL_IMAGE_AND_RETAINED_GRAPH_AUTH_PASS' "$RUNNER_TEMP/r073-archive-runtime/runtime.log"
+          python3 - "$RUNNER_TEMP/r073-archive-runtime/receipt.json" <<'PY'
+          import json,pathlib,sys
+          p=pathlib.Path(sys.argv[1])
+          m=json.loads(p.read_text())
+          m.update(rendered_runtime="PASS",restart_retained_generated_graph_auth="PASS",chart_mapping="HELD_REGISTRY_UNPUBLISHED")
+          p.write_text(json.dumps(m,sort_keys=True,indent=2)+"\n")
+          print("R073_EXACT_ARCHIVE_TO_RENDERED_RUNTIME_PASS; native TrueNAS and release HELD")
+          PY
+      - name: Retain minimized witness only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r073-archive-runtime-witness
+          path: ${{ runner.temp }}/r073-archive-runtime/receipt.json
+          if-no-files-found: warn
+          retention-days: 7
