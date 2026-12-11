@@ -6,8 +6,19 @@ frozen=json.load(open(sys.argv[1],encoding="utf-8"))
 fdocs=[(x["id"],x["body"]) for x in frozen]
 fqueries=[("",term,[f"{lang}-{i:03d}" for i in range(200)] if lang else []) for term,lang in [
 ("public domain","en"),("gemeinfrei","de"),("สาธารณสมบัติ","th"),("著作権","ja"),("公共领域","zh"),("impossible sentinel","")]]
+INDEX_SCHEMA = (
+    "CREATE TABLE docs(rowid INTEGER PRIMARY KEY,id TEXT UNIQUE NOT NULL,raw TEXT NOT NULL,normalized TEXT NOT NULL)",
+    "CREATE VIRTUAL TABLE lex USING fts5(body, tokenize='trigram case_sensitive 1')",
+)
+
 def create(db):
-    db.executescript("CREATE TABLE docs(rowid INTEGER PRIMARY KEY,id TEXT UNIQUE NOT NULL,raw TEXT NOT NULL,normalized TEXT NOT NULL); CREATE VIRTUAL TABLE lex USING fts5(body, tokenize='trigram case_sensitive 1');")
+    db.executescript("; ".join(INDEX_SCHEMA) + ";")
+
+def create_in_transaction(db):
+    if not db.in_transaction:
+        raise ValueError("initialization_transaction_required")
+    for statement in INDEX_SCHEMA:
+        db.execute(statement)
 def put(db,i,t):
     cur=db.execute("INSERT INTO docs(id,raw,normalized) VALUES(?,?,?)",(i,t,nfc(t)))
     db.execute("INSERT INTO lex(rowid,body) VALUES(?,?)",(cur.lastrowid,nfc(t)))
