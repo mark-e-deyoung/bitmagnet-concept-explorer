@@ -8,6 +8,8 @@ APP="$APPS/ix-dev/community/bitmagnet-concept-explorer"
 PIN="77058ecb5b28199f35150912cacb13283a6fb244"
 RELEASE_VERSION="$(tr -d '\r\n' < "$ROOT/VERSION")"
 IMAGE="ghcr.io/mark-e-deyoung/bitmagnet-concept-explorer:${RELEASE_VERSION}"
+CATALOG_SOURCE_IMAGE="ghcr.io/mark-e-deyoung/bitmagnet-concept-explorer:0.0.1"
+SOURCE_REVISION="$(git -C "$ROOT" rev-parse --verify HEAD)"
 WORK="$(mktemp -d "$RUNNER_TEMP/bce-graph-mount-XXXXXX")"
 TOKEN="$(basename "$WORK" | tr "[:upper:]" "[:lower:]" | tr -cd "[:alnum:]")"
 PROJECT="bce-graph-mount-$TOKEN"
@@ -80,6 +82,21 @@ for fixture in runtime-no-auth-values.yaml runtime-dual-auth-values.yaml; do
 done
 render runtime-graph-values.yaml
 cp "$APP/templates/rendered/docker-compose.yaml" "$COMPOSE"
+# Bind the explicitly built disposable candidate to the historical chart's
+# exact image slot. This does NOT modify the original iX catalog source or
+# manufacture a registry RepoDigest; Foundry approval is still required.
+export IMAGE CATALOG_SOURCE_IMAGE
+"$WORK/venv/bin/python" - <<'PY'
+import os,yaml
+from pathlib import Path
+path=Path(os.environ["WORK"],"rendered.yaml")
+obj=yaml.safe_load(path.read_text(encoding="utf-8"))
+svc=obj["services"]["bitmagnet-concept-explorer"]
+assert svc["image"]==os.environ["CATALOG_SOURCE_IMAGE"],"source chart image changed"
+svc["image"]=os.environ["IMAGE"]
+path.write_text(yaml.safe_dump(obj,sort_keys=False),encoding="utf-8")
+print("DISPOSABLE_IMAGE_BIND_ONLY; no catalog release or registry mutation")
+PY
 "$WORK/venv/bin/python" - <<'PY'
 import os
 from pathlib import Path
@@ -105,8 +122,17 @@ ports = svc.get("ports", [])
 assert ports and all((p.get("host_ip") if isinstance(p, dict) else str(p).split(":")[0]) == "127.0.0.1" for p in ports)
 print("RENDERED_GRAPH_MOUNT_PASS")
 PY
-# A missing pinned builder must fail; do not switch to a floating image.
-python3 "$ROOT/scripts/release/build_image.py" --image "$IMAGE" --evidence "$WORK/artifact-identity.json"
+# The preceding workflow step built and verified this exact source while the
+# checkout was still clean, before the pinned upstream tree was materialized.
+# Fail rather than rebuilding from a dirty tree or a floating builder.
+if [[ "${BCE_AUTH_IMAGE_PREBUILT:-}" != "1" ]]; then
+  echo "Source-pinned candidate image was not qualified before vendor checkout" >&2
+  exit 1
+fi
+test "$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$SOURCE_REVISION"
+test "$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.version"}}')" = "$RELEASE_VERSION"
+test "$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.source"}}')" = "https://github.com/mark-e-deyoung/bitmagnet-concept-explorer"
+test "$(docker image inspect "$IMAGE" --format '{{.Config.User}}')" = "65532:65532"
 docker compose -p "$PROJECT" -f "$COMPOSE" config >/dev/null
 docker compose -p "$PROJECT" -f "$COMPOSE" up -d --pull never
 CID="$(docker compose -p "$PROJECT" -f "$COMPOSE" ps -q bitmagnet-concept-explorer)"
