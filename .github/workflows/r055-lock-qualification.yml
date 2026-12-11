@@ -1,0 +1,75 @@
+name: R055 reviewed npm lock cross-platform qualification
+on:
+  push:
+    branches: [release/r055-reviewed-npm-lock-20261211]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  locked-browser:
+    name: R055 immutable npm closure ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify native toolchain and exact repository lock identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/r055
+          git rev-parse HEAD | tee build/r055/source.txt
+          node --version | tee build/r055/node.txt
+          npm --version | tee build/r055/npm.txt
+          node -e 'if (+process.versions.node.split(".")[0] < 22) process.exit(1)'
+          echo '5e7d70a5b8ac599ba529293ad8f460e82e64f4da800623feccd0353650cff6dd  package-lock.json' | shasum -a 256 -c -
+      - name: Install only reviewed exact npm lock without running package scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          git diff --exit-code -- package.json package-lock.json
+          npm ls --depth=0
+      - name: Qualify JS state, UX and invariant inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          node web/query_state.test.mjs
+          node web/ux_contract.test.mjs
+          npm run ux:manifest-check
+      - name: Install browser engines
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ matrix.os }}" = "ubuntu-24.04" ]; then
+            npx playwright install --with-deps chromium firefox webkit
+          else
+            npx playwright install --with-deps webkit
+          fi
+      - name: Exercise actual rendered cross-engine browser journey
+        shell: bash
+        env:
+          CI: "1"
+        run: |
+          set -euo pipefail
+          if [ "${{ matrix.os }}" = "ubuntu-24.04" ]; then
+            npm run ux:crossbrowser
+          else
+            npx playwright test --config playwright.crossbrowser.config.mjs --project=webkit-desktop --project=webkit-mobile
+          fi
+          git diff --exit-code -- package.json package-lock.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r055-locked-browser-${{ matrix.os }}
+          path: |
+            build/r055/
+            build/playwright-crossbrowser-results/
+            build/playwright-crossbrowser-report/
+          if-no-files-found: ignore
+          retention-days: 7
