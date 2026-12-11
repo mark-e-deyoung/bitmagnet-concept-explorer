@@ -29,8 +29,28 @@ mkdir -p "$TMP/src"
 git archive --format=tar "$SOURCE" | tar -xf - -C "$TMP/src"
 test "$(git hash-object "$TMP/src/Containerfile")" = "$CONTAINERFILE_BLOB"
 echo "CQP_OCI_SOURCE=$SOURCE TREE=$TREE CONTAINERFILE_BLOB=$CONTAINERFILE_BLOB"
-docker build --file "$TMP/src/Containerfile" --build-arg RELEASE_VERSION="$VERSION" --build-arg SOURCE_REVISION="$SOURCE" -t "$IMAGE" "$TMP/src"
+# Reuse release admission for the exact clean source and digest-pinned builder.
+# Acquire the immutable dependency before disabling build-stage networking.
+python3 scripts/release/build_image.py --metadata-only --evidence "$TMP/source-preflight.json"
+BUILDER="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["builder"])' "$TMP/source-preflight.json")"
+docker pull "$BUILDER"
+docker build --network none --pull=false --file "$TMP/src/Containerfile" --build-arg "GO_BUILDER_IMAGE=$BUILDER" --build-arg RELEASE_VERSION="$VERSION" --build-arg SOURCE_REVISION="$SOURCE" -t "$IMAGE" "$TMP/src"
+docker image inspect "$IMAGE" >"$TMP/image-before.json"
+# Exercise the exact archive that will be handed off, not a second local build.
+docker save -o "$OUT/bce-cqp-candidate-image.tar" "$IMAGE"
+sha256sum "$OUT/bce-cqp-candidate-image.tar" >"$OUT/SHA256SUMS"
+docker image rm "$IMAGE"
+docker image load -i "$OUT/bce-cqp-candidate-image.tar"
 docker image inspect "$IMAGE" >"$OUT/image-inspect.json"
+python3 - "$TMP/image-before.json" "$OUT/image-inspect.json" <<'PY'
+import json, sys
+from pathlib import Path
+before, after = (json.loads(Path(p).read_text())[0] for p in sys.argv[1:])
+for key in ("Id", "Config", "Os", "Architecture"):
+    assert before[key] == after[key], "archive reload identity mismatch: " + key
+assert not after.get("RepoDigests"), "local archive is not registry publication evidence"
+print("CQP_OCI_ARCHIVE_RELOAD_IDENTITY_PASS", after["Id"])
+PY
 USER="$(docker image inspect "$IMAGE" --format '{{.Config.User}}')"
 ENTRY="$(docker image inspect "$IMAGE" --format '{{json .Config.Entrypoint}}')"
 LABEL="$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
@@ -57,12 +77,10 @@ if [ "$healthy" != 1 ]; then
   echo 'Candidate no-network Docker healthcheck failed' >&2
   exit 1
 fi
-printf 'PASS: actual source-built BCE OCI with zero network and read-only rootfs\n'
-
-docker save -o "$OUT/bce-cqp-candidate-image.tar" "$IMAGE"
-sha256sum "$OUT/bce-cqp-candidate-image.tar" >"$OUT/SHA256SUMS"
+test "$(docker inspect cqp-candidate-healthcheck --format '{{.Image}}')" = "$ID"
+printf 'PASS: reloaded exact source-built BCE OCI with zero network and read-only rootfs\n'
 SOURCE_SHA="$SOURCE" SOURCE_TREE="$TREE" RELEASE_VERSION="$VERSION" SOURCE_CONTAINERFILE="$CONTAINERFILE_BLOB" \
-IMAGE_NAME="$IMAGE" IMAGE_ID="$ID" IMAGE_USER="$USER" IMAGE_ENTRY="$ENTRY" \
+IMAGE_NAME="$IMAGE" IMAGE_ID="$ID" IMAGE_USER="$USER" IMAGE_ENTRY="$ENTRY" BUILD_IMAGE_PIN="$BUILDER" \
 python3 - "$OUT" <<'PY'
 import hashlib, json, os, pathlib, sys
 out=pathlib.Path(sys.argv[1]); tar=out/'bce-cqp-candidate-image.tar'
@@ -78,6 +96,10 @@ manifest={
  'user':os.environ['IMAGE_USER'],
  'entrypoint':json.loads(os.environ['IMAGE_ENTRY']),
  'network':'none',
+ 'build_network':'none',
+ 'builder':os.environ['BUILD_IMAGE_PIN'],
+ 'archive_reload_identity':'PASS',
+ 'registry_digest':None,
  'read_only_rootfs':True,
  'no_live_provider_requests':True,
  'health':'healthy',
