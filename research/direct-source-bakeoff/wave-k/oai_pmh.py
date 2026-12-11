@@ -203,22 +203,26 @@ def init(db):
     create(db)
     db.executescript("CREATE TABLE versions(id TEXT PRIMARY KEY,stamp TEXT NOT NULL,deleted INTEGER NOT NULL,value TEXT); CREATE TABLE watermark(singleton INTEGER PRIMARY KEY CHECK(singleton=1),until_day TEXT NOT NULL); INSERT INTO watermark VALUES(1,'2026-01-01');")
     db.commit()
+def apply_staged(db,staged,end):
+    """Reuse the Wave K index/version mutation in an existing transaction."""
+    must(db.in_transaction,"publication_transaction_required")
+    for key,(stamp,value) in staged.items():
+        previous=db.execute("SELECT stamp,deleted,value FROM versions WHERE id=?",(key,)).fetchone()
+        deletion=int(value is None)
+        if previous:
+            if stamp<previous[0]: continue
+            if stamp==previous[0]:
+                must(previous==(stamp,deletion,value),"same_day_conflict")
+                continue
+        if db.execute("SELECT 1 FROM docs WHERE id=?",(key,)).fetchone(): drop(db,key)
+        if value is not None: put(db,key,value)
+        db.execute("INSERT INTO versions VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET stamp=excluded.stamp,deleted=excluded.deleted,value=excluded.value",(key,stamp,deletion,value))
+    old=db.execute("SELECT until_day FROM watermark WHERE singleton=1").fetchone()[0]
+    db.execute("UPDATE watermark SET until_day=? WHERE singleton=1",(max(old,end),))
 def publish(db,staged,end):
     db.execute("BEGIN IMMEDIATE")
     try:
-        for key,(stamp,value) in staged.items():
-            previous=db.execute("SELECT stamp,deleted,value FROM versions WHERE id=?",(key,)).fetchone()
-            deletion=int(value is None)
-            if previous:
-                if stamp<previous[0]: continue
-                if stamp==previous[0]:
-                    must(previous==(stamp,deletion,value),"same_day_conflict")
-                    continue
-            if db.execute("SELECT 1 FROM docs WHERE id=?",(key,)).fetchone(): drop(db,key)
-            if value is not None: put(db,key,value)
-            db.execute("INSERT INTO versions VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET stamp=excluded.stamp,deleted=excluded.deleted,value=excluded.value",(key,stamp,deletion,value))
-        old=db.execute("SELECT until_day FROM watermark WHERE singleton=1").fetchone()[0]
-        db.execute("UPDATE watermark SET until_day=? WHERE singleton=1",(max(old,end),))
+        apply_staged(db,staged,end)
         db.commit()
     except BaseException:
         db.rollback()
