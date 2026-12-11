@@ -39,7 +39,7 @@ jobs:
           go build -o bin/bce-cli ./cmd/bce
           gofmt -l btse_inspection.go main.go cmd/bce/main.go | tee evidence/format.txt
       - name: Install existing browser dependencies
-        run: npm install --ignore-scripts --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Exercise actual BCE with generated reference services
         shell: bash
         run: |
