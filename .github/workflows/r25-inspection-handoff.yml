@@ -1,0 +1,41 @@
+name: R25 read-only BCE result-to-inspection handoff
+on:
+  pull_request:
+    paths:
+      - 'web/index.html'
+      - 'main.go'
+      - 'rdte/r25/handoff.test.mjs'
+      - '.github/workflows/r25-inspection-handoff.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  handoff:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.14.0'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - name: Node DOM seam and existing UI contract tests
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          node --test rdte/r25/handoff.test.mjs web/ux_contract.test.mjs 2>&1 | tee evidence/r25-handoff.txt
+      - name: Compile actual BCE Go application without external source traffic
+        run: |
+          set -o pipefail
+          GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOFLAGS=-mod=readonly go build -o /tmp/bce-r25-test . 2>&1 | tee evidence/r25-build.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r25-bce-handoff
+          path: evidence/
+          retention-days: 7
