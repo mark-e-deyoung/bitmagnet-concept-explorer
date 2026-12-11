@@ -1,0 +1,17 @@
+# GENERATED PUBLIC FIXTURE ONLY. No deployable secrets or provider settings.
+use_default_settings:
+  engines:
+    keep_only: []
+general:
+  debug: false
+  instance_name: BCE IOC engine-off SearXNG fixture
+server:
+  secret_key: "PUBLIC-RDTE-ONLY-NOT-A-DEPLOYABLE-SECRET-20261211"
+  bind_address: "0.0.0.0"
+  port: 8080
+  limiter: false
+  public_instance: false
+  image_proxy: false
+search:
+  formats: [html, json]
+engines: []

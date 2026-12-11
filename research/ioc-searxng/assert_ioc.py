@@ -77,7 +77,7 @@ def assert_no_public_route():
 
 def main():
     mode = os.environ.get("IOC_TEST_MODE", "normal")
-    must(mode in ("normal", "json-disabled"), "unknown fixture test mode")
+    must(mode in ("normal", "json-disabled", "engines-off"), "unknown fixture test mode")
     wait_ready()
     assert_no_public_route()
     initial = request(STATS)[1]
@@ -90,7 +90,8 @@ def main():
 
     caps_code, caps = request(BCE + "/api/v1/capabilities", authenticated=True)
     must(caps_code == 200 and caps.get("mutation") is False
-         and caps.get("cpe_write") is False and caps.get("searxng_configured") is True,
+         and caps.get("cpe_write") is False
+         and caps.get("searxng_configured") is (mode != "engines-off"),
          "unexpected BCE capabilities/authority")
     code, local = call_bce("ioc-en", False)
     must(code == 200 and local.get("state") == "complete", "local read-only query failed")
@@ -124,7 +125,7 @@ def main():
              "unavailable JSON engine promoted external results")
         must(request(STATS)[1]["engine"] == 0,
              "JSON-disabled SearXNG unexpectedly contacted native mock provider")
-        print("IOC_SEARXNG_JSON_DISABLED_FAIL_CLOSED_PASS")
+        print("IOC_EXTERNAL_UNAVAILABLE_VISIBLE_PARTIAL_ZERO_ENGINE_PASS")
 
     code, refusal = call_bce("fixture-upstream-error", False)
     must(code == 200 and refusal.get("state") == "failed"
@@ -132,6 +133,23 @@ def main():
          and len(refusal.get("results", [])) == 0,
          "backend HTTP503 was misrepresented as a genuine empty search")
     print("IOC_LOCAL_SOURCE_503_NOT_EMPTY_PASS")
+
+    if mode == "engines-off":
+        # In the IOC hold, no external engine may execute; BCE is deliberately
+        # not configured to relay external requests. Confirm the native app
+        # is independently inert, not merely hidden by the BCE toggle.
+        cfg_code, cfg = request(SEARX + "/config")
+        must(cfg_code == 200 and isinstance(cfg.get("engines"), list)
+             and not cfg["engines"], "native effective engine inventory is not empty")
+        for fmt in ("html", "json"):
+            status, value = request(SEARX + "/search?q=ioc-engine-off&format=" + fmt)
+            must(status in (200, 400, 403), "native engine-off response unhealthy")
+            if fmt == "json" and status == 200:
+                must(not value.get("results"), "engine-off native search returned hits")
+            must(request(STATS)[1]["engine"] == 0,
+                 "engine-off state caused a generated provider request")
+        print("IOC_NATIVE_EFFECTIVE_ENGINE_OFF_ZERO_PROVIDER_EFFECT_PASS")
+        return
 
     # A direct client of native SearXNG bypasses BCE's include_web toggle.
     # This is intentional red-team evidence, *not* an authorization to access
