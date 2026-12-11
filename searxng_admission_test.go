@@ -10,6 +10,22 @@ import (
 	"time"
 )
 
+// Isolate test-only rolling-hour state from fixtures whose ephemeral HTTP port
+// may be reused across unrelated sequential tests in the same process.
+// This does not reset or weaken the production admission controller.
+func isolateSearXNGFixture(t *testing.T, endpoint string) {
+	t.Helper()
+	clear := func() {
+		searXNGPace.Lock()
+		delete(searXNGPace.Next, endpoint)
+		delete(searXNGPace.BlockedUntil, endpoint)
+		delete(searXNGPace.Recent, endpoint)
+		searXNGPace.Unlock()
+	}
+	clear()
+	t.Cleanup(clear)
+}
+
 func searXNGReservationCount(endpoint string) int {
 	searXNGPace.Lock()
 	defer searXNGPace.Unlock()
@@ -24,6 +40,7 @@ func TestSearXNGInvalidInputsDoNotReserveQuotaOrMakeRequests(t *testing.T) {
 	}))
 	defer server.Close()
 	endpoint := server.URL + "/search"
+	isolateSearXNGFixture(t, endpoint)
 	t.Setenv("BCE_SEARXNG_URL", endpoint)
 
 	cases := []struct {
@@ -61,6 +78,7 @@ func TestSearXNGCanceledCallsDoNotReserveQuotaOrMakeRequests(t *testing.T) {
 	}))
 	defer server.Close()
 	endpoint := server.URL + "/search"
+	isolateSearXNGFixture(t, endpoint)
 	t.Setenv("BCE_SEARXNG_URL", endpoint)
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -84,6 +102,7 @@ func TestSearXNGCanceledWhilePacingDoesNotReserveQuotaOrMakeRequest(t *testing.T
 	}))
 	defer server.Close()
 	endpoint := server.URL + "/search"
+	isolateSearXNGFixture(t, endpoint)
 	t.Setenv("BCE_SEARXNG_URL", endpoint)
 	if _, err := searchSearXNGScoped(context.Background(), "fictional", "en"); err != nil {
 		t.Fatalf("first request failed: %v", err)
