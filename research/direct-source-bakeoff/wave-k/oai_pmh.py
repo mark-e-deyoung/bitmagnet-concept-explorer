@@ -199,10 +199,21 @@ def stage(base,start,end):
         except Expired:
             if attempt: raise
     raise AssertionError("bounded restart")
+VERSION_SCHEMA = (
+    "CREATE TABLE versions(id TEXT PRIMARY KEY,stamp TEXT NOT NULL,deleted INTEGER NOT NULL,value TEXT)",
+    "CREATE TABLE watermark(singleton INTEGER PRIMARY KEY CHECK(singleton=1),until_day TEXT NOT NULL)",
+)
 def init(db):
     create(db)
-    db.executescript("CREATE TABLE versions(id TEXT PRIMARY KEY,stamp TEXT NOT NULL,deleted INTEGER NOT NULL,value TEXT); CREATE TABLE watermark(singleton INTEGER PRIMARY KEY CHECK(singleton=1),until_day TEXT NOT NULL); INSERT INTO watermark VALUES(1,'2026-01-01');")
+    db.executescript("; ".join(VERSION_SCHEMA) + "; INSERT INTO watermark VALUES(1,'2026-01-01');")
     db.commit()
+def init_in_transaction(db,origin):
+    """Reuse the existing index and version schemas without implicit commits."""
+    must(db.in_transaction,"initialization_transaction_required")
+    J["donor"]["create_in_transaction"](db)
+    for statement in VERSION_SCHEMA:
+        db.execute(statement)
+    db.execute("INSERT INTO watermark VALUES(1,?)",(origin,))
 def apply_staged(db,staged,end):
     """Reuse the Wave K index/version mutation in an existing transaction."""
     must(db.in_transaction,"publication_transaction_required")

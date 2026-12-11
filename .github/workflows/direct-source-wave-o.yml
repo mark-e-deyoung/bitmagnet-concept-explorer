@@ -1,0 +1,75 @@
+name: Direct source Wave O initialization and conflict recovery
+on:
+  push:
+    branches: [qualification/direct-source-wave-o-recovery-20261211]
+    paths:
+      - 'research/direct-source-bakeoff/wave-*/**'
+      - '.github/workflows/direct-source-wave-o.yml'
+permissions:
+  contents: read
+jobs:
+  qualify:
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [bootstrap, overlap, acquisition, regression]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: audit
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: 3b1c6ab123a2f9782d4e4f2714c0027f7c14fdcc
+          path: predecessor
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: 98e4980fc27f977cab22bf5f3002fd8748986148
+          path: donor
+      - name: Exact owned generated window qualification
+        shell: bash
+        env:
+          LANE: ${{ matrix.lane }}
+          PYTHONDONTWRITEBYTECODE: '1'
+          NO_PROXY: 127.0.0.1,localhost
+        run: |
+          set -euo pipefail
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C predecessor rev-parse HEAD)" = 3b1c6ab123a2f9782d4e4f2714c0027f7c14fdcc
+          test "$(git -C donor rev-parse HEAD)" = 98e4980fc27f977cab22bf5f3002fd8748986148
+          mkdir -p /tmp/waveo-evidence
+          printf '%s\n' "$GITHUB_SHA" "$(git -C predecessor rev-parse HEAD)" "$(git -C donor rev-parse HEAD)" > /tmp/waveo-evidence/source.txt
+          test "$(git hash-object donor/research/direct-source-bakeoff/r4/fixture.py)" = 123b9aee9dd2789808943c1cc0a43368e1397e25
+          test "$(git hash-object predecessor/research/direct-source-bakeoff/wave-n/durable_window.py)" = b2d2e068a8963e8f9ca5a09edf2d6b54dd0af4e6
+          python3 -B donor/research/direct-source-bakeoff/r4/fixture.py /tmp/waveo-evidence/corpus.json
+          cd audit/research/direct-source-bakeoff
+          test "$(git hash-object wave-h/sqlite_lifecycle.py)" = 7bce549bdafbe34d6d52cc8771dff4f68c5c4ada
+          test "$(git hash-object wave-k/oai_pmh.py)" = 8d941549e8975cb91f921ace400649d96cb7178d
+          test "$(git hash-object wave-n/durable_window.py)" = 07a3704beed5d32a58aabbdad83687a20ccc945a
+          python3 --version > /tmp/waveo-evidence/python.txt
+          sha256sum wave-h/fixture.py wave-h/sqlite_lifecycle.py wave-j/incremental_index.py wave-k/oai_pmh.py wave-l/window_guard.py wave-n/durable_window.py wave-o/recovery.py /tmp/waveo-evidence/corpus.json > /tmp/waveo-evidence/hashes.txt
+          if [ "$LANE" = regression ]; then
+            timeout 150 python3 -B wave-l/window_guard.py /tmp/waveo-evidence/corpus.json | tee /tmp/waveo-evidence/compatibility.jsonl
+            grep -F '"WAVE_L_WINDOW_PASS": 1' /tmp/waveo-evidence/compatibility.jsonl
+            for lane in genesis recovery; do
+              timeout 150 python3 -B wave-n/durable_window.py /tmp/waveo-evidence/corpus.json "$lane" | tee "/tmp/waveo-evidence/$lane.jsonl"
+              grep -F '"case": "wave_n", "verdict": "PASS"' "/tmp/waveo-evidence/$lane.jsonl"
+            done
+          else
+            timeout 150 python3 -B wave-o/recovery.py /tmp/waveo-evidence/corpus.json "$LANE" "$GITHUB_WORKSPACE/predecessor/research/direct-source-bakeoff/wave-n/durable_window.py" | tee /tmp/waveo-evidence/results.jsonl
+            grep -F '"case": "wave_o", "verdict": "PASS"' /tmp/waveo-evidence/results.jsonl
+          fi
+          rm /tmp/waveo-evidence/corpus.json
+          test -z "$(git -C "$GITHUB_WORKSPACE/audit" status --porcelain)"
+          test -z "$(git -C "$GITHUB_WORKSPACE/predecessor" status --porcelain)"
+          test -z "$(git -C "$GITHUB_WORKSPACE/donor" status --porcelain)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: waveo-${{ matrix.lane }}
+          path: /tmp/waveo-evidence
+          retention-days: 14

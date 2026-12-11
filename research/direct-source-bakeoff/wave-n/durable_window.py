@@ -35,14 +35,36 @@ def emit(case, **details):
     print(json.dumps({"case": case, **details}, ensure_ascii=False), flush=True)
 
 
-def setup(db):
-    init(db)
-    # D0 means no completed fixture day; never claim it was harvested.
-    with db:
-        db.execute("UPDATE watermark SET until_day=? WHERE singleton=1", (D0,))
+def setup(db, witness=None):
+    """Initialize the owned fixture schema atomically; refuse legacy partial state."""
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        expected = {"docs", "lex", "versions", "watermark", "captured_window"}
+        if version == 1:
+            must(expected <= tables, "incomplete_initialization")
+            rows = db.execute("SELECT singleton,until_day FROM watermark").fetchall()
+            must(len(rows) == 1 and rows[0][0] == 1 and day(rows[0][1]) >= day(D0),
+                 "incomplete_initialization")
+            db.commit()
+            return "existing"
+        must(version == 0 and not tables, "incomplete_initialization")
+        # No completed fixture day yet. All DDL and marker share one transaction.
+        K["init_in_transaction"](db, D0)
         db.execute("""CREATE TABLE captured_window(
             ref TEXT PRIMARY KEY, digest TEXT NOT NULL, payload TEXT NOT NULL,
             applied INTEGER NOT NULL CHECK(applied IN (0,1)))""")
+        db.execute("PRAGMA user_version=1")
+        if witness:
+            witness("before")
+        db.commit()
+        if witness:
+            witness("after")
+        return "initialized"
+    except BaseException:
+        db.rollback()
+        raise
 
 
 def capture_document(ref, start, end, rows):
@@ -86,6 +108,28 @@ def remember(db, doc):
         raise
 
 
+def read_capture(ref, digest, payload):
+    """Validate retained fixture bytes before using them as historical observations."""
+    must(digest == hashlib.sha256(payload.encode("utf-8")).hexdigest(), "capture_integrity")
+    doc = json.loads(payload)
+    rows = {key: (stamp, title) for key, stamp, title in doc["rows"]}
+    must(encoded(capture_document(ref, doc["start"], doc["end"], rows)) == (payload, digest),
+         "capture_shape")
+    return doc, rows
+
+
+def check_applied_history(db, rows):
+    # Bounded by the existing capture receipt table; no second version ledger.
+    # Same-day contradictions are held, even when the version table has advanced.
+    for ref, digest, payload in db.execute(
+        "SELECT ref,digest,payload FROM captured_window WHERE applied=1"
+    ):
+        _, old_rows = read_capture(ref, digest, payload)
+        for key in rows.keys() & old_rows.keys():
+            if rows[key][0] == old_rows[key][0]:
+                must(rows[key] == old_rows[key], "same_day_history_conflict")
+
+
 def apply_window(db, ref, expected, witness=None):
     """Publish stage, existing index/version state and receipt atomically."""
     db.execute("BEGIN IMMEDIATE")
@@ -93,16 +137,14 @@ def apply_window(db, ref, expected, witness=None):
         entry = db.execute("SELECT digest,payload,applied FROM captured_window WHERE ref=?", (ref,)).fetchone()
         must(entry is not None, "unknown_capture")
         digest, payload, applied = entry
-        must(digest == expected == hashlib.sha256(payload.encode("utf-8")).hexdigest(), "capture_integrity")
-        doc = json.loads(payload)
-        rows = {key: (stamp, title) for key, stamp, title in doc["rows"]}
-        rebuilt = capture_document(ref, doc["start"], doc["end"], rows)
-        must(encoded(rebuilt) == (payload, digest), "capture_shape")
+        must(digest == expected, "capture_integrity")
+        doc, rows = read_capture(ref, digest, payload)
         if applied:
             db.commit()
             return "duplicate"
         old = day(snapshot(db)[2])
         must(day(doc["start"]) <= old + dt.timedelta(days=1), "uncovered_window_gap")
+        check_applied_history(db, rows)
         # No second reconciliation engine: use the existing Wave K mutation.
         apply_staged(db, rows, doc["end"])
         db.execute("UPDATE captured_window SET applied=1 WHERE ref=?", (ref,))
