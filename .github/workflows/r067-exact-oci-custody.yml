@@ -1,0 +1,91 @@
+name: R067 exact converged IOC image custody witness
+on:
+  push:
+    branches: [qualification/bce-r067-exact-oci-custody-20261211]
+permissions:
+  contents: read
+jobs:
+  custody:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: 4d9fcd5c37023ee88bf19db2f00a0e2f9dc7832d
+      - name: Build exact clean public source, save and reload, verify isolated health
+        shell: bash
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = '4d9fcd5c37023ee88bf19db2f00a0e2f9dc7832d'
+          out="$RUNNER_TEMP/r067-custody"
+          mkdir -p "$out" "$out/source"
+          image='bce-r067-local-only:fixture'
+          cleanup() {
+            local rc=$?
+            trap - EXIT
+            docker rm -f bce-r067-health >/dev/null 2>&1 || true
+            rm -f "$out/image.tar" "$out/before.json" "$out/after.json"
+            rm -rf "$out/source"
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          python3 scripts/release/build_image.py --metadata-only --evidence "$out/source-preflight.json"
+          python3 -m unittest discover -s scripts/release -p 'test_artifact_identity.py' -v
+          test -z "$(git status --porcelain --untracked-files=normal)"
+          source_sha="$(git rev-parse HEAD)"
+          tree_sha="$(git rev-parse HEAD^{tree})"
+          version="$(cat VERSION)"
+          builder="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["builder"])' "$out/source-preflight.json")"
+          docker pull "$builder"
+          git archive "$source_sha" | tar -xf - -C "$out/source"
+          docker build --network none --pull=false --build-arg "GO_BUILDER_IMAGE=$builder" --build-arg "RELEASE_VERSION=$version" --build-arg "SOURCE_REVISION=$source_sha" -f "$out/source/Containerfile" -t "$image" "$out/source"
+          docker image inspect "$image" > "$out/before.json"
+          docker image save "$image" -o "$out/image.tar"
+          sha256sum "$out/image.tar" > "$out/archive.sha256"
+          docker image rm -f "$image"
+          docker image load -i "$out/image.tar"
+          docker image inspect "$image" > "$out/after.json"
+          docker run -d --name bce-r067-health --network none --read-only --cap-drop ALL --security-opt no-new-privileges -e BCE_LISTEN=127.0.0.1:3086 "$image" >/dev/null
+          healthy=0
+          for _ in $(seq 1 50); do
+            state="$(docker inspect bce-r067-health --format '{{.State.Health.Status}}')"
+            if [[ "$state" == healthy ]]; then healthy=1; break; fi
+            if [[ "$state" == unhealthy ]]; then break; fi
+            sleep 1
+          done
+          test "$healthy" = 1
+          python3 - "$out" "$source_sha" "$tree_sha" "$version" "$GITHUB_SHA" <<'PY'
+          import hashlib, json, pathlib, re, sys
+          out=pathlib.Path(sys.argv[1])
+          sha, tree, version, workflow_sha=sys.argv[2:]
+          a,b=(json.loads((out/n).read_text())[0] for n in ("before.json","after.json"))
+          assert a["Id"] == b["Id"]
+          assert a["Config"] == b["Config"]
+          c=b["Config"]
+          assert b["Os"] == "linux" and b["Architecture"] == "amd64"
+          assert c["User"] == "65532:65532"
+          assert c["Entrypoint"] == ["/bce"]
+          assert c["Healthcheck"]["Test"] == ["CMD","/bce","-healthcheck"]
+          assert c["Labels"]["org.opencontainers.image.revision"] == sha
+          assert c["Labels"]["org.opencontainers.image.version"] == version
+          assert c["Labels"]["org.opencontainers.image.source"] == "https://github.com/mark-e-deyoung/bitmagnet-concept-explorer"
+          assert not b.get("RepoDigests")
+          chart=pathlib.Path("ix-dev/community/bitmagnet-concept-explorer/ix_values.yaml").read_text()
+          m=re.search(r"^\s+tag:\s*([0-9A-Za-z.+-]+)\s*$",chart,re.M)
+          assert m, "chart image tag missing"
+          receipt={"schema":"bce-local-oci-custody/v1","workflow_sha":workflow_sha,"source_sha":sha,"source_tree":tree,"version":version,"image_id":b["Id"],"platform":"linux/amd64","lock_sha256":hashlib.sha256(pathlib.Path("package-lock.json").read_bytes()).hexdigest(),"archive_sha256":(out/"archive.sha256").read_text().split()[0],"save_reload_identity":"PASS","isolated_health":"PASS","chart_declared_tag":m.group(1),"chart_mapping":"HELD_REGISTRY_IDENTITY_UNPUBLISHED","registry_digest":None,"publication":"NOT_PUBLISHED","native_truenas_qualified":False,"physical_egress_qualified":False}
+          (out/"receipt.json").write_text(json.dumps(receipt,sort_keys=True,indent=2)+"\n")
+          print("R067_EXACT_OCI_CUSTODY_PASS",sha,b["Id"],"CHART_MAPPING_HELD")
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r067-exact-source-oci-metadata-only
+          path: |
+            ${{ runner.temp }}/r067-custody/receipt.json
+            ${{ runner.temp }}/r067-custody/source-preflight.json
+          if-no-files-found: warn
+          retention-days: 7
