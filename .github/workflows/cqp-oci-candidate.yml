@@ -6,6 +6,7 @@ on:
     paths:
       - 'research/cqp-oci/**'
       - 'scripts/release/**'
+      - 'tests/release/test_cqp_archive_failure_contract.py'
       - 'Containerfile'
       - 'VERSION'
       - 'package-lock.json'
@@ -52,6 +53,7 @@ jobs:
           python3 scripts/release/build_image.py --metadata-only \
             --evidence "${RUNNER_TEMP}/cqp-candidate-oci/source-preflight.json"
           python3 -m unittest discover -s scripts/release -p 'test_artifact_identity.py' -v
+          python3 tests/release/test_cqp_archive_failure_contract.py
           if [[ -n "$(git status --porcelain --untracked-files=normal)" ]]; then
             echo "::error::Release qualification left untracked or modified source; refusing OCI export" >&2
             git status --porcelain --untracked-files=normal
