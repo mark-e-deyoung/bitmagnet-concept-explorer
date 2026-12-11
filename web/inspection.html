@@ -28,7 +28,7 @@ fieldset{border:1px solid #8887;border-radius:8px;margin:.8rem 0;padding:.75rem}
 <div class="fields"><div><label for="offset">Offset (bytes)</label><input id="offset" type="number" min="0" value="0"></div>
 <div><label for="length">Length (bytes)</label><input id="length" type="number" min="1" max="4096" value="25"></div>
 <div><label for="budget">Piece budget (bytes)</label><input id="budget" type="number" min="1" max="65536" value="16384"></div></div>
-<label for="request-id">Request ID (retained for explicit identical replay)</label><input id="request-id" maxlength="64">
+<label for="request-id">Request ID (retained for explicit identical replay)</label><input id="request-id" maxlength="64" required pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,63}" aria-describedby="request-id-help"><p id="request-id-help" class="note">1–64 ASCII letters/digits, with dots, underscores or hyphens after the first character. A new ID is created for each prepared request.</p>
 <button id="new-id" type="button" disabled>New request ID</button>
 <label><input id="confirm" type="checkbox"> I intend this bounded acquisition, including required piece overhead.</label>
 <button id="sample" disabled>Acquire and verify sample</button>
@@ -67,6 +67,7 @@ function render(){
  if($("view").value==="hex"){let out=[];for(let i=0;i<bytes.length;i+=16)out.push(i.toString(16).padStart(8,"0")+"  "+Array.from(bytes.slice(i,i+16),b=>b.toString(16).padStart(2,"0")).join(" "));text("content",out.join("\n"))}
  else text("content",new TextDecoder("utf-8").decode(bytes));
 }
+function validRequestID(id){return typeof id==="string"&&/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(id)}
 function newID(){$("request-id").value=crypto.randomUUID()}
 function showDescriptors(candidates){
  const box=$("descriptor-candidates");box.replaceChildren();
@@ -104,6 +105,7 @@ $("manifest").addEventListener("click",async()=>{
 $("sample").addEventListener("click",async()=>{
  if(busy||!manifest||!$("confirm").checked)return;
  const q={request_id:$("request-id").value,target:manifest.target,manifest_sha256:manifest.manifest_sha256,file_index:Number($("file").value),offset:Number($("offset").value),length:Number($("length").value),max_piece_bytes:Number($("budget").value),epoch:capability.epoch};
+ if(!validRequestID(q.request_id)){text("status","Invalid request ID. Use 1–64 ASCII letters or digits, with dot, underscore or hyphen after the first character.");$("request-id").focus();return}
  if(![q.file_index,q.offset,q.length,q.max_piece_bytes].every(Number.isSafeInteger)||q.offset<0||q.length<1||q.length>4096||q.max_piece_bytes<q.length||q.max_piece_bytes>65536){text("status","Invalid range or budget.");return}
  busy=true;resetResult();controls();text("status","Acquiring bounded range…");
  try{
