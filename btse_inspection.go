@@ -25,10 +25,11 @@ func registerBTSEInspection(mux *http.ServeMux) bool {
 	if os.Getenv("BCE_BTSE_INSPECTION") != "1" {
 		return false
 	}
-	user, password := os.Getenv("BCE_AUTH_USER"), os.Getenv("BCE_AUTH_PASSWORD")
+	user := os.Getenv("BCE_AUTH_USER")
+	password, passwordErr := resolveAuthPassword(os.Getenv("BCE_AUTH_PASSWORD"), os.Getenv("BCE_AUTH_PASSWORD_FILE"))
 	target := os.Getenv("BCE_BTSE_PREVIEW_TARGET")
 	epoch, err := strconv.ParseInt(os.Getenv("BCE_BTSE_PREVIEW_EPOCH"), 10, 64)
-	if user == "" || validateListenAuth("127.0.0.1:3086", user, password) != nil || !btseHex(target, 20) || err != nil || epoch <= 0 {
+	if passwordErr != nil || user == "" || validateListenAuth("127.0.0.1:3086", user, password) != nil || !btseHex(target, 20) || err != nil || epoch <= 0 {
 		return false
 	}
 	client, err := newBTSEPreviewClient(os.Getenv("BCE_BTSE_PREVIEW_URL"), os.Getenv("BCE_BTSE_PREVIEW_TOKEN"))
