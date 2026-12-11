@@ -1,0 +1,22 @@
+name: R072 CQP synthetic archive failure contract
+on:
+  push:
+    branches: [qualification/bce-r072-archive-failure-contract-20261211]
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Exercise actual exporter with bounded local Docker test double
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          test -z "$(git status --porcelain)"
+          python3 tests/release/test_cqp_archive_failure_contract.py
