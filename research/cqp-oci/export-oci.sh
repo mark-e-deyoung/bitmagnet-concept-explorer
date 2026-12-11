@@ -16,6 +16,9 @@ cleanup() {
   if [ "$code" -ne 0 ]; then
     echo 'CQP OCI candidate qualification FAILED, no image admitted' >&2
     docker logs cqp-candidate-healthcheck --tail 80 >&2 || true
+    # The archive is created before health qualification; never offer an
+    # unqualified archive or stale admission manifest to the handoff uploader.
+    rm -f "$OUT/bce-cqp-candidate-image.tar" "$OUT/SHA256SUMS" "$OUT/candidate-manifest.json"
   fi
   docker rm -f cqp-candidate-healthcheck >/dev/null 2>&1 || true
   rm -rf "$TMP"
