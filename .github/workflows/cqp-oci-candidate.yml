@@ -30,10 +30,19 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Validate source identity and negative qualification fixtures
         shell: bash
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
         run: |
-          python3 -m unittest discover -s scripts/release -p 'test_artifact_identity.py' -v
+          set -Eeuo pipefail
+          # Attest the actual clean checkout before any test-time imports.
           python3 scripts/release/build_image.py --metadata-only \
             --evidence "${RUNNER_TEMP}/cqp-candidate-oci/source-preflight.json"
+          python3 -m unittest discover -s scripts/release -p 'test_artifact_identity.py' -v
+          if [[ -n "$(git status --porcelain --untracked-files=normal)" ]]; then
+            echo "::error::Release qualification left untracked or modified source; refusing OCI export" >&2
+            git status --porcelain --untracked-files=normal
+            exit 1
+          fi
       - name: Build from immutable Git source, smoke and export image
         shell: bash
         run: |
