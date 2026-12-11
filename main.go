@@ -127,10 +127,17 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
 }
+
 // handler preserves a test-only source-compatible entrypoint.
 // Production provides an already resolved credential to both auth layers.
-func handler() http.Handler { return constructHandler("", "", false) }
-func handlerWithAuth(user, password string) http.Handler { return constructHandler(user, password, true) }
+func handler() http.Handler {
+	return constructHandler("", "", false)
+}
+
+func handlerWithAuth(user, password string) http.Handler {
+	return constructHandler(user, password, true)
+}
+
 func constructHandler(user, password string, preResolved bool) http.Handler {
 	mux := http.NewServeMux()
 	registerExecution(mux)
