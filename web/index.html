@@ -466,7 +466,7 @@ html[data-workspace=search] #results{margin-top:1rem}
 </main><footer class="site-footer"><div class="shell footer-inner"><span>Bitmagnet Concept Explorer · read-only research interface</span><span>Observations, not CPE assessments or license determinations.</span><a id="all-tools" href="#all-tools" data-route>All tools</a></div></footer>
 <script>
 const $=id=>document.getElementById(id);
-let canExecute=false,canInfer=false,queryToken=0,facetToken=0,sweepToken=0,limitsToken=0,sweepDisplayToken=0;
+let canExecute=false,canInfer=false,queryToken=0,facetToken=0,sweepToken=0,limitsToken=0,sweepDisplayToken=0,inspectionTarget='';
 function displayItems(id,items){
  const node=$(id);node.replaceChildren();
  if(items.length===0){node.textContent='No matches in this response.';return;}
@@ -506,6 +506,12 @@ function displayItems(id,items){
     }catch(_){notice.textContent='Copy unavailable. Select the displayed infohash to copy manually.';button.textContent='Select text';}
    });
    row.append(button,notice);disclosure.append(row);
+    if(inspectionTarget && hash.toLowerCase()===inspectionTarget){
+     const link=document.createElement('a');link.href='/inspect';
+     link.textContent='Prepare file inspection (no payload request)';
+     link.setAttribute('aria-label','Prepare admitted file inspection for '+(x.title||'result'));
+     disclosure.append(link);
+    }
   }
   article.append(disclosure);node.append(article);
  }
@@ -553,8 +559,18 @@ function queryOutcomeAnnouncement(state,count,externalCount=0,includeWeb=false,l
  if(state==='failed')return 'Search failed. '+count+' '+(count===1?'record':'records')+' returned. Absence not established.';
  return 'Search incomplete. '+count+' '+(count===1?'record':'records')+' returned. Absence not established.';
 }
+async function loadInspectionTarget(){
+ inspectionTarget='';
+ try {
+  const r=await fetch('/api/v1/inspection/capabilities',{cache:'no-store'});
+  if(!r.ok)return;
+  const c=await r.json();
+  if(c.enabled===true && c.authority==='single_operator_fixture' && Number.isSafeInteger(c.epoch) && c.epoch>0 &&
+   typeof c.target==='string' && /^[a-f0-9]{40}$/i.test(c.target)) inspectionTarget=c.target.toLowerCase();
+ }catch(_){}
+}
 async function capabilities(){
- try{const r=await fetch('/api/v1/capabilities');const c=await r.json();canExecute=r.ok&&c.execute===true;canInfer=r.ok&&c.sovereign_inference_configured===true;$('mode').textContent=canExecute?'Index ready · Read-only':'Planning only · Index unavailable';$('mode').dataset.state=canExecute?'ready':'limited';$('submit').textContent=canExecute?'Run read-only search':'Plan query';}
+ try{const r=await fetch('/api/v1/capabilities');const c=await r.json();canExecute=r.ok&&c.execute===true;canInfer=r.ok&&c.sovereign_inference_configured===true;$('mode').textContent=canExecute?'Index ready · Read-only':'Planning only · Index unavailable';$('mode').dataset.state=canExecute?'ready':'limited';$('submit').textContent=canExecute?'Run read-only search':'Plan query';if(r.ok && c.btse_inspection_available===true) await loadInspectionTarget();}
  catch(e){$('mode').textContent='Connection check failed · Planning may be available';$('mode').dataset.state='error';}
 }
 $('q').addEventListener('submit',async event=>{
