@@ -1,7 +1,7 @@
 name: R062 native SearXNG plus BCE private-ingress IOC research
 on:
   push:
-    branches: [qualification/bce-r062-searxng-ioc-fixture-20261211]
+    branches: [qualification/bce-r062-searxng-ioc-fixture-20261211, qualification/bce-r063-direct-engine-bypass-20261211]
 permissions:
   contents: read
 jobs:
