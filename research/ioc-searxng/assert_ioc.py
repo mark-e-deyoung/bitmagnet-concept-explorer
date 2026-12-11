@@ -132,6 +132,27 @@ def main():
          and len(refusal.get("results", [])) == 0,
          "backend HTTP503 was misrepresented as a genuine empty search")
     print("IOC_LOCAL_SOURCE_503_NOT_EMPTY_PASS")
+
+    # A direct client of native SearXNG bypasses BCE's include_web toggle.
+    # This is intentional red-team evidence, *not* an authorization to access
+    # external engines. Both formats contact only the isolated mock provider.
+    format_name = "json" if mode == "normal" else "html"
+    direct_url = SEARX + "/search?q=ioc-direct&format=" + format_name
+    previous = request(STATS)[1]["engine"]
+    with urllib.request.urlopen(direct_url, timeout=14) as native:
+        must(native.status == 200, "native direct SearXNG search failed")
+        body = native.read(1 << 20)
+        must(body, "native direct SearXNG response missing")
+        if format_name == "json":
+            parsed = json.loads(body)
+            must(len(parsed.get("results", [])) == 1, "native JSON direct search lost fixture")
+    must(request(STATS)[1]["engine"] == previous + 1,
+         "SearXNG direct API did not reach mock native engine")
+    print("IOC_DIRECT_SEARXNG_" + format_name.upper() + "_BYPASSES_BCE_OPT_OUT_OBSERVED")
+    # JSON-disabled SearXNG can still search through its HTML UI. Effective
+    # engine disablement / hard app egress must be independently qualified.
+    if mode == "json-disabled":
+        print("IOC_JSON_DISABLED_STILL_HTML_ENGINE_REACHABLE_H0_HOLD")
     print("IOC_END_TO_END_GENERATED_ONLY_PASS MODE=" + mode
           + " LIVE_CONTENT_SOURCE_REQUESTS=0 PROVIDER_INTERNET_REQUESTS=0")
 
