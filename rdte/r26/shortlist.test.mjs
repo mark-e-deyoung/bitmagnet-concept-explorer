@@ -64,7 +64,7 @@ test('untrusted titles render as inert text and proposals are bounded',()=>{
  assert.equal(f.ids.get('shortlist-clear').disabled,false);
 });
 test('new search clears volatile shortlist rather than silently carrying authority',()=>{
- assert.match(page,/function clearQueryEvidence\(message\)\{\s*shortlistItems\.clear\(\);shortlistQuery='';renderShortlist\(\);/);
+ assert.match(page,/clearQueryEvidence\('Current query in progress; previous evidence cleared\.'\);shortlistItems\.clear\(\);shortlistQuery='';renderShortlist\(\);/);
  assert.match(page,/shortlistQuery=body\.query;/);
  assert.match(page,/choose\.addEventListener\('click',\(\)=>\{shortlistAdd\(hash,x\.title/);
  assert.equal((page.match(/id="shortlist"/g)||[]).length,1);
