@@ -137,7 +137,7 @@ func registerBTSEInspection(mux *http.ServeMux) bool {
 			return
 		}
 		if q.Length <= 0 || q.Length > 4096 || q.MaxPieceBytes < q.Length || q.MaxPieceBytes > inspectionPieceCap ||
-			q.RequestID == "" || len(q.RequestID) > 64 || !btseHex(q.ManifestSHA256, 32) {
+			!btseRequestID(q.RequestID) || !btseHex(q.ManifestSHA256, 32) {
 			fail(w, 422, "INVALID_BUDGET_OR_IDENTITY")
 			return
 		}
