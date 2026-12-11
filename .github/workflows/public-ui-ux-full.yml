@@ -36,7 +36,6 @@ jobs:
           node -e 'if (Number(process.versions.node.split(".")[0])<22)process.exit(1)'
       - name: Derive and verify npm dependency lock within disposable job
         run: |
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           npm ci --ignore-scripts --no-audit --no-fund
       - name: Install independent three-engine browser binaries
         run: npx playwright install --with-deps chromium firefox webkit
@@ -74,7 +73,6 @@ jobs:
           node -e 'if (Number(process.versions.node.split(".")[0])<22)process.exit(1)'
       - name: Generate verified npm dependency closure in disposable runner
         run: |
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           npm ci --ignore-scripts --no-audit --no-fund
       - name: Install pinned Playwright Chromium
         run: npx playwright install --with-deps chromium
@@ -124,7 +122,6 @@ jobs:
           node -e 'if (Number(process.versions.node.split(".")[0])<22)process.exit(1)'
       - name: Generate verified npm dependency closure in disposable runner
         run: |
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify UI control inventory manifest and drift gate
         run: npm run ux:manifest-check
