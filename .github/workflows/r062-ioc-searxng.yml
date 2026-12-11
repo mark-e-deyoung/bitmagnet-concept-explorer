@@ -1,0 +1,50 @@
+name: R065 unified BCE file-auth and native SearXNG engine-off qualification
+on:
+  push:
+    branches: [qualification/bce-r065-ioc-fileauth-engine-off-20261211]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    name: R065 ${{ matrix.mode }} file-auth and internal-only SearXNG
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [engines-off]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Confirm immutable source, Docker and no private inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          docker version
+          bash -n research/ioc-searxng/run-ioc.sh
+          python3 - <<'PY'
+          import ast
+          from pathlib import Path
+          for name in ("mock_provider.py", "assert_ioc.py"):
+              ast.parse((Path("research/ioc-searxng") / name).read_text(encoding="utf-8"))
+          print("R062_GENERATED_FIXTURE_SYNTAX_PASS")
+          PY
+      - name: Exercise actual pinned native SearXNG + BCE in isolated private bridge
+        shell: bash
+        env:
+          TEST_MODE: ${{ matrix.mode }}
+        run: bash research/ioc-searxng/run-ioc.sh "$TEST_MODE"
+      - name: Retain bounded source and first-failure evidence, no binary or credentials
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r062-ioc-searxng-${{ matrix.mode }}
+          path: |
+            ${{ runner.temp }}/bce-ioc-r062-${{ matrix.mode }}/acceptance.log
+            ${{ runner.temp }}/bce-ioc-r062-${{ matrix.mode }}/source-sha.txt
+            ${{ runner.temp }}/bce-ioc-r062-${{ matrix.mode }}/builder.txt
+            ${{ runner.temp }}/bce-ioc-r062-${{ matrix.mode }}/searxng.txt
+          if-no-files-found: warn
+          retention-days: 7

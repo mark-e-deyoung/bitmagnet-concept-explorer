@@ -1,0 +1,32 @@
+# GENERATED PUBLIC FIXTURE ONLY. Never deploy this configuration or its secrets.
+# Exactly one admitted internal mock engine; no general Internet engines.
+use_default_settings:
+  engines:
+    keep_only:
+      - ioc synthetic
+general:
+  debug: false
+  instance_name: BCE IOC private-only SearXNG fixture
+server:
+  secret_key: "PUBLIC-RDTE-ONLY-NOT-A-DEPLOYABLE-SECRET-20261211"
+  bind_address: "0.0.0.0"
+  port: 8080
+  limiter: false
+  public_instance: false
+  image_proxy: false
+search:
+  formats: [html, json]
+engines:
+  - name: ioc synthetic
+    engine: json_engine
+    shortcut: ioc
+    categories: [general]
+    disabled: false
+    paging: false
+    timeout: 5.0
+    enable_http: true
+    search_url: http://mock:8091/engine?q={query}
+    results_query: results
+    url_query: url
+    title_query: title
+    content_query: content
