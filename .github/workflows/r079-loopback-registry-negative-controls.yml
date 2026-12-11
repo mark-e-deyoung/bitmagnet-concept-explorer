@@ -1,0 +1,159 @@
+name: R079 BCE registry refusals and corrected roundtrip
+on:
+  push:
+    branches: [qualification/bce-r079-registry-negative-controls-20261211]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  registry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Exercise registry negative response controls
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python3 -m unittest discover -s tests/release -p 'test_verify_loopback_registry.py' -v
+      - name: Independently rehash prior transport receipt and validate scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          out="$RUNNER_TEMP/r079-transport"
+          mkdir -p "$out"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16509945556/zip" > "$out/previous.zip"
+          printf '%s  %s\n' 'b00a35b43d5dcd12b432965fcd79a34fe3c79b9db2651efb864960d9aef94c53' "$out/previous.zip" | sha256sum -c -
+          python3 - "$out/previous.zip" <<'PY'
+          import json, pathlib, sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              assert z.testzip() is None
+              rows=[i for i in z.infolist() if not i.is_dir()]
+              assert len(rows)==2 and all(i.file_size <= 32768 for i in rows)
+              docs={pathlib.PurePosixPath(i.filename).name:json.loads(z.read(i)) for i in rows}
+              assert set(docs)=={"archive-receipt.json","transport-receipt.json"}
+              a,t=docs["archive-receipt.json"],docs["transport-receipt.json"]
+              for d in (a,t):
+                  assert d["source_sha"]=="cd43ba980721829578eda29e414f7a96618d21e4"
+                  assert d["archive_sha256"]=="a4ba3cb249ef7a700b3e8d52ce0c3f9db09d5b0df9ef284c1f52c8d20612326d"
+                  assert d["native_F2_F6"]=="NOT_RUN" and d["release_admitted"] is False
+              assert t["classification"]=="RUNNER_REGISTRY_ROUNDTRIP_VERIFIED"
+              assert t["manifest_digest"]=="sha256:38d6b9068fe7683b9588f9bc89c97545caf63d02c747f370faf61342d2a2dda0"
+              assert t["manifest_config_id"]==a["image_config_id"]
+              assert t["external_publication"] is False and t["runner_digest_pull_config_match"] is True
+              print("R078_RECEIPT_BYTES_AND_SCOPE_VERIFIED")
+          PY
+          rm -f "$out/previous.zip"
+      - name: Fetch and verify exact frozen public artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONDONTWRITEBYTECODE: "1"
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$GITHUB_REPOSITORY" = mark-e-deyoung/bitmagnet-concept-explorer
+          out="$RUNNER_TEMP/r079-transport"
+          mkdir -p "$out"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48747679898" > "$out/run.json"
+          python3 - "$out/run.json" <<'PY'
+          import json,sys
+          r=json.load(open(sys.argv[1]))
+          assert r["id"]==48747679898 and r["head_sha"]=="cd43ba980721829578eda29e414f7a96618d21e4"
+          assert r["status"]=="completed" and r["conclusion"]=="success"
+          PY
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16501779123/zip" > "$out/artifact.zip"
+          printf '%s  %s\n' '9d2e7374aeff10792215f129b816015c6134453ae4ff98817feaa625d1c88b49' "$out/artifact.zip" | sha256sum -c -
+          python3 - "$out" <<'PY'
+          import pathlib,sys,zipfile
+          p=pathlib.Path(sys.argv[1])
+          with zipfile.ZipFile(p/"artifact.zip") as z:
+              members=[i for i in z.infolist() if i.filename=="bce-cqp-candidate-image.tar"]
+              assert len(members)==1 and members[0].file_size<=128*1024*1024
+              (p/"image.tar").write_bytes(z.read(members[0]))
+          PY
+          python3 tests/release/verify_native_archive.py "$out/image.tar" --out "$out/archive-receipt.json"
+          rm -f "$out/artifact.zip"
+      - name: Prove archive to loopback registry to digest-pull binding
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          out="$RUNNER_TEMP/r079-transport"
+          image='sha256:2733250041752c4998994c232f0663962ae4d87b9a39febfdf166f63954f75d4'
+          registry='registry@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373'
+          name="rdte-bce-registry-$GITHUB_RUN_ID"
+          ref='127.0.0.1:15431/bce-guest-fixture'
+          tag="$ref:cd43ba980721"
+          if docker image inspect "$image" >/dev/null 2>&1 || docker container inspect "$name" >/dev/null 2>&1; then
+            echo 'Refuse preexisting owned-resource name or image identity'
+            exit 1
+          fi
+          if curl --noproxy '*' -fsS --max-time 1 http://127.0.0.1:15431/v2/ >/dev/null 2>&1; then
+            echo 'Refuse preexisting registry endpoint'
+            exit 1
+          fi
+          loaded=0
+          cleanup() {
+            if docker container inspect "$name" --format '{{index .Config.Labels "org.sempersupra.rdte.run"}}' 2>/dev/null | grep -Fxq "$GITHUB_RUN_ID"; then
+              docker rm -fv "$name" >/dev/null || true
+            fi
+            if test "$loaded" = 1; then docker image rm -f "$image" >/dev/null 2>&1 || true; fi
+            rm -f "$out/image.tar"
+          }
+          trap cleanup EXIT
+          docker pull "$registry"
+          docker run -d --name "$name" --label "org.sempersupra.rdte.run=$GITHUB_RUN_ID" \
+            --read-only --cap-drop ALL --security-opt no-new-privileges:true \
+            --pids-limit 64 --memory 256m --tmpfs /tmp:rw,noexec,nosuid,size=128m \
+            -e REGISTRY_STORAGE_FILESYSTEM_ROOTDIRECTORY=/tmp/registry \
+            -p 127.0.0.1:15431:5000 "$registry" >/dev/null
+          for i in $(seq 1 30); do
+            if curl --noproxy '*' -fsS --max-time 1 http://127.0.0.1:15431/v2/ >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:15431/v2/ >/dev/null
+          test "$(docker port "$name" 5000/tcp)" = '127.0.0.1:15431'
+          loaded=1
+          docker load --input "$out/image.tar"
+          test "$(docker image inspect "$image" --format '{{.Id}}')" = "$image"
+          docker tag "$image" "$tag"
+          docker push "$tag" | tee "$out/push.log"
+          digest=$(python3 - "$out/push.log" <<'PY'
+          import re,sys
+          matches=re.findall(r"digest: (sha256:[0-9a-f]{64})",open(sys.argv[1]).read())
+          assert len(set(matches))==1
+          print(matches[0])
+          PY
+          )
+          python3 tests/release/verify_loopback_registry.py "$digest" "$out/transport-receipt.json"
+          docker image rm -f "$image" >/dev/null
+          if docker image inspect "$image" >/dev/null 2>&1; then exit 1; fi
+          docker pull "$ref@$digest"
+          test "$(docker image inspect "$ref@$digest" --format '{{.Id}}')" = "$image"
+          docker image inspect "$ref@$digest" --format '{{json .RepoDigests}}' | python3 -c 'import json,sys; assert sys.argv[1] in json.load(sys.stdin)' "$ref@$digest"
+          cleanup
+          if docker container inspect "$name" >/dev/null 2>&1 || docker image inspect "$image" >/dev/null 2>&1; then exit 1; fi
+          if curl --noproxy '*' -fsS --max-time 1 http://127.0.0.1:15431/v2/ >/dev/null 2>&1; then exit 1; fi
+          python3 - "$out/transport-receipt.json" <<'PY'
+          import json,pathlib,sys
+          p=pathlib.Path(sys.argv[1])
+          result=json.loads(p.read_text())
+          result.update({"classification":"RUNNER_REGISTRY_ROUNDTRIP_VERIFIED",
+                         "runner_digest_pull_config_match":True,
+                         "owned_registry_container_absent":True,
+                         "candidate_image_absent":True,
+                         "registry_http_endpoint_unreachable":True,
+                         "external_publication":False})
+          p.write_text(json.dumps(result,indent=2,sort_keys=True)+"\n")
+          PY
+          echo 'RUNNER_LOOPBACK_ROUNDTRIP_PASS; native guest transport NOT_RUN'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r079-runner-registry-transport-receipts
+          path: ${{ runner.temp }}/r079-transport/*receipt.json
+          if-no-files-found: error
+          retention-days: 7
