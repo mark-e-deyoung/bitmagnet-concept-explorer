@@ -1,0 +1,66 @@
+name: Direct source Wave M exact donor stage witness
+on:
+  push:
+    branches: [qualification/direct-source-wave-m-stage-capture-20261211]
+    paths:
+      - 'research/direct-source-bakeoff/wave-m/**'
+      - '.github/workflows/direct-source-wave-m.yml'
+permissions:
+  contents: read
+jobs:
+  qualify:
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [lifecycle, stage-capture]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: audit
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: donor
+          ref: 98e4980fc27f977cab22bf5f3002fd8748986148
+      - name: Exact source and owned loopback qualification
+        shell: bash
+        env:
+          LANE: ${{ matrix.lane }}
+          PYTHONDONTWRITEBYTECODE: '1'
+          NO_PROXY: 127.0.0.1,localhost
+        run: |
+          set -euo pipefail
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C donor rev-parse HEAD)" = 98e4980fc27f977cab22bf5f3002fd8748986148
+          mkdir -p /tmp/wavem-evidence
+          printf '%s\n' "$GITHUB_SHA" "$(git -C donor rev-parse HEAD)" > /tmp/wavem-evidence/source.txt
+          test "$(git hash-object donor/research/direct-source-bakeoff/r4/fixture.py)" = 123b9aee9dd2789808943c1cc0a43368e1397e25
+          python3 -B donor/research/direct-source-bakeoff/r4/fixture.py /tmp/wavem-evidence/corpus.json
+          cd audit/research/direct-source-bakeoff
+          test "$(git hash-object wave-h/fixture.py)" = 3cafc5ec31aae26c583656411af2aab6666d0b11
+          test "$(git hash-object wave-h/sqlite_lifecycle.py)" = fcfe55d6d81f51a36b025927eb7d80792bb7ea55
+          test "$(git hash-object wave-j/incremental_index.py)" = 193041b8111276cf0f1333239ed0fef7f25e004e
+          test "$(git hash-object wave-k/oai_pmh.py)" = 6f9baa927a2eede1001f75569916463ba89a011c
+          test "$(git hash-object wave-l/window_guard.py)" = 6e0f2c61069b1adc3fa2e071e3ae61a890fe0f13
+          python3 --version > /tmp/wavem-evidence/python.txt
+          sha256sum wave-h/fixture.py wave-h/sqlite_lifecycle.py wave-j/incremental_index.py wave-k/oai_pmh.py wave-l/window_guard.py wave-m/stage_capture.py /tmp/wavem-evidence/corpus.json > /tmp/wavem-evidence/hashes.txt
+          if [ "$LANE" = lifecycle ]; then
+            timeout 150 python3 -B wave-l/window_guard.py /tmp/wavem-evidence/corpus.json | tee /tmp/wavem-evidence/results.jsonl
+            grep -F '"WAVE_L_WINDOW_PASS": 1' /tmp/wavem-evidence/results.jsonl
+          else
+            timeout 150 python3 -B wave-m/stage_capture.py /tmp/wavem-evidence/corpus.json /tmp/wavem-evidence/captures.json | tee /tmp/wavem-evidence/results.jsonl
+            grep -F '"cases": 8' /tmp/wavem-evidence/results.jsonl
+            sha256sum /tmp/wavem-evidence/captures.json
+          fi
+          rm /tmp/wavem-evidence/corpus.json
+          test -z "$(git -C "$GITHUB_WORKSPACE/audit" status --porcelain)"
+          test -z "$(git -C "$GITHUB_WORKSPACE/donor" status --porcelain)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: wavem-${{ matrix.lane }}
+          path: /tmp/wavem-evidence
+          retention-days: 14
