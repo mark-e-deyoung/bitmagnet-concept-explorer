@@ -60,7 +60,7 @@ test('untrusted titles render as inert text and proposals are bounded',()=>{
  const li=f.ids.get('shortlist-selected').children[0];
  assert.match(li.textContent,/^<img/);
  assert.equal(li.children[0].tag,'button');
- assert.equal(li.children[0].handlers.click instanceof Function,true);
+ assert.equal(typeof li.children[0].handlers.click,'function');
  assert.equal(f.ids.get('shortlist-clear').disabled,false);
 });
 test('new search clears volatile shortlist rather than silently carrying authority',()=>{
