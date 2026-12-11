@@ -1,0 +1,69 @@
+name: R062 BCE file-backed auth actual disposable runtime
+on:
+  pull_request:
+    paths:
+      - 'scripts/foundry/graph-mount-runtime-smoke.sh'
+      - '.github/workflows/r062-file-auth-runtime.yml'
+      - 'main.go'
+      - 'btse_inspection.go'
+      - 'auth_password_file_test.go'
+      - 'btse_inspection_fileauth_test.go'
+      - 'ix-dev/community/bitmagnet-concept-explorer/**'
+      - 'Containerfile'
+      - 'VERSION'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  file-auth-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    env:
+      GOTOOLCHAIN: local
+      GOPROXY: "off"
+      GOSUMDB: "off"
+      GOFLAGS: -mod=readonly
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Checkout exact BCE candidate
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify and build exact source BEFORE vendor checkout
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/bce-fileauth-evidence"
+          test -z "$(git status --porcelain --untracked-files=normal)"
+          python3 scripts/release/build_image.py \
+            --image "ghcr.io/mark-e-deyoung/bitmagnet-concept-explorer:$(tr -d '\r\n' <VERSION)" \
+            --evidence "$RUNNER_TEMP/bce-fileauth-evidence/source-image.json"
+          test -z "$(git status --porcelain --untracked-files=normal)"
+      - name: Checkout pinned upstream TrueNAS catalog renderer
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: truenas/apps
+          ref: 77058ecb5b28199f35150912cacb13283a6fb244
+          path: truenas-apps
+          persist-credentials: false
+      - name: Qualify real loopback container with mounted synthetic password
+        shell: bash
+        env:
+          BCE_AUTH_IMAGE_PREBUILT: "1"
+        run: |
+          set -Eeuo pipefail
+          bash -n scripts/foundry/graph-mount-runtime-smoke.sh
+          bash scripts/foundry/graph-mount-runtime-smoke.sh
+          printf '%s\n' 'BCE_R062_FILE_AUTH_F0_F3_RUNTIME_PASS; no native TrueNAS or protected egress observed' \
+            | tee "$RUNNER_TEMP/bce-fileauth-evidence/terminal.txt"
+      - name: Preserve source identity and terminal evidence only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r062-file-auth-runtime-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/bce-fileauth-evidence/source-image.json
+            ${{ runner.temp }}/bce-fileauth-evidence/terminal.txt
+          if-no-files-found: ignore
+          retention-days: 7
