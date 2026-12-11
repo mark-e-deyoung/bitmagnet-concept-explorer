@@ -7,7 +7,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 MODE="${1:?mode required: normal, json-disabled or engines-off}"
 case "$MODE" in normal|json-disabled|engines-off) ;; *) echo "unsupported mode" >&2; exit 2;; esac
-SEARX='ghcr.io/searxng/searxng:2026.11.23-a7163d091@sha256:a7fc607aa6723f5a8982105bcc5ffba4d1b9fc7c6922a31a88d6e4cba49ef12a'
+SEARX='ghcr.io/searxng/searxng:2026.10.30-1cd13d98d@sha256:f1bbc31c7bef7a7d8dd2b105c8397eb7dea1eeb7eceebdd45c0c29aef38c0c91'
 BUILDER='golang:1.27.1-bookworm@sha256:8d48e12ec56735e9358640898b9d9b9fcca110612ed8a5567438c0a1baa24e66'
 RUN="${GITHUB_RUN_ID:-local-$$}"
 NETWORK="bce-ioc-r062-${RUN}-${MODE}"
