@@ -1,7 +1,7 @@
 name: R086 BCE capture timeline and balanced observation
 on:
   push:
-    branches: [qualification/bce-r086-browser-observation-20261211]
+    branches: [qualification/bce-r085-browser-observation-20261211]
 permissions:
   contents: read
 jobs:
