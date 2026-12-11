@@ -1,7 +1,7 @@
 name: R067 pinned TrueNAS catalog SearXNG and BCE qualification
 on:
   push:
-    branches: [qualification/bce-r067-catalog-searxng-20261211, qualification/bce-r069-catalog-oci-fanin-20261211, qualification/bce-r070-browser-catalog-convergence-20261211]
+    branches: [qualification/bce-r067-catalog-searxng-20261211, qualification/bce-r069-catalog-oci-fanin-20261211, qualification/bce-r070-browser-catalog-convergence-20261211, qualification/bce-r072-final-source-convergence-20261211]
 permissions:
   contents: read
 jobs:
