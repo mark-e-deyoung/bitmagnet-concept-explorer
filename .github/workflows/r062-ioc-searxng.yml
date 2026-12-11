@@ -1,7 +1,7 @@
 name: R065 unified BCE file-auth and native SearXNG engine-off qualification
 on:
   push:
-    branches: [qualification/bce-r065-ioc-fileauth-engine-off-20261211]
+    branches: [qualification/bce-r065-ioc-fileauth-engine-off-20261211, qualification/bce-r066-ioc-fanin-20261211]
 permissions:
   contents: read
 jobs:
