@@ -567,7 +567,6 @@ function displayItems(id,items){
  }
 }
 function clearQueryEvidence(message){
- shortlistItems.clear();shortlistQuery='';renderShortlist();
  observedToken++;facetToken++;sweepToken++;limitsToken++;sweepDisplayToken++;
  $('panel-announcement').textContent='';
  for(const id of ['direct','concept','overlap','external','details','observed-graph','observed-list','observed-items','observed-selection','observed-status','native-facet-data','native-facet-status','sweep-details','sweep-status','sweep-file-evidence']){
@@ -625,7 +624,7 @@ async function capabilities(){
  catch(e){$('mode').textContent='Connection check failed · Planning may be available';$('mode').dataset.state='error';}
 }
 $('q').addEventListener('submit',async event=>{
- event.preventDefault();const token=++queryToken;clearQueryEvidence('Current query in progress; previous evidence cleared.');const expansions=$('terms').value.split('\n').map(s=>s.trim()).filter(Boolean).map(term=>({term,provenance:'manual-unverified'}));
+ event.preventDefault();const token=++queryToken;clearQueryEvidence('Current query in progress; previous evidence cleared.');shortlistItems.clear();shortlistQuery='';renderShortlist();const expansions=$('terms').value.split('\n').map(s=>s.trim()).filter(Boolean).map(term=>({term,provenance:'manual-unverified'}));
  const filters={languages:$('languages').value.split(',').map(x=>x.trim()).filter(Boolean),content_types:$('media').value?[$('media').value]:[],adult_metadata:$('adult').value};
  if($('minseeders').value!=='')filters.min_seeders=Number($('minseeders').value);
  if($('minleechers').value!=='')filters.min_leechers=Number($('minleechers').value);
