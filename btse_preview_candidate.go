@@ -81,6 +81,7 @@ func btseHex(s string, n int) bool {
 	b, err := hex.DecodeString(s)
 	return err == nil && len(b) == n && s == strings.ToLower(s)
 }
+
 // Request IDs cross browser, API, logs and BTSE replay boundaries. Keep them
 // inert ASCII identifiers, not arbitrary user text or paths.
 func btseRequestID(s string) bool {
