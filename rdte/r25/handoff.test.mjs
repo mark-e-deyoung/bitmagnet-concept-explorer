@@ -11,7 +11,7 @@ function slice(start,end){
  return page.slice(a,b);
 }
 class Element {
- constructor(tag){this.tagName=tag;this.children=[];this.attrs={};this.textContent='';}
+ constructor(tag){this.tagName=tag;this.children=[];this.attrs={};this.textContent='';this.dataset={};}
  append(...nodes){this.children.push(...nodes)}
  replaceChildren(...nodes){this.children=[...nodes]}
  setAttribute(k,v){this.attrs[k]=v}
