@@ -1,0 +1,54 @@
+name: CQP source-pinned OCI local handoff candidate
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'research/cqp-oci/**'
+      - 'scripts/release/**'
+      - 'Containerfile'
+      - 'VERSION'
+      - 'package-lock.json'
+      - '.github/workflows/cqp-oci-candidate.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cqp-oci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 17
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Validate source identity and negative qualification fixtures
+        shell: bash
+        run: |
+          python3 -m unittest discover -s scripts/release -p 'test_artifact_identity.py' -v
+          python3 scripts/release/build_image.py --metadata-only \
+            --evidence "${RUNNER_TEMP}/cqp-candidate-oci/source-preflight.json"
+      - name: Build from immutable Git source, smoke and export image
+        shell: bash
+        run: |
+          bash -n research/cqp-oci/export-oci.sh
+          bash research/cqp-oci/export-oci.sh
+      - name: Export SHA-pinned candidate, not a release
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cqp-local-bce-oci-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/cqp-candidate-oci/bce-cqp-candidate-image.tar
+            ${{ runner.temp }}/cqp-candidate-oci/SHA256SUMS
+            ${{ runner.temp }}/cqp-candidate-oci/candidate-manifest.json
+            ${{ runner.temp }}/cqp-candidate-oci/image-inspect.json
+            ${{ runner.temp }}/cqp-candidate-oci/source-preflight.json
+          if-no-files-found: ignore
+          retention-days: 14
