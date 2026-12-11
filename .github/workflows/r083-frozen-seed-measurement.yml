@@ -1,0 +1,70 @@
+name: R083 BCE original control and actual synthetic seeder
+on:
+  push:
+    branches: [qualification/bce-r083-fixture-seed-measurement-20261211]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  seed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: SemperSupra/truenas-app-foundry
+          ref: fd7b4cf6f9afc82566b46bc6ace3b537f345b8f9
+          path: foundry-r083
+          persist-credentials: false
+      - name: Fetch exact control and prior resource receipt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$GITHUB_REPOSITORY" = mark-e-deyoung/bitmagnet-concept-explorer
+          test "$(git -C foundry-r083 rev-parse HEAD)" = fd7b4cf6f9afc82566b46bc6ace3b537f345b8f9
+          out="$RUNNER_TEMP/r083-seed"
+          mkdir -p "$out"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16512020748/zip" > "$out/control.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16512706119/zip" > "$out/resources.zip"
+          printf '%s  %s\n' 'dad08f4ab5f05437e099fcff2bc7da5920c7c74d59e741c9fa68bf69bd47c1a4' "$out/control.zip" | sha256sum -c -
+          printf '%s  %s\n' '74e92b6c6dd9f2defa7ba519e9cba9417e45aff61e1e9dbefae93cc4610d1d23' "$out/resources.zip" | sha256sum -c -
+      - name: Exercise pinned seeder with exact control, no network and retained bytes
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          out="$RUNNER_TEMP/r083-seed"
+          root=$(mktemp -d "$RUNNER_TEMP/bce-r083-seed-XXXXXX")
+          cleanup() {
+            sudo rm -f "$root/graph.json" "$root/password"
+            sudo rmdir "$root"
+          }
+          trap cleanup EXIT
+          sudo chown 65532:65532 "$root"
+          sudo chmod 0700 "$root"
+          export FOUNDRY_ROOT="$GITHUB_WORKSPACE/foundry-r083"
+          export BCE_SEED_ROOT="$root" BCE_CONTROL_ZIP="$out/control.zip"
+          export BCE_RESOURCE_ZIP="$out/resources.zip" BCE_RECEIPT="$out/seed-receipt.json"
+          python3 tests/release/frozen_seed_measurement.py
+          cleanup
+          trap - EXIT
+          test ! -e "$root"
+          python3 - "$out/seed-receipt.json" <<'PY'
+          import json,pathlib,sys
+          p=pathlib.Path(sys.argv[1]); d=json.loads(p.read_text())
+          d["owned_fixture_directory_absent"]=True
+          p.write_text(json.dumps(d,indent=2,sort_keys=True)+"\n")
+          PY
+          rm -f "$out/control.zip" "$out/resources.zip"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r083-synthetic-seed-receipt
+          path: ${{ runner.temp }}/r083-seed/seed-receipt.json
+          if-no-files-found: error
+          retention-days: 7
