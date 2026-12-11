@@ -98,7 +98,14 @@ test('narrow equivalent 400%-reflow and keyboard traversable graph',async({page}
  }}));
  await page.reload();
  await expect(page.locator('#concept-list button')).toHaveCount(6);
- await page.locator('#concept-visual > summary').click();
+ // Reload may preserve native disclosure state. Observe it before using the
+ // user-facing summary so we never accidentally close an already open map.
+ const disclosure=page.locator('#concept-visual');
+ const wasOpen=await disclosure.evaluate(el=>el.open);
+ console.log('dense-graph disclosure after reload:',wasOpen?'open':'closed');
+ if(!wasOpen) await disclosure.locator('summary').click();
+ await expect(disclosure).toHaveAttribute('open','');
+ await expect(region).toBeVisible();
  const dense=await region.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth}));
  expect(dense.scroll).toBeGreaterThan(dense.width);
  await reflow(page,'dense graph at 320 CSS px');
