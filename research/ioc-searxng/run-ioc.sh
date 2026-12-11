@@ -5,8 +5,8 @@ set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
-MODE="${1:?mode required: normal or json-disabled}"
-case "$MODE" in normal|json-disabled) ;; *) echo "unsupported mode" >&2; exit 2;; esac
+MODE="${1:?mode required: normal, json-disabled or engines-off}"
+case "$MODE" in normal|json-disabled|engines-off) ;; *) echo "unsupported mode" >&2; exit 2;; esac
 SEARX='ghcr.io/searxng/searxng:2026.11.23-a7163d091@sha256:a7fc607aa6723f5a8982105bcc5ffba4d1b9fc7c6922a31a88d6e4cba49ef12a'
 BUILDER='golang:1.27.1-bookworm@sha256:8d48e12ec56735e9358640898b9d9b9fcca110612ed8a5567438c0a1baa24e66'
 RUN="${GITHUB_RUN_ID:-local-$$}"
@@ -61,6 +61,11 @@ docker network create --internal "$NETWORK"
   { echo 'network not internally isolated' >&2; exit 1; }
 
 SETTINGS="$ROOT/research/ioc-searxng/settings-enabled.yml"
+BCE_SEARXNG_URL='http://searxng:8080/search'
+if [[ "$MODE" == "engines-off" ]]; then
+  SETTINGS="$ROOT/research/ioc-searxng/settings-off.yml"
+  BCE_SEARXNG_URL=''
+fi
 if [[ "$MODE" == "json-disabled" ]]; then
   SETTINGS="$LOG_DIR/settings-json-disabled.yml"
   sed 's/formats: \[html, json\]/formats: [html]/' \
@@ -87,7 +92,7 @@ docker run -d --name "$BCE_NAME" --network "$NETWORK" --network-alias bce \
   -e BCE_AUTH_USER='fixture-user' \
   -e BCE_AUTH_PASSWORD='fixture-password-long-rdte' \
   -e BCE_BITMAGNET_GRAPHQL="http://${MOCK_IP}:8091/graphql" \
-  -e BCE_SEARXNG_URL='http://searxng:8080/search' \
+  -e "BCE_SEARXNG_URL=$BCE_SEARXNG_URL" \
   "$BCE_IMAGE" >/dev/null
 
 docker run -d --name "$SEARX_NAME" --network "$NETWORK" --network-alias searxng \
