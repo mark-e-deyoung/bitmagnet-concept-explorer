@@ -1,0 +1,165 @@
+name: R074 BCE native TrueNAS intake — exact archive and Foundry substrate preflight
+on:
+  push:
+    branches: [qualification/bce-r074-native-truenas-intake-20261211]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native-intake:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout the exact public artifact source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: cd43ba980721829578eda29e414f7a96618d21e4
+      - name: Verify and consume the immutable successful public artifact without rebuilding
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = cd43ba980721829578eda29e414f7a96618d21e4
+          test "$GITHUB_REPOSITORY" = mark-e-deyoung/bitmagnet-concept-explorer
+          out="$RUNNER_TEMP/r073-archive-runtime"
+          mkdir -p "$out"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48747679898" > "$out/run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16501779123" > "$out/artifact.json"
+          python3 - "$out" <<'PY'
+          import json, pathlib, sys
+          p=pathlib.Path(sys.argv[1])
+          run=json.loads((p/"run.json").read_text())
+          art=json.loads((p/"artifact.json").read_text())
+          assert run["id"]==48747679898
+          assert run["head_sha"]=="cd43ba980721829578eda29e414f7a96618d21e4"
+          assert run["status"]=="completed" and run["conclusion"]=="success"
+          assert art["id"]==16501779123 and not art["expired"]
+          assert art["name"]=="cqp-local-bce-oci-48747679898"
+          assert art["workflow_run"]["id"]==run["id"]
+          assert art["size_in_bytes"] <= 32*1024*1024
+          PY
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16501779123/zip" > "$out/artifact.zip"
+          printf '%s  %s\n' '9d2e7374aeff10792215f129b816015c6134453ae4ff98817feaa625d1c88b49' "$out/artifact.zip" | sha256sum -c -
+          python3 - "$out" <<'PY'
+          import hashlib, json, pathlib, subprocess, sys, zipfile
+          p=pathlib.Path(sys.argv[1])
+          names=("bce-cqp-candidate-image.tar","SHA256SUMS","candidate-manifest.json")
+          with zipfile.ZipFile(p/"artifact.zip") as z:
+              for name in names:
+                  entries=[i for i in z.infolist() if i.filename==name]
+                  assert len(entries)==1, "unexpected artifact layout: "+name
+                  assert entries[0].file_size <= (128*1024*1024 if name.endswith(".tar") else 65536)
+                  # Read only exact named members, never extract arbitrary paths.
+                  (p/name).write_bytes(z.read(entries[0]))
+          m=json.loads((p/"candidate-manifest.json").read_text())
+          assert m["schema"]=="cqp-oci-candidate-v1"
+          assert m["source_sha"]=="cd43ba980721829578eda29e414f7a96618d21e4"
+          assert m["source_tree"]==subprocess.check_output(["git","rev-parse","HEAD^{tree}"],text=True).strip()
+          assert m["containerfile_blob"]==subprocess.check_output(["git","hash-object","Containerfile"],text=True).strip()
+          assert m["version"]==pathlib.Path("VERSION").read_text().strip()
+          assert m["image_name"]=="cqp-local-bce:src-cd43ba980721"
+          assert m["image_config_id"]=="sha256:2733250041752c4998994c232f0663962ae4d87b9a39febfdf166f63954f75d4"
+          assert m["registry_digest"] is None and m["release_admitted"] is False
+          assert m["archive_reload_identity"]=="PASS" and m["health"]=="healthy"
+          tar=p/"bce-cqp-candidate-image.tar"
+          with tar.open("rb") as f: digest=hashlib.file_digest(f,"sha256").hexdigest()
+          assert digest=="a4ba3cb249ef7a700b3e8d52ce0c3f9db09d5b0df9ef284c1f52c8d20612326d"
+          assert digest==m["archive_sha256"]==(p/"SHA256SUMS").read_text().split()[0]
+          assert tar.stat().st_size==m["archive_bytes"]
+          receipt={"schema":"bce-archive-runtime-witness/v1","source_sha":m["source_sha"],"version":m["version"],"workflow_run_id":48747679898,"artifact_id":16501779123,"archive_sha256":digest,"image_config_id":m["image_config_id"],"registry_digest":None,"release_admitted":False,"native_truenas_qualified":False}
+          (p/"receipt.json").write_text(json.dumps(receipt,sort_keys=True,indent=2)+"\n")
+          PY
+          docker image load -i "$out/bce-cqp-candidate-image.tar"
+          image='cqp-local-bce:src-cd43ba980721'
+          expected='sha256:2733250041752c4998994c232f0663962ae4d87b9a39febfdf166f63954f75d4'
+          test "$(docker image inspect "$image" --format '{{.Id}}')" = "$expected"
+          alias="ghcr.io/mark-e-deyoung/bitmagnet-concept-explorer:$(tr -d '\r\n' <VERSION)"
+          docker image tag "$image" "$alias"
+          test "$(docker image inspect "$alias" --format '{{.Id}}')" = "$expected"
+          rm -f "$out/artifact.zip" "$out/bce-cqp-candidate-image.tar"
+          echo "R073_EXACT_EXPORTED_ARCHIVE_LOADED_AND_LOCALLY_BOUND_PASS"
+      - name: Read exact previously qualified public Foundry native-app harness
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: SemperSupra/truenas-app-foundry
+          ref: 4b6f6542c9d4e5df21218a3a0e6a04b21a524344
+          path: foundry-native-reference
+          persist-credentials: false
+      - name: Qualify target and vendored source identity without starting a guest
+        shell: bash
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          set -Eeuo pipefail
+          test "$(git -C foundry-native-reference rev-parse HEAD)" = 4b6f6542c9d4e5df21218a3a0e6a04b21a524344
+          (
+            cd foundry-native-reference
+            python3 -m unittest -v tools.rdte.test_foundry_vendored_truenas_t2
+            bash -n tools/rdte/vendor/truenas-kvm/scripts/gha_kvm_truenas_rdte.sh
+          )
+          python3 - "$RUNNER_TEMP/r073-archive-runtime/receipt.json" <<'PY'
+          import json, pathlib, subprocess, sys
+          root=pathlib.Path("foundry-native-reference").resolve()
+          sys.path.insert(0,str(root/"tools"))
+          import truenas_target_profile as profiles
+          registry=profiles.load_registry(root/".foundry/truenas-target-tracks.json")
+          target=[r for r in registry["targets"] if r["version"]=="25.04.2.6"]
+          assert len(target)==1
+          row=target[0]
+          assert row["middleware_commit"]=="244b717370fe35fb9eefc3096acfbc25f12b57b6"
+          assert row["accepted_runtime_rung"]=="T5"
+          profile=root/row["profile"]
+          blob=subprocess.check_output(["git","hash-object",str(profile)],text=True).strip()
+          assert blob==row["profile_contract"]["profile_blob_sha"]=="631467044411c96a0fe6d361688b99a794f07c80"
+          vendor=root/"tools/rdte/vendor/truenas-kvm"
+          prov=json.loads((vendor/"SOURCE-PROVENANCE.json").read_text())
+          assert prov["source_commit"]=="8744304c3c0a332460b1c5db97a2fb1e9562b222"
+          assert prov["no_product_F0_F5_claim"] is True
+          targets=json.loads((vendor/"config/truenas-rdte-targets.json").read_text())
+          assert targets["policy"]["heavyweight_slot"]=="shared-one-at-a-time"
+          assert targets["policy"]["vendor_digest_sidecar_required"] is True
+          pinned=[r for r in targets["targets"] if r["version"]==row["version"]]
+          assert len(pinned)==1 and pinned[0]["foundry_profile_blob"]==blob
+          assert pinned[0]["middleware_commit"]==row["middleware_commit"]
+          receipt_path=pathlib.Path(sys.argv[1])
+          artifact=json.loads(receipt_path.read_text())
+          assert artifact["native_truenas_qualified"] is False
+          assert artifact["release_admitted"] is False
+          prepared={
+              "schema":"bce-disposable-native-intake-evidence/v1",
+              "classification":"PREPARED_ONLY",
+              "source_sha":artifact["source_sha"],
+              "artifact":artifact,
+              "target_version":row["version"],
+              "target_profile_blob":blob,
+              "middleware_commit":row["middleware_commit"],
+              "foundry_reference_commit":"4b6f6542c9d4e5df21218a3a0e6a04b21a524344",
+              "vendor_source_commit":prov["source_commit"],
+              "verified_vendor_blobs":len(prov["files"]),
+              "reference_native_consumer":"model-compass",
+              "reference_native_receipts":[45198937198,45239261275],
+              "runtime":"stock-qemu-kvm",
+              "guest_ram_gib":8,
+              "heavyweight_slot":"shared-one-at-a-time",
+              "required_next":["BCE-specific Foundry native adapter review","single-use disposable guest admission","guest-local image transport and immutable digest readback","BCE native lifecycle and retained synthetic graph/auth evidence","owned guest retirement"],
+              "native_adapter_admitted":False,
+              "guest_lease_admitted":False,
+              "guest_started":False,
+              "native_product_F2_F6":"NOT_RUN",
+              "registry_publication":False,
+              "physical_site_access":False,
+          }
+          receipt_path.with_name("native-intake.json").write_text(json.dumps(prepared,indent=2,sort_keys=True)+"\n")
+          print("BCE_NATIVE_INTAKE_PREPARED_ONLY; no guest launch, product apply or release")
+          PY
+      - name: Retain minimized source-only intake evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r074-bce-disposable-native-intake
+          path: ${{ runner.temp }}/r073-archive-runtime/native-intake.json
+          if-no-files-found: warn
+          retention-days: 7
