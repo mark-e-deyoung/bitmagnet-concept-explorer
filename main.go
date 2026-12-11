@@ -127,7 +127,11 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
 }
-func handler() http.Handler {
+// handler preserves a test-only source-compatible entrypoint.
+// Production provides an already resolved credential to both auth layers.
+func handler() http.Handler { return constructHandler("", "", false) }
+func handlerWithAuth(user, password string) http.Handler { return constructHandler(user, password, true) }
+func constructHandler(user, password string, preResolved bool) http.Handler {
 	mux := http.NewServeMux()
 	registerExecution(mux)
 	registerSovereign(mux)
@@ -140,7 +144,12 @@ func handler() http.Handler {
 	registerSweepLimits(mux)
 	registerProposals(mux)
 	registerConceptCatalog(mux)
-	inspectionEnabled := registerBTSEInspection(mux)
+	inspectionEnabled := false
+	if preResolved {
+		inspectionEnabled = registerBTSEInspectionWithCredentials(mux, user, password)
+	} else {
+		inspectionEnabled = registerBTSEInspection(mux)
+	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"status": "ok", "mode": "read-only-optional"})
 	})
@@ -281,7 +290,7 @@ func main() {
 	if err := validateListenAuth(*addr, user, password); err != nil {
 		log.Fatal(err)
 	}
-	server := &http.Server{Addr: *addr, Handler: authenticated(handler(), user, password), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: sweepHTTPWriteTimeout, IdleTimeout: 30 * time.Second}
+	server := &http.Server{Addr: *addr, Handler: authenticated(handlerWithAuth(user, password), user, password), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: sweepHTTPWriteTimeout, IdleTimeout: 30 * time.Second}
 	log.Printf("concept explorer prototype listening on %s", *addr)
 	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(fmt.Errorf("serve: %w", err))
