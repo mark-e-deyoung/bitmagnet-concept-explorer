@@ -1,18 +1,18 @@
-name: R062 native SearXNG plus BCE private-ingress IOC research
+name: R064 native SearXNG effective-engine-off IOC qualification
 on:
   push:
-    branches: [qualification/bce-r062-searxng-ioc-fixture-20261211, qualification/bce-r063-direct-engine-bypass-20261211]
+    branches: [qualification/bce-r064-effective-engine-off-20261211]
 permissions:
   contents: read
 jobs:
   qualify:
-    name: R062 ${{ matrix.mode }} internal-only SearXNG
+    name: R064 ${{ matrix.mode }} internal-only SearXNG
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        mode: [normal, json-disabled]
+        mode: [engines-off]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
