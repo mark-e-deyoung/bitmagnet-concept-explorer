@@ -33,6 +33,7 @@ cleanup() {
 }
 trap cleanup EXIT
 test "$(git -C "$APPS" rev-parse HEAD)" = "$PIN" || { echo "Pinned upstream mismatch" >&2; exit 1; }
+CATALOG_BEFORE="$(git -C "$ROOT" hash-object "$ROOT/ix-dev/community/bitmagnet-concept-explorer/ix_values.yaml")"
 cp -a "$ROOT/ix-dev/community/bitmagnet-concept-explorer" "$APPS/ix-dev/community/"
 sudo mkdir -p "$GRAPH_DIR"
 sudo cp "$ROOT/fixtures/concept-graph.synthetic.json" "$GRAPH_FILE"
@@ -133,10 +134,14 @@ test "$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "org.open
 test "$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.version"}}')" = "$RELEASE_VERSION"
 test "$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.source"}}')" = "https://github.com/mark-e-deyoung/bitmagnet-concept-explorer"
 test "$(docker image inspect "$IMAGE" --format '{{.Config.User}}')" = "65532:65532"
+EXPECTED_IMAGE_ID="$(docker image inspect "$IMAGE" --format '{{.Id}}')"
+test -n "$EXPECTED_IMAGE_ID"
 docker compose -p "$PROJECT" -f "$COMPOSE" config >/dev/null
 docker compose -p "$PROJECT" -f "$COMPOSE" up -d --pull never
 CID="$(docker compose -p "$PROJECT" -f "$COMPOSE" ps -q bitmagnet-concept-explorer)"
 test -n "$CID"
+test "$(docker inspect "$CID" --format '{{.Image}}')" = "$EXPECTED_IMAGE_ID" || { echo "Realized container image differs from selected local candidate" >&2; exit 1; }
+echo "RENDERED_CONTAINER_EXACT_LOCAL_IMAGE_BIND_PASS"
 docker inspect "$CID" | "$WORK/venv/bin/python" -c '
 import json, sys
 c = json.load(sys.stdin)[0]
@@ -167,6 +172,34 @@ response = json.loads(Path(os.environ["WORK"], "concepts.json").read_text())
 assert response.get("authority_status") == "pinned-preview-not-normative"
 assert any(c.get("id") == "fixture.media" for c in response.get("concepts", []))
 print("GRAPH_API_RUNTIME_PASS: synthetic graph loaded; authority provisional")
+PY
+# Restart only this disposable service. Re-observe the same local image and
+# retained read-only generated inputs, rather than treating a healthy endpoint
+# as proof of the artifact that was actually realized.
+docker compose -p "$PROJECT" -f "$COMPOSE" restart bitmagnet-concept-explorer
+RESTARTED_CID="$(docker compose -p "$PROJECT" -f "$COMPOSE" ps -q bitmagnet-concept-explorer)"
+test "$RESTARTED_CID" = "$CID"
+test "$(docker inspect "$RESTARTED_CID" --format '{{.Image}}')" = "$EXPECTED_IMAGE_ID"
+test "$(sha256sum "$GRAPH_FILE" | cut -d' ' -f1)" = "$GRAPH_HASH"
+test "$(git -C "$ROOT" hash-object "$ROOT/ix-dev/community/bitmagnet-concept-explorer/ix_values.yaml")" = "$CATALOG_BEFORE"
+ready=0
+for attempt in $(seq 1 30); do
+  if curl --noproxy '*' -fsS --max-time 2 "$BASE_URL/healthz" >/dev/null 2>&1; then ready=1; break; fi
+  sleep 1
+done
+test "$ready" = 1 || { docker compose -p "$PROJECT" -f "$COMPOSE" logs --tail=80; exit 1; }
+status="$(curl --noproxy '*' -sS --max-time 5 -o /dev/null -w '%{http_code}' "$BASE_URL/api/v1/concepts")"
+test "$status" = 401
+curl --noproxy '*' -fsS --max-time 10 -u 'fixture-user:fixture-password-not-for-deployment' "$BASE_URL/api/v1/concepts" > "$WORK/concepts-after-restart.json"
+"$WORK/venv/bin/python" - <<'PY'
+import json, os
+from pathlib import Path
+p = Path(os.environ["WORK"])
+before = json.loads((p / "concepts.json").read_text())
+after = json.loads((p / "concepts-after-restart.json").read_text())
+assert after.get("authority_status") == before.get("authority_status") == "pinned-preview-not-normative"
+assert after["concepts"] == before["concepts"], "generated graph changed across restart"
+print("RESTART_EXACT_LOCAL_IMAGE_AND_RETAINED_GRAPH_AUTH_PASS; registry and native target HELD")
 PY
 docker compose -p "$PROJECT" -f "$COMPOSE" down -v --remove-orphans
 test -z "$(docker ps -aq --filter name="$PROJECT")"
