@@ -48,7 +48,7 @@ jobs:
           mkdir -p bin evidence
           GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOFLAGS=-mod=readonly go build -o bin/bce .
           GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOFLAGS=-mod=readonly go build -o bin/bce-cli ./cmd/bce
-          npm install --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
       - name: Run descriptor journey
         if: matrix.arm == 'Journey'
         shell: bash
