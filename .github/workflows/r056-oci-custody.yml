@@ -1,0 +1,99 @@
+name: R056 offline OCI source-to-image custody and reload witness
+on:
+  push:
+    branches: [qualification/bce-r056-oci-custody-20261211]
+permissions:
+  contents: read
+jobs:
+  custody:
+    name: R056 ephemeral source-image-tar-reload witness
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Acquire reviewed immutable builder before offline build
+        shell: bash
+        run: |
+          set -euo pipefail
+          builder='golang:1.27.1-bookworm@sha256:8d48e12ec56735e9358640898b9d9b9fcca110612ed8a5567438c0a1baa24e66'
+          docker pull "$builder"
+          docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$builder"
+      - name: Build source-pinned disposable OCI without run-time network access
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/r056
+          source_sha="$(git rev-parse --verify HEAD)"
+          echo "$source_sha" > build/r056/source-sha.txt
+          image="bce-r056-source-safe:fixture"
+          docker build --network none --pull=false \
+             --build-arg "SOURCE_REVISION=$source_sha" \
+             --build-arg "RELEASE_VERSION=0.0.0-rdte" \
+             -f Containerfile -t "$image" .
+          docker image inspect "$image" > build/r056/image-before.json
+          python3 - <<'PY'
+          import json, pathlib
+          i=json.loads(pathlib.Path("build/r056/image-before.json").read_text())[0]
+          c=i["Config"]
+          expected=pathlib.Path("build/r056/source-sha.txt").read_text().strip()
+          assert c["Labels"]["org.opencontainers.image.revision"]==expected
+          assert c["Labels"]["org.opencontainers.image.version"]=="0.0.0-rdte"
+          assert c["Labels"]["org.opencontainers.image.source"]=="https://github.com/mark-e-deyoung/bitmagnet-concept-explorer"
+          assert c["User"] in ("65532:65532","65532")
+          assert i["Os"]=="linux" and i["Architecture"]=="amd64"
+          assert c["Healthcheck"]["Test"]==["CMD","/bce","-healthcheck"]
+          assert c["Entrypoint"]==["/bce"]
+          assert c["ExposedPorts"]=={"3086/tcp":{}}
+          print("R056_OCI_LABELS_AND_PLATFORM_PASS",i["Id"])
+          PY
+      - name: Check immutable local archive custody and closed roundtrip
+        shell: bash
+        run: |
+          set -euo pipefail
+          image="bce-r056-source-safe:fixture"
+          before="$(docker image inspect --format '{{.Id}}' "$image")"
+          docker image save "$image" -o build/r056/disposable-oci.tar
+          sha256sum build/r056/disposable-oci.tar | tee build/r056/local-archive.sha256
+          docker image rm -f "$image"
+          docker image load -i build/r056/disposable-oci.tar
+          after="$(docker image inspect --format '{{.Id}}' "$image")"
+          test "$before" = "$after"
+          docker image inspect "$image" > build/r056/image-after.json
+          python3 - <<'PY'
+          import json,pathlib
+          a=json.loads(pathlib.Path("build/r056/image-before.json").read_text())[0]
+          b=json.loads(pathlib.Path("build/r056/image-after.json").read_text())[0]
+          for k in ("Id","Os","Architecture"):
+             assert a[k]==b[k],k
+          for k in ("User","Entrypoint","Healthcheck","ExposedPorts","Labels"):
+             assert a["Config"][k]==b["Config"][k],k
+          print("R056_OCI_SAVE_RELOAD_IDENTITY_PASS",b["Id"])
+          # Public artifact metadata must exclude full native runtime/image inspect.
+          verdict={
+            "schema":"bce-oci-custody-reference/v0",
+            "source_sha":pathlib.Path("build/r056/source-sha.txt").read_text().strip(),
+            "image_id":b["Id"],
+            "release_version":"0.0.0-rdte",
+            "registry_digest":None,
+            "publication":"NOT_PUBLISHED",
+            "native_truenas_qualified":False,
+            "physical_egress_qualified":False,
+            "save_reload_identity":"PASS",
+            "local_save_sha256":pathlib.Path("build/r056/local-archive.sha256").read_text().split()[0],
+          }
+          pathlib.Path("build/r056/sanitized-verdict.json").write_text(json.dumps(verdict,sort_keys=True,indent=2)+"\n")
+          PY
+          rm -f build/r056/disposable-oci.tar build/r056/image-before.json build/r056/image-after.json
+          test ! -f build/r056/disposable-oci.tar
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r056-oci-source-custody
+          path: |
+            build/r056/source-sha.txt
+            build/r056/local-archive.sha256
+            build/r056/sanitized-verdict.json
+          retention-days: 7
+          if-no-files-found: warn
