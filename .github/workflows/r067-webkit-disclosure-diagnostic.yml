@@ -1,0 +1,33 @@
+name: R067 bounded WebKit disclosure-state diagnostic
+on:
+  push:
+    branches: [qualification/bce-r067-webkit-disclosure-state-20261211]
+permissions:
+  contents: read
+jobs:
+  webkit:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Confirm exact source and retained browser dependency closure
+        run: |
+          git rev-parse HEAD
+          npm ci --ignore-scripts --no-audit --no-fund
+          git diff --exit-code -- package.json package-lock.json
+          npx playwright install --with-deps webkit
+      - name: Repeated dense graph reflow and keyboard test, no retries
+        env:
+          CI: '1'
+        run: npx playwright test --config playwright.crossbrowser.config.mjs --project=webkit-mobile --grep 'narrow equivalent 400%-reflow' --repeat-each=3 --workers=1 --retries=0
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r067-webkit-disclosure-evidence
+          path: |
+            build/playwright-crossbrowser-results
+            build/playwright-crossbrowser-report
+          if-no-files-found: warn
+          retention-days: 7
