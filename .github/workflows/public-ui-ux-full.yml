@@ -37,9 +37,10 @@ jobs:
           git rev-parse HEAD
           node --version
           node -e 'if (Number(process.versions.node.split(".")[0])<22)process.exit(1)'
-      - name: Derive and verify npm dependency lock within disposable job
+      - name: Use retained reviewed npm dependency lock
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
+          git diff --exit-code -- package.json package-lock.json
       - name: Install independent three-engine browser binaries
         run: npx playwright install --with-deps chromium firefox webkit
       - name: Verify UI control inventory manifest and drift gate
@@ -74,9 +75,10 @@ jobs:
           git rev-parse HEAD
           node --version
           node -e 'if (Number(process.versions.node.split(".")[0])<22)process.exit(1)'
-      - name: Generate verified npm dependency closure in disposable runner
+      - name: Use retained reviewed npm dependency lock
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
+          git diff --exit-code -- package.json package-lock.json
       - name: Install pinned Playwright Chromium
         run: npx playwright install --with-deps chromium
       - name: Run localhost synthetic Lighthouse whole-user-flow audit
@@ -123,9 +125,10 @@ jobs:
           uname -m
           node --version
           node -e 'if (Number(process.versions.node.split(".")[0])<22)process.exit(1)'
-      - name: Generate verified npm dependency closure in disposable runner
+      - name: Use retained reviewed npm dependency lock
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
+          git diff --exit-code -- package.json package-lock.json
       - name: Verify UI control inventory manifest and drift gate
         run: npm run ux:manifest-check
       - name: Install independent WebKit binary on macOS
