@@ -5,7 +5,7 @@
 *{box-sizing:border-box} :root{color-scheme:light dark;font:16px/1.55 system-ui;--accent:#176875}
 body{max-width:980px;margin:1.5rem auto;padding:0 1rem} h1{font-size:clamp(1.6rem,4vw,2.4rem);line-height:1.2}
 section{border:1px solid #8889;border-radius:12px;padding:1rem;margin:1rem 0}
-p,td,pre,code{overflow-wrap:anywhere} button,input,select{font:inherit;min-height:44px;padding:.5rem;max-width:100%}
+p,td,pre,code,dd{overflow-wrap:anywhere} button,input,select{font:inherit;min-height:44px;padding:.5rem;max-width:100%}
 button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #b45c30;outline-offset:3px}
 label{display:block;font-weight:650;margin-top:.7rem} input:not([type=checkbox]),select{width:100%}
 table{width:100%;table-layout:fixed;border-collapse:collapse;text-align:left} td,th{padding:.45rem;border-bottom:1px solid #8885;overflow-wrap:anywhere}
@@ -35,7 +35,7 @@ fieldset{border:1px solid #8887;border-radius:8px;margin:.8rem 0;padding:.75rem}
 <p class="note">Do not reuse an ID for different parameters. Failed or unresolved operations are not automatically retried.</p>
 <p id="status" role="status" aria-live="polite">No acquisition requested.</p></section>
 <section id="result" aria-labelledby="result-title" hidden><h2 id="result-title">Verified sample</h2>
-<p id="receipt"></p><p>Only this inspected range is verified. Complete file/torrent availability and meaning remain unknown.</p>
+<p id="receipt"></p><dl id="sample-evidence" aria-label="Verified range and request correlation"></dl><p>Only this inspected range is verified. Complete file/torrent availability and meaning remain unknown.</p>
 <label for="view">Display</label><select id="view"><option value="text">UTF-8 text</option><option value="hex">Hexadecimal bytes</option></select>
 <pre id="content" aria-label="Verified sample bytes"></pre><section id="descriptor-result" hidden aria-labelledby="descriptor-result-title"><h3 id="descriptor-result-title">NFO observation</h3><p id="descriptor-provenance"></p><dl id="descriptor-claims"></dl><pre id="descriptor-text" aria-label="Decoded NFO text"></pre></section>
 </section></main>
@@ -58,7 +58,7 @@ async function request(path,body){
  if(!res.ok)throw Error(v.error||"HTTP_"+res.status);
  return v;
 }
-function resetResult(){bytes=null;$("result").hidden=true;$("descriptor-result").hidden=true;$("confirm").checked=false}
+function resetResult(){bytes=null;$("result").hidden=true;$("descriptor-result").hidden=true;$("sample-evidence").replaceChildren();$("confirm").checked=false}
 function addRow(index,identity,state){
  const row=document.createElement("tr");for(const value of [index,identity,state]){const cell=document.createElement("td");cell.textContent=value;row.append(cell)}$("rows").append(row)
 }
@@ -75,6 +75,18 @@ function showDescriptors(candidates){
  for(const c of candidates){const row=document.createElement("p");const label=document.createElement("span");label.textContent=c.path+" · "+c.kind+" · "+c.size+" B · "+c.mode+" ";row.append(label);
  if(c.length>0&&c.length<=4096){const b=document.createElement("button");b.type="button";b.textContent="Prepare "+c.path;b.addEventListener("click",()=>{if(busy||!manifest)return;resetResult();$("file").value=c.index;$("offset").value=0;$("length").value=c.length;newID();text("status","Descriptor request prepared. Set the piece budget and explicitly confirm acquisition.");controls();$("budget").focus()});row.append(b)}
  else{const msg=document.createElement("span");msg.textContent="Requires a format-aware acquisition adapter.";row.append(msg)}box.append(row)}
+}
+function renderSampleEvidence(q,r){
+ const details=$("sample-evidence");details.replaceChildren();
+ const entries=[
+  ["Request ID",q.request_id],["Sample ID",r.sample_id],
+  ["Target infohash",r.target],["Manifest SHA-256",r.manifest_sha256],
+  ["Admitted epoch",String(r.epoch)],["File index",String(r.file_index)],
+  ["Verified range",r.offset+"–"+(r.offset+r.length-1)+" ("+r.length+" bytes)"],
+  ["Required piece bytes",String(r.piece_bytes)],["Content SHA-256",r.sha256],
+  ["Verification",r.verification+" · "+r.semantic_scope]
+ ];
+ for(const [label,value] of entries){const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value;details.append(dt,dd)}
 }
 function showNFO(o){if(!o||o.trust!=="SOURCE_CLAIMS_NOT_VERIFIED")return;text("descriptor-provenance",o.format+" · "+o.encoding+" · "+o.coverage+" · Source claims, not verified facts.");const dl=$("descriptor-claims");dl.replaceChildren();for(const [k,v] of Object.entries(o.claims||{})){const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=k;dd.textContent=v;dl.append(dt,dd)}text("descriptor-text",o.text||"");$("descriptor-result").hidden=false}
 $("new-id").addEventListener("click",newID);
@@ -113,7 +125,7 @@ $("sample").addEventListener("click",async()=>{
  const received=Uint8Array.from(atob(out.content_base64),c=>c.charCodeAt(0));
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",received)),b=>b.toString(16).padStart(2,"0")).join("");
  if(out.request_id!==q.request_id||r.target!==q.target||r.manifest_sha256!==q.manifest_sha256||r.file_index!==q.file_index||r.offset!==q.offset||r.length!==q.length||r.epoch!==q.epoch||r.piece_bytes>q.max_piece_bytes||r.complete_torrent!==false||r.verification!=="VERIFIED_RANGE"||r.semantic_scope!=="INSPECTED_RANGE_ONLY"||received.length!==q.length||digest!==r.sha256)throw Error("RECEIPT_OR_DIGEST_MISMATCH");
- bytes=received;text("receipt",r.length+" verified bytes · offset "+r.offset+" · piece closure "+r.piece_bytes+" B · SHA-256 "+r.sha256);render();$("result").hidden=false;showNFO(out.descriptor_enrichment);text("status","Verified sample ready.");
+ bytes=received;text("receipt",r.length+" verified bytes · offset "+r.offset+" · piece closure "+r.piece_bytes+" B · SHA-256 "+r.sha256);renderSampleEvidence(q,r);render();$("result").hidden=false;showNFO(out.descriptor_enrichment);text("status","Verified sample ready.");
  }catch(e){text("status","Sample unresolved: "+e.message+". Retain request ID for explicit reconciliation.")}
  finally{busy=false;controls()}
 });
