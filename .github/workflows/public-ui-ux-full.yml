@@ -9,6 +9,9 @@ on:
       - "scripts/ux/**"
       - "playwright*.mjs"
       - "package*.json"
+      - "main.go"
+      - "btse_inspection.go"
+      - "ix-dev/community/bitmagnet-concept-explorer/**"
       - ".github/workflows/public-ui-ux-full.yml"
   workflow_dispatch:
 

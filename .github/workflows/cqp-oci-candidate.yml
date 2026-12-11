@@ -9,6 +9,12 @@ on:
       - 'Containerfile'
       - 'VERSION'
       - 'package-lock.json'
+      - 'main.go'
+      - 'btse_inspection.go'
+      - 'auth_password_file_test.go'
+      - 'btse_inspection_fileauth_test.go'
+      - 'ix-dev/community/bitmagnet-concept-explorer/**'
+      - 'web/**'
       - '.github/workflows/cqp-oci-candidate.yml'
   workflow_dispatch:
 
