@@ -15,6 +15,9 @@ PINNED_APPS_COMMIT="77058ecb5b28199f35150912cacb13283a6fb244"
 APPS_DIR="${REPO_ROOT}/truenas-apps"
 PROJECT_NAME="bce-foundry-f3-$$"
 CONTAINER_IMAGE="ghcr.io/mark-e-deyoung/bitmagnet-concept-explorer:0.0.1"
+# This is a disposable catalog-version fixture, not a released image.
+SOURCE_REVISION="$(git -C "${REPO_ROOT}" rev-parse --verify HEAD)"
+RELEASE_VERSION="${CONTAINER_IMAGE##*:}"
 
 FIXTURE_USER="fixture-user"
 FIXTURE_PASS="fixture-password-not-for-deployment"
@@ -225,20 +228,69 @@ echo ">>> [Stage F1] PASS: Rendered target profile verified."
 echo ""
 echo ">>> [Stage F2] Building and verifying local OCI container image"
 
-echo "Building ${CONTAINER_IMAGE} locally via Containerfile..."
-if ! docker build -f "${REPO_ROOT}/Containerfile" -t "${CONTAINER_IMAGE}" "${REPO_ROOT}"; then
-  echo "Retrying docker build with GO_BUILDER_IMAGE=golang:1.27.1-bookworm..."
-  docker build --build-arg GO_BUILDER_IMAGE=golang:1.27.1-bookworm -f "${REPO_ROOT}/Containerfile" -t "${CONTAINER_IMAGE}" "${REPO_ROOT}"
+echo "Building ${CONTAINER_IMAGE} locally via the reviewed digest-pinned builder..."
+# Do not retry with a floating builder if the approved digest is unavailable.
+docker build \
+  --build-arg "SOURCE_REVISION=${SOURCE_REVISION}" \
+  --build-arg "RELEASE_VERSION=${RELEASE_VERSION}" \
+  -f "${REPO_ROOT}/Containerfile" -t "${CONTAINER_IMAGE}" "${REPO_ROOT}"
+
+# Negative build admissions are deliberately source-only and disposable.
+# Require the exact *identity rejection*, not an unrelated builder/network failure.
+if docker build --target build \
+    --build-arg "SOURCE_REVISION=not-a-source-commit" \
+    --build-arg "RELEASE_VERSION=${RELEASE_VERSION}" \
+    -f "${REPO_ROOT}/Containerfile" "${REPO_ROOT}" >"${WORK_DIR}/invalid-revision.log" 2>&1; then
+  echo "::error::Builder accepted an invalid source revision" >&2
+  exit 1
+fi
+if ! grep -q 'SOURCE_REVISION must be a lowercase 40-hex source commit' "${WORK_DIR}/invalid-revision.log"; then
+  echo "::error::Invalid revision did not fail at the intended admission guard" >&2
+  exit 1
+fi
+if docker build --target build \
+    --build-arg "SOURCE_REVISION=${SOURCE_REVISION}" \
+    -f "${REPO_ROOT}/Containerfile" "${REPO_ROOT}" >"${WORK_DIR}/missing-version.log" 2>&1; then
+  echo "::error::Builder accepted an omitted release version" >&2
+  exit 1
+fi
+if ! grep -q 'RELEASE_VERSION must be an explicit semantic version' "${WORK_DIR}/missing-version.log"; then
+  echo "::error::Missing version did not fail at the intended admission guard" >&2
+  exit 1
 fi
 
 echo "Verifying local OCI container image metadata..."
 IMAGE_USER="$(docker image inspect "${CONTAINER_IMAGE}" --format '{{.Config.User}}')"
 IMAGE_EXPOSE="$(docker image inspect "${CONTAINER_IMAGE}" --format '{{range $p, $v := .Config.ExposedPorts}}{{$p}} {{end}}')"
 IMAGE_ENTRYPOINT="$(docker image inspect "${CONTAINER_IMAGE}" --format '{{range .Config.Entrypoint}}{{.}} {{end}}')"
+IMAGE_REVISION="$(docker image inspect "${CONTAINER_IMAGE}" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
+IMAGE_VERSION="$(docker image inspect "${CONTAINER_IMAGE}" --format '{{index .Config.Labels "org.opencontainers.image.version"}}')"
+IMAGE_SOURCE="$(docker image inspect "${CONTAINER_IMAGE}" --format '{{index .Config.Labels "org.opencontainers.image.source"}}')"
+IMAGE_PLATFORM="$(docker image inspect "${CONTAINER_IMAGE}" --format '{{.Os}}/{{.Architecture}}')"
+IMAGE_HEALTHCHECK="$(docker image inspect "${CONTAINER_IMAGE}" --format '{{json .Config.Healthcheck.Test}}')"
 
 echo "  Image User: ${IMAGE_USER}"
 echo "  Exposed Ports: ${IMAGE_EXPOSE}"
 echo "  Entrypoint: ${IMAGE_ENTRYPOINT}"
+echo "  Image version: ${IMAGE_VERSION}"
+echo "  Source revision: ${IMAGE_REVISION}"
+echo "  Platform: ${IMAGE_PLATFORM}"
+if [[ "${IMAGE_REVISION}" != "${SOURCE_REVISION}" || "${IMAGE_VERSION}" != "${RELEASE_VERSION}" ]]; then
+  echo "::error::OCI source revision/version labels do not match exact input" >&2
+  exit 1
+fi
+if [[ "${IMAGE_SOURCE}" != "https://github.com/mark-e-deyoung/bitmagnet-concept-explorer" ]]; then
+  echo "::error::OCI source label is not the reviewed repository" >&2
+  exit 1
+fi
+if [[ "${IMAGE_PLATFORM}" != "linux/amd64" ]]; then
+  echo "::error::OCI platform mismatch on amd64 public runner" >&2
+  exit 1
+fi
+if [[ "${IMAGE_HEALTHCHECK}" != '["CMD","/bce","-healthcheck"]' ]]; then
+  echo "::error::OCI healthcheck identity mismatch" >&2
+  exit 1
+fi
 
 if [[ "${IMAGE_USER}" != "65532:65532" && "${IMAGE_USER}" != "65532" ]]; then
   echo "::error::OCI Image User mismatch: expected 65532:65532, got ${IMAGE_USER}"
