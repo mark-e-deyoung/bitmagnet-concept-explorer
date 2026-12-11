@@ -81,6 +81,23 @@ func btseHex(s string, n int) bool {
 	b, err := hex.DecodeString(s)
 	return err == nil && len(b) == n && s == strings.ToLower(s)
 }
+// Request IDs cross browser, API, logs and BTSE replay boundaries. Keep them
+// inert ASCII identifiers, not arbitrary user text or paths.
+func btseRequestID(s string) bool {
+	if len(s) == 0 || len(s) > 64 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		b := s[i]
+		if (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') ||
+			(b >= '0' && b <= '9') || (i > 0 && (b == '-' || b == '_' || b == '.')) {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
 func btsePath(s string) bool {
 	if s == "" || len(s) > 1024 || !utf8.ValidString(s) || strings.ContainsFunc(s, unicode.IsControl) ||
 		strings.ContainsAny(s, "\\:") || path.IsAbs(s) || path.Clean(s) != s {
@@ -223,7 +240,7 @@ func (c *btsePreviewClient) Acquire(ctx context.Context, m BTSEPreviewManifest, 
 	}
 	if q.Target != m.Target || q.ManifestSHA256 != m.ManifestSHA256 || q.FileIndex < 0 || q.FileIndex >= len(m.Files) ||
 		q.Offset < 0 || q.Length <= 0 || q.Length > 4096 || q.MaxPieceBytes < q.Length || q.MaxPieceBytes > 8<<20 ||
-		q.Epoch <= 0 || q.RequestID == "" || len(q.RequestID) > 64 ||
+		q.Epoch <= 0 || !btseRequestID(q.RequestID) ||
 		q.Offset > m.Files[q.FileIndex].Size || q.Length > m.Files[q.FileIndex].Size-q.Offset {
 		return r, errors.New("invalid bounded BTSE acquisition request")
 	}
