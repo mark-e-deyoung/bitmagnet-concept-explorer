@@ -1,0 +1,54 @@
+name: R075 frozen BCE archive content verification
+on:
+  push:
+    branches: [qualification/bce-r075-archive-native-transport-contract-20261211]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify bounded archive contract and negative controls
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python3 -m unittest discover -s tests/release -p 'test_verify_native_archive.py' -v
+      - name: Verify actual immutable public archive without loading or rebuilding
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONDONTWRITEBYTECODE: "1"
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$GITHUB_REPOSITORY" = mark-e-deyoung/bitmagnet-concept-explorer
+          out="$RUNNER_TEMP/r075-native-archive"
+          mkdir -p "$out"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48747679898" > "$out/run.json"
+          python3 - "$out/run.json" <<'PY'
+          import json,sys
+          r=json.load(open(sys.argv[1]))
+          assert r["id"]==48747679898 and r["head_sha"]=="cd43ba980721829578eda29e414f7a96618d21e4"
+          assert r["status"]=="completed" and r["conclusion"]=="success"
+          PY
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16501779123/zip" > "$out/artifact.zip"
+          printf '%s  %s\n' '9d2e7374aeff10792215f129b816015c6134453ae4ff98817feaa625d1c88b49' "$out/artifact.zip" | sha256sum -c -
+          python3 - "$out" <<'PY'
+          import pathlib,sys,zipfile
+          p=pathlib.Path(sys.argv[1])
+          with zipfile.ZipFile(p/"artifact.zip") as z:
+              members=[i for i in z.infolist() if i.filename=="bce-cqp-candidate-image.tar"]
+              assert len(members)==1 and members[0].file_size<=128*1024*1024
+              (p/"image.tar").write_bytes(z.read(members[0]))
+          PY
+          python3 tests/release/verify_native_archive.py "$out/image.tar" --out "$out/receipt.json"
+          rm -f "$out/image.tar" "$out/artifact.zip"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r075-native-archive-content-receipt
+          path: ${{ runner.temp }}/r075-native-archive/receipt.json
+          if-no-files-found: error
+          retention-days: 7

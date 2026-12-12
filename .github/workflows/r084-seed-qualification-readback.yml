@@ -1,0 +1,46 @@
+name: R084 BCE read-only CI evidence correlation
+on:
+  push:
+    branches: [qualification/bce-r084-readback-diagnostics-20261211]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests/release -p 'test_observe_seed_qualification.py' -v
+  readback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Observe existing exact run and verify original receipt bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$GITHUB_REPOSITORY" = mark-e-deyoung/bitmagnet-concept-explorer
+          out="$RUNNER_TEMP/r084-readback"
+          mkdir -p "$out"
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/qualification/bce-r083-fixture-seed-measurement-20261211" > "$out/ref.json"
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/staged/bce-r083-fixture-seed-measurement-20261211" > "$out/staged.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48769168803" > "$out/run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48769168803/jobs" > "$out/jobs.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48769168803/artifacts" > "$out/artifacts.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16513957817/zip" > "$out/seed.zip"
+          python3 tests/release/observe_seed_qualification.py "$out"
+          rm -f "$out/ref.json" "$out/staged.json" "$out/run.json" "$out/jobs.json" "$out/artifacts.json" "$out/seed.zip"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r084-readonly-diagnostic-receipt
+          path: ${{ runner.temp }}/r084-readback/diagnostic-receipt.json
+          if-no-files-found: error
+          retention-days: 7

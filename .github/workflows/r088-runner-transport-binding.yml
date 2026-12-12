@@ -1,0 +1,133 @@
+name: R088 BCE actual runner transport adapter integration
+on:
+  push:
+    branches: [qualification/bce-r088-transport-adapter-integration-20261212]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  transport:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: SemperSupra/truenas-app-foundry
+          ref: f051d5c24699cb5532d6347195c07cb1fd05cba5
+          path: foundry-r088
+          persist-credentials: false
+      - name: Fetch exact original frozen control and image archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONDONTWRITEBYTECODE: "1"
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$GITHUB_REPOSITORY" = mark-e-deyoung/bitmagnet-concept-explorer
+          test "$(git -C foundry-r088 rev-parse HEAD)" = f051d5c24699cb5532d6347195c07cb1fd05cba5
+          test "$(git hash-object tests/release/verify_loopback_registry.py)" = cbba20ad950d3aa5236e3b07445d3d755560f7ff
+          test "$(git hash-object tests/release/verify_native_archive.py)" = 08d8f5bf1978ea6a27fe78a224caf4401dc0a803
+          out="$RUNNER_TEMP/r088-transport"
+          mkdir "$out"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48747679898" > "$out/run.json"
+          python3 - "$out/run.json" <<'PY'
+          import json,sys
+          r=json.load(open(sys.argv[1]))
+          if (r["id"],r["head_sha"],r["status"],r["conclusion"]) != (48747679898,"cd43ba980721829578eda29e414f7a96618d21e4","completed","success"):
+              raise ValueError("frozen build identity drift")
+          PY
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16501779123/zip" > "$out/artifact.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16512020748/zip" > "$out/control.zip"
+          printf '%s  %s\n' '9d2e7374aeff10792215f129b816015c6134453ae4ff98817feaa625d1c88b49' "$out/artifact.zip" | sha256sum -c -
+          printf '%s  %s\n' 'dad08f4ab5f05437e099fcff2bc7da5920c7c74d59e741c9fa68bf69bd47c1a4' "$out/control.zip" | sha256sum -c -
+          python3 - "$out" <<'PY'
+          import pathlib,sys,zipfile
+          p=pathlib.Path(sys.argv[1])
+          with zipfile.ZipFile(p/"artifact.zip") as z:
+              members=[i for i in z.infolist() if i.filename=="bce-cqp-candidate-image.tar"]
+              if len(members)!=1 or not 0<members[0].file_size<=128*1024*1024:
+                  raise ValueError("frozen image member drift")
+              (p/"image.tar").write_bytes(z.read(members[0]))
+          PY
+          python3 tests/release/verify_native_archive.py "$out/image.tar" --out "$out/archive-receipt.json"
+          rm -f "$out/artifact.zip" "$out/run.json"
+      - name: Actual loopback registry and digest pull through exact new readback adapter
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          out="$RUNNER_TEMP/r088-transport"
+          image='sha256:2733250041752c4998994c232f0663962ae4d87b9a39febfdf166f63954f75d4'
+          registry='registry@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373'
+          name="rdte-bce-registry-$GITHUB_RUN_ID"
+          ref='127.0.0.1:15431/bce-guest-fixture'
+          tag="$ref:cd43ba980721"
+          test "$(docker info --format '{{.OSType}}')" = linux
+          if docker image inspect "$image" >/dev/null 2>&1 || docker container inspect "$name" >/dev/null 2>&1; then
+            echo 'Refuse preexisting owned-resource name or image identity'; exit 1
+          fi
+          if curl --noproxy '*' -fsS --max-time 1 http://127.0.0.1:15431/v2/ >/dev/null 2>&1; then
+            echo 'Refuse preexisting registry endpoint'; exit 1
+          fi
+          loaded=0
+          helper_created=0
+          cleanup() {
+            if docker container inspect "$name" --format '{{index .Config.Labels "org.sempersupra.rdte.run"}}' 2>/dev/null | grep -Fxq "$GITHUB_RUN_ID"; then
+              docker rm -fv "$name" >/dev/null || true
+            fi
+            if test "$loaded" = 1; then docker image rm -f "$image" >/dev/null 2>&1 || true; fi
+            if test "$helper_created" = 1; then docker image rm "$registry" >/dev/null 2>&1 || true; fi
+            rm -f "$out/image.tar" "$out/control.zip" "$out/push.log"
+          }
+          trap cleanup EXIT
+          if ! docker image inspect "$registry" >/dev/null 2>&1; then helper_created=1; fi
+          docker pull "$registry"
+          docker run -d --name "$name" --label "org.sempersupra.rdte.run=$GITHUB_RUN_ID" \
+            --restart unless-stopped --read-only --cap-drop ALL --security-opt no-new-privileges:true \
+            --pids-limit 64 --memory 256m --tmpfs /tmp:rw,noexec,nosuid,size=128m \
+            -e REGISTRY_STORAGE_FILESYSTEM_ROOTDIRECTORY=/tmp/registry \
+            -p 127.0.0.1:15431:5000 "$registry" >/dev/null
+          for i in $(seq 1 30); do
+            if curl --noproxy '*' -fsS --max-time 1 http://127.0.0.1:15431/v2/ >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:15431/v2/ >/dev/null
+          test "$(docker port "$name" 5000/tcp)" = '127.0.0.1:15431'
+          loaded=1
+          docker load --input "$out/image.tar"
+          test "$(docker image inspect "$image" --format '{{.Id}}')" = "$image"
+          docker tag "$image" "$tag"
+          docker push "$tag" > "$out/push.log"
+          python3 - "$out/push.log" <<'PY'
+          import re,sys
+          matches=set(re.findall(r"digest: (sha256:[0-9a-f]{64})",open(sys.argv[1]).read()))
+          if matches!={"sha256:38d6b9068fe7683b9588f9bc89c97545caf63d02c747f370faf61342d2a2dda0"}:
+              raise ValueError("frozen manifest changed")
+          PY
+          docker image rm -f "$image" >/dev/null
+          if docker image inspect "$image" >/dev/null 2>&1; then exit 1; fi
+          python3 tests/release/r088_runner_transport_binding.py foundry-r088 "$out/control.zip" "$out/transport-receipt.json"
+          cleanup
+          if docker container inspect "$name" >/dev/null 2>&1 || docker image inspect "$image" >/dev/null 2>&1; then exit 1; fi
+          if test "$helper_created" = 1 && docker image inspect "$registry" >/dev/null 2>&1; then exit 1; fi
+          if curl --noproxy '*' -fsS --max-time 1 http://127.0.0.1:15431/v2/ >/dev/null 2>&1; then exit 1; fi
+          trap - EXIT
+          python3 - "$out/transport-receipt.json" <<'PY'
+          import json,pathlib,sys
+          p=pathlib.Path(sys.argv[1]); d=json.loads(p.read_text())
+          d.update(cleanup="RUNNER_OWNED_RESOURCES_ABSENT",owned_registry_container_absent=True,
+                   candidate_image_absent=True,owned_helper_image_absent_or_preexisting=True,
+                   registry_http_endpoint_unreachable=True,foundry_source_sha="f051d5c24699cb5532d6347195c07cb1fd05cba5")
+          p.write_text(json.dumps(d,indent=2,sort_keys=True)+"\n")
+          PY
+          echo 'R088_ACTUAL_RUNNER_READBACK_AND_CLEANUP_MATCH; native NOT_RUN'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r088-runner-transport-binding-receipts
+          path: ${{ runner.temp }}/r088-transport/*receipt.json
+          if-no-files-found: error
+          retention-days: 7

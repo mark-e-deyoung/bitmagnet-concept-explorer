@@ -1,0 +1,43 @@
+name: R081 frozen BCE native control pack
+on:
+  push:
+    branches: [qualification/bce-r081-frozen-control-pack-20261211]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  control:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Validate control pack identity and refusal cases
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python3 -m unittest discover -s tests/release -p 'test_native_control_pack.py' -v
+      - name: Verify actual original receipts and export deterministic product control
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONDONTWRITEBYTECODE: "1"
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$GITHUB_REPOSITORY" = mark-e-deyoung/bitmagnet-concept-explorer
+          out="$RUNNER_TEMP/r081-product-control"
+          mkdir -p "$out"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16509552216/zip" > "$out/registry.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16509363658/zip" > "$out/runtime.zip"
+          python3 tests/release/build_native_control_pack.py --registry "$out/registry.zip" --runtime "$out/runtime.zip" --graph fixtures/concept-graph.synthetic.json --out "$out/pack"
+          python3 tests/release/build_native_control_pack.py --registry "$out/registry.zip" --runtime "$out/runtime.zip" --graph fixtures/concept-graph.synthetic.json --out "$out/repeat"
+          cmp "$out/pack/bce-frozen-product-control.tar" "$out/repeat/bce-frozen-product-control.tar"
+          cmp "$out/pack/control-receipt.json" "$out/repeat/control-receipt.json"
+          cat "$out/pack/control-receipt.json"
+          rm -f "$out/registry.zip" "$out/runtime.zip"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r081-bce-frozen-product-control
+          path: ${{ runner.temp }}/r081-product-control/pack
+          if-no-files-found: error
+          retention-days: 7
