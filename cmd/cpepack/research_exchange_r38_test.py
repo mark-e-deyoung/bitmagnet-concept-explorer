@@ -132,6 +132,11 @@ class ResearchStructuralTests(ResearchFixture, unittest.TestCase):
         self.renew_manifest()
         self.assert_rejected("duplicate_json_key")
 
+    def test_escaped_unpaired_surrogate_rejected(self):
+        self.write("references.json", b'[{"id":"fictional-source-2026","type":"book","title":"\\ud800"}]')
+        self.renew_manifest()
+        self.assert_rejected("invalid_unicode_scalar")
+
     def test_crate_part_traversal_rejected(self):
         self.metadata["@graph"][1]["hasPart"].append({"@id": "../escape"})
         self.write("ro-crate-metadata.json", json_bytes(self.metadata))
@@ -153,13 +158,13 @@ class ResearchStructuralTests(ResearchFixture, unittest.TestCase):
 
     def test_symlink_payload_rejected(self):
         target = self.crate / "report.md"
-        link_target = self.crate / "report-original.md"
+        link_target = Path(self.temp.name) / "report-original.md"
         target.rename(link_target)
         try:
             target.symlink_to(link_target)
         except (OSError, NotImplementedError):
             self.skipTest("symlinks unsupported")
-        self.assert_rejected("unexpected_or_missing_payload")
+        self.assert_rejected("symlink_payload")
 
 
 class ResearchCPEIntegrationTests(ResearchFixture, unittest.TestCase):

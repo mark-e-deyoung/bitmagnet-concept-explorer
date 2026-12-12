@@ -42,14 +42,29 @@ def read_limited(path: Path) -> bytes:
     return path.read_bytes()
 
 
+def require_unicode_scalars(value):
+    if isinstance(value, str):
+        if any(0xD800 <= ord(char) <= 0xDFFF for char in value):
+            reject("invalid_unicode_scalar")
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            require_unicode_scalars(key)
+            require_unicode_scalars(item)
+    elif isinstance(value, list):
+        for item in value:
+            require_unicode_scalars(item)
+
+
 def parse_json(raw: bytes):
     def nonfinite(_value):
         reject("nonfinite_json_number")
-    return json.loads(
+    parsed = json.loads(
         raw.decode("utf-8", errors="strict"),
         object_pairs_hook=object_no_duplicates,
         parse_constant=nonfinite,
     )
+    require_unicode_scalars(parsed)
+    return parsed
 
 
 def one_entity(index: dict, key: str):
