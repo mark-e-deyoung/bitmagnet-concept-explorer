@@ -1,4 +1,4 @@
-name: R090 BCE actual kernel runtime and retirement witness
+name: R091 BCE actual runtime and shared telemetry witness
 on:
   push:
     branches: [qualification/bce-r090-kernel-runtime-witness-20261212]
@@ -18,6 +18,12 @@ jobs:
           repository: SemperSupra/truenas-app-foundry
           ref: 0dfbd464c28a116b5d250b3c2f0ed38e69b001d4
           path: foundry-r090
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: SemperSupra/truenas-app-foundry
+          ref: add46309865bb630c5ab273fffe8a5576b89b615
+          path: foundry-shared-r091
           persist-credentials: false
       - name: Independently verify R081 control artifact bytes and held scope
         env:
@@ -86,7 +92,7 @@ jobs:
           PY
           python3 tests/release/verify_native_archive.py "$out/image.tar" --out "$out/archive-receipt.json"
           rm -f "$out/artifact.zip"
-      - name: Exercise actual kernel runtime across two owned process incarnations
+      - name: Exercise actual kernel runtime and canonical operation telemetry
         env:
           PYTHONDONTWRITEBYTECODE: "1"
         shell: bash
@@ -119,10 +125,16 @@ jobs:
           test "$(docker image inspect "$image" --format '{{.Id}}')" = "$image"
           export FOUNDRY_ROOT="$GITHUB_WORKSPACE/foundry-r090" BCE_RUNTIME_ROOT="$root" BCE_RECEIPT="$out/runtime-receipt.json"
           test "$(git hash-object tests/release/frozen_runtime_resource_observer.py)" = 210262b6aeae409d2d2fc6be727f45c71a363d8b
+          test "$(git -C foundry-shared-r091 rev-parse HEAD)" = add46309865bb630c5ab273fffe8a5576b89b615
+          test "$(git -C foundry-shared-r091 hash-object tools/foundry_operation_events.py)" = fdf6021adfdb3e06b5a7482e2c8e40032a03da9a
+          test "$(git -C foundry-shared-r091 hash-object tools/foundry_operation_trace.py)" = 99ce11a5df918e8c7a81cc68eb6e56d14be54491
+          test "$(git -C foundry-shared-r091 hash-object tools/foundry_operation_journal.py)" = d724c6bca4abc74a8a9179999d117c550dae8320
           sudo -n env GITHUB_ACTIONS=true GITHUB_REPOSITORY="$GITHUB_REPOSITORY" GITHUB_RUN_ID="$GITHUB_RUN_ID" \
+            GITHUB_SHA="$GITHUB_SHA" GITHUB_RUN_ATTEMPT="$GITHUB_RUN_ATTEMPT" \
             PYTHONDONTWRITEBYTECODE=1 FOUNDRY_ROOT="$FOUNDRY_ROOT" BCE_RUNTIME_ROOT="$BCE_RUNTIME_ROOT" BCE_RECEIPT="$BCE_RECEIPT" \
-            python3 tests/release/r090_kernel_runtime_witness.py
-          sudo chown "$(id -u):$(id -g)" "$out/runtime-receipt.json"
+            BCE_SHARED_FOUNDRY_ROOT="$GITHUB_WORKSPACE/foundry-shared-r091" BCE_TRACE_DIR="$out/trace" \
+            python3 tests/release/r091_runtime_trace.py
+          sudo chown "$(id -u):$(id -g)" "$out/runtime-receipt.json" "$out/trace" "$out/trace/operation-journal.jsonl" "$out/trace/trace-evidence.json" "$out/trace/trace-receipt.json"
           cleanup
           trap - EXIT
           if docker container inspect "$name" >/dev/null 2>&1 || docker image inspect "$image" >/dev/null 2>&1; then exit 1; fi
@@ -136,7 +148,11 @@ jobs:
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: r090-kernel-runtime-receipts
-          path: ${{ runner.temp }}/r090-runtime/*receipt.json
+          name: r091-kernel-runtime-trace-receipts
+          path: |
+            ${{ runner.temp }}/r090-runtime/*receipt.json
+            ${{ runner.temp }}/r090-runtime/trace/operation-journal.jsonl
+            ${{ runner.temp }}/r090-runtime/trace/trace-evidence.json
+            ${{ runner.temp }}/r090-runtime/trace/trace-receipt.json
           if-no-files-found: error
           retention-days: 7

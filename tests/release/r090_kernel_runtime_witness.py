@@ -206,7 +206,7 @@ def api():
             "actual BCE product HTTP oracle drift")
 
 
-def main():
+def main(trace=None):
     require(os.geteuid()==0 and os.environ.get("GITHUB_ACTIONS")=="true" and
             os.environ.get("GITHUB_REPOSITORY")=="mark-e-deyoung/bitmagnet-concept-explorer" and
             os.environ["GITHUB_RUN_ID"].isascii() and os.environ["GITHUB_RUN_ID"].isdecimal(),
@@ -219,6 +219,8 @@ def main():
     with OwnedProcess() as original:
         require(original.cid==cid,"first container drift")
         a=original.capture("created")
+        if trace is not None:
+            trace.checkpoint(a)
         donor.command("stop",donor.NAME)
         row=donor.inspect()
         require(row["Id"]==cid and row["State"]["Running"] is False and
@@ -233,6 +235,8 @@ def main():
             require(restarted.cid==cid and restarted.identity!=original.identity and
                     exited(original.pidfd),"restart incarnation not distinguished")
             b=restarted.capture("started")
+            if trace is not None:
+                trace.checkpoint(b)
             donor.remove_owned()
             require(exited(restarted.pidfd,5000) and exited(original.pidfd),
                     "owned process exit not observed after removal")
@@ -253,6 +257,7 @@ def main():
             "raw_procfs_or_inspect_retained":False}
     Path(os.environ["BCE_RECEIPT"]).write_text(json.dumps(result,sort_keys=True,indent=2)+"\n")
     print("R090_ACTUAL_KERNEL_RUNTIME_AND_PIDFD_WITNESS_MATCH; native NOT_RUN")
+    return result
 
 
 if __name__=="__main__":
