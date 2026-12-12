@@ -6,6 +6,70 @@ permissions:
   contents: read
   actions: read
 jobs:
+  convergence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify the exact merged qualification inputs and frozen application tree
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git show -s --format=%P HEAD)" = 'f9e6558c6481b9de3d47d345cffa24e21ab654c4 e841bf7b4dda1ad8d4b8ba7f96701d4b1e0d0e4f eba789a60a925a681dfbc873303262c94046ca35'
+          git merge-base --is-ancestor cd43ba980721829578eda29e414f7a96618d21e4 HEAD
+          test "$(git rev-parse HEAD:.github/workflows/r088-runner-transport-binding.yml)" = fbd1e64db17421ab7bb651a0c7710661f22d45b5
+          test "$(git rev-parse HEAD:tests/release/r088_runner_transport_binding.py)" = 4bac5802778ffb857763e79e079da9b335d13f2b
+          test "$(git rev-parse HEAD:.github/workflows/r084-seed-qualification-readback.yml)" = 9256ff82de95a8afd0eabbc9b920b8dfe659ce5c
+          test "$(git rev-parse HEAD:.github/workflows/r085-paired-browser-observation.yml)" = c5ef3cf5ec6e2102e0394bf49cf37190175fe3a6
+          test "$(git rev-parse HEAD:rdte/r085/browser-observation.mjs)" = e9a3fab32889e550c8bd5476561172c52bf8b768
+          test "$(git rev-parse HEAD:tests/release/observe_seed_qualification.py)" = 3f12da18d6b73c61decc265a0fbdc4457c7ee1c9
+          test "$(git rev-parse HEAD:tests/release/test_observe_seed_qualification.py)" = 97de0e6399358bf3e7e703f0a5ba1a6516de2820
+          python3 - <<'PY'
+          import subprocess
+          expected=set("""
+              .github/workflows/cqp-oci-candidate.yml
+              .github/workflows/r074-bce-native-intake.yml
+              .github/workflows/r075-native-archive-content.yml
+              .github/workflows/r078-loopback-registry-transport.yml
+              .github/workflows/r079-loopback-registry-negative-controls.yml
+              .github/workflows/r080-frozen-runtime-observer.yml
+              .github/workflows/r081-frozen-product-control.yml
+              .github/workflows/r082-hosted-resource-measurement.yml
+              .github/workflows/r083-frozen-seed-measurement.yml
+              .github/workflows/r084-seed-qualification-readback.yml
+              .github/workflows/r085-paired-browser-observation.yml
+              .github/workflows/r088-runner-transport-binding.yml
+              .github/workflows/r090-kernel-runtime-witness.yml
+              rdte/r085/browser-observation.mjs
+              tests/release/build_native_control_pack.py
+              tests/release/frozen_runtime_observer.py
+              tests/release/frozen_runtime_resource_observer.py
+              tests/release/frozen_seed_measurement.py
+              tests/release/observe_seed_qualification.py
+              tests/release/r088_runner_transport_binding.py
+              tests/release/r090_kernel_runtime_witness.py
+              tests/release/r091_runtime_trace.py
+              tests/release/test_cqp_archive_failure_contract.py
+              tests/release/test_native_control_pack.py
+              tests/release/test_observe_seed_qualification.py
+              tests/release/test_verify_loopback_registry.py
+              tests/release/test_verify_native_archive.py
+              tests/release/verify_loopback_registry.py
+              tests/release/verify_native_archive.py
+          """.split())
+          actual=set(subprocess.check_output(["git","diff","--name-only","cd43ba980721829578eda29e414f7a96618d21e4","HEAD"],text=True).splitlines())
+          assert actual==expected,(sorted(actual-expected),sorted(expected-actual))
+          print("R092_FROZEN_APPLICATION_UNCHANGED",len(actual),"qualification-only paths")
+          PY
+      - name: Run existing release-evidence unit contracts together
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          python3 -m unittest discover -s tests/release -p 'test_*.py' -v
+          node --check rdte/r085/browser-observation.mjs
   runtime:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

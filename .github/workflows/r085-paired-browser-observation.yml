@@ -1,0 +1,49 @@
+name: R086 BCE capture timeline and balanced observation
+on:
+  push:
+    branches: [qualification/bce-r085-browser-observation-20261211]
+permissions:
+  contents: read
+jobs:
+  observe:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install existing locked fixture browser dependencies
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          git diff --exit-code -- package.json package-lock.json
+          npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Observe balanced browser pairs, capture effect and unavailable controls
+        env:
+          CI: "1"
+          UX_FIXTURE_PORT: "4175"
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          node scripts/ux/fixture-server.mjs > "$RUNNER_TEMP/r086-fixture.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --noproxy '*' -fsS --max-time 1 http://127.0.0.1:4175/healthz >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:4175/healthz
+          node rdte/r085/browser-observation.mjs ${{ matrix.engine }}
+          kill "$pid"
+          wait "$pid" || true
+          trap - EXIT
+          if kill -0 "$pid" 2>/dev/null; then exit 1; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r086-browser-observation-${{ matrix.engine }}
+          path: build/r086-browser-observation
+          if-no-files-found: error
+          retention-days: 7
