@@ -44,9 +44,7 @@ def setup(db, witness=None):
         expected = {"docs", "lex", "versions", "watermark", "captured_window"}
         if version == 1:
             must(expected <= tables, "incomplete_initialization")
-            rows = db.execute("SELECT singleton,until_day FROM watermark").fetchall()
-            must(len(rows) == 1 and rows[0][0] == 1 and day(rows[0][1]) >= day(D0),
-                 "incomplete_initialization")
+            verify_projection(db)
             db.commit()
             return "existing"
         must(version == 0 and not tables, "incomplete_initialization")
@@ -92,9 +90,17 @@ def encoded(doc):
 
 def remember(db, doc):
     # Caller supplies a *completed* owned stage, not a failed/empty substitute.
-    payload, digest = encoded(doc)
+    must(type(doc) is dict, "capture_shape")
+    try:
+        payload, digest = encoded(doc)
+        read_capture(doc.get("ref"), digest, payload)
+    except Rejected:
+        raise
+    except (ValueError, TypeError, KeyError, UnicodeError, RecursionError) as exc:
+        raise Rejected("capture_shape") from exc
     db.execute("BEGIN IMMEDIATE")
     try:
+        verify_projection(db)
         row = db.execute("SELECT digest,payload,applied FROM captured_window WHERE ref=?", (doc["ref"],)).fetchone()
         if row:
             must(row[:2] == (digest, payload), "capture_conflict")
@@ -109,13 +115,79 @@ def remember(db, doc):
 
 
 def read_capture(ref, digest, payload):
-    """Validate retained fixture bytes before using them as historical observations."""
-    must(digest == hashlib.sha256(payload.encode("utf-8")).hexdigest(), "capture_integrity")
-    doc = json.loads(payload)
-    rows = {key: (stamp, title) for key, stamp, title in doc["rows"]}
-    must(encoded(capture_document(ref, doc["start"], doc["end"], rows)) == (payload, digest),
-         "capture_shape")
-    return doc, rows
+    """Refuse malformed retained bytes with controlled diagnostics."""
+    must(type(payload) is str and type(digest) is str, "capture_shape")
+    try:
+        raw = payload.encode("utf-8")
+        must(len(raw) <= 2 * 1024 * 1024, "capture_bound")
+        must(digest == hashlib.sha256(raw).hexdigest(), "capture_integrity")
+        doc = json.loads(payload)
+        must(type(doc) is dict and set(doc) == {"profile", "ref", "start", "end", "rows"},
+             "capture_shape")
+        values = doc["rows"]
+        must(type(values) is list and len(values) <= 64, "capture_shape")
+        rows = {}
+        for row in values:
+            must(type(row) is list and len(row) == 3 and type(row[0]) is str
+                 and row[0] not in rows, "capture_shape")
+            rows[row[0]] = (row[1], row[2])
+        must(encoded(capture_document(ref, doc["start"], doc["end"], rows)) == (payload, digest),
+             "capture_shape")
+        return doc, rows
+    except Rejected:
+        raise
+    except (ValueError, TypeError, KeyError, AttributeError, UnicodeError, RecursionError) as exc:
+        raise Rejected("capture_shape") from exc
+
+
+def verify_projection(db):
+    """Check bounded retained receipts against actual fixture state, without repair.
+
+    Consistency is not issuer authentication. Reconstruct only a temporary
+    expectation from the existing receipt table; do not create another ledger.
+    """
+    must(db.in_transaction, "publication_transaction_required")
+    try:
+        must(db.execute("PRAGMA user_version").fetchone() == (1,), "state_integrity")
+        receipts = db.execute(
+            "SELECT ref,digest,payload,applied FROM captured_window ORDER BY ref LIMIT 17"
+        ).fetchall()
+        must(len(receipts) <= 16, "capture_count_bound")
+        history, latest, intervals = {}, {}, []
+        for ref, digest, payload, applied in receipts:
+            must(type(applied) is int and applied in (0, 1), "state_integrity")
+            doc, rows = read_capture(ref, digest, payload)
+            if not applied:
+                continue
+            intervals.append((day(doc["start"]), day(doc["end"])))
+            for key, (stamp, value) in rows.items():
+                identity = key, stamp
+                must(identity not in history or history[identity] == value, "same_day_history_conflict")
+                history[identity] = value
+                if key not in latest or stamp > latest[key][0]:
+                    latest[key] = (stamp, value)
+        watermark = day(D0)
+        for start, end in sorted(intervals):
+            must(start <= watermark + dt.timedelta(days=1), "state_integrity")
+            watermark = max(watermark, end)
+        must(db.execute("SELECT singleton,until_day FROM watermark LIMIT 2").fetchall()
+             == [(1, watermark.isoformat())], "state_integrity")
+        want_versions = sorted((key, stamp, int(value is None), value)
+                               for key, (stamp, value) in latest.items())
+        must(db.execute("SELECT id,stamp,deleted,value FROM versions ORDER BY id LIMIT 1025").fetchall()
+             == want_versions, "state_integrity")
+        want_docs = {key: value for key, (_, value) in latest.items() if value is not None}
+        docs = db.execute("SELECT rowid,id,raw,normalized FROM docs ORDER BY rowid LIMIT 1025").fetchall()
+        normalize = K["J"]["donor"]["nfc"]
+        must(len(docs) == len(want_docs) and {key: raw for _, key, raw, _ in docs} == want_docs,
+             "state_integrity")
+        must(all(normalize(raw) == norm for _, _, raw, norm in docs), "state_integrity")
+        must(db.execute("SELECT rowid,body FROM lex ORDER BY rowid LIMIT 1025").fetchall()
+             == [(rowid, norm) for rowid, _, _, norm in docs], "state_integrity")
+    except Rejected:
+        raise
+    except (sqlite3.DatabaseError, ValueError, TypeError, OverflowError) as exc:
+        raise Rejected("state_integrity") from exc
 
 
 def check_applied_history(db, rows):
@@ -134,6 +206,7 @@ def apply_window(db, ref, expected, witness=None):
     """Publish stage, existing index/version state and receipt atomically."""
     db.execute("BEGIN IMMEDIATE")
     try:
+        verify_projection(db)
         entry = db.execute("SELECT digest,payload,applied FROM captured_window WHERE ref=?", (ref,)).fetchone()
         must(entry is not None, "unknown_capture")
         digest, payload, applied = entry
@@ -148,6 +221,7 @@ def apply_window(db, ref, expected, witness=None):
         # No second reconciliation engine: use the existing Wave K mutation.
         apply_staged(db, rows, doc["end"])
         db.execute("UPDATE captured_window SET applied=1 WHERE ref=?", (ref,))
+        verify_projection(db)
         if witness:
             witness("before")
         db.commit()
