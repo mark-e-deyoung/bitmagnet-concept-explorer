@@ -149,3 +149,35 @@ jobs:
         run: |
           set -euo pipefail
           test -z "$(gofmt -l cmd/cpeproposal/main.go cmd/cpeproposal/main_test.go)"
+
+  r38-standards-structural:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: R38 offline RO-Crate/CSL structural and adversarial checks
+        run: python3 -B cmd/cpepack/research_exchange_r38_test.py ResearchStructuralTests -v
+
+  r38-native-cpepack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      GOTOOLCHAIN: local
+      GOPROXY: "off"
+      GOSUMDB: "off"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: R38 native cpepack research-only mapping and private-public rejection
+        run: python3 -B cmd/cpepack/research_exchange_r38_test.py ResearchCPEIntegrationTests -v
