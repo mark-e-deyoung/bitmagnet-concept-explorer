@@ -1,0 +1,142 @@
+name: R090 BCE actual kernel runtime and retirement witness
+on:
+  push:
+    branches: [qualification/bce-r090-kernel-runtime-witness-20261212]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: SemperSupra/truenas-app-foundry
+          ref: 0dfbd464c28a116b5d250b3c2f0ed38e69b001d4
+          path: foundry-r090
+          persist-credentials: false
+      - name: Independently verify R081 control artifact bytes and held scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          out="$RUNNER_TEMP/r090-runtime"
+          mkdir -p "$out"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16512020748/zip" > "$out/control.zip"
+          printf '%s  %s\n' 'dad08f4ab5f05437e099fcff2bc7da5920c7c74d59e741c9fa68bf69bd47c1a4' "$out/control.zip" | sha256sum -c -
+          python3 - "$out" <<'PY'
+          import hashlib,io,json,pathlib,sys,tarfile,zipfile
+          p=pathlib.Path(sys.argv[1])
+          sha=lambda b:hashlib.sha256(b).hexdigest()
+          with zipfile.ZipFile(p/"control.zip") as z:
+              assert z.testzip() is None
+              rows=[i for i in z.infolist() if not i.is_dir()]
+              assert len(rows)==2 and all(0<i.file_size<=32768 for i in rows)
+              docs={pathlib.PurePosixPath(i.filename).name:z.read(i) for i in rows}
+              assert set(docs)=={"bce-frozen-product-control.tar","control-receipt.json"}
+          raw=docs["bce-frozen-product-control.tar"]
+          assert len(raw)==10240 and sha(raw)=="fb5370d0f3928bd2ff1a4e156838724f9a03be11b86b280c42fb2ebc6bc32a6d"
+          with tarfile.open(fileobj=io.BytesIO(raw),mode="r:") as t:
+              m=t.getmembers()
+              assert [r.name for r in m]==["control.json","fixtures/graph.json"] and all(r.isfile() for r in m)
+              control=t.extractfile(m[0]).read()
+              graph=t.extractfile(m[1]).read()
+          assert sha(control)=="6cc3bb197a7b9d3632e1f2fffdcdec8811961cdf248e3a9a8cc52a9832502ad0"
+          assert sha(graph)=="63cbac6a07c307c5732a69e206e48ecf08c3f101f64585444da7dda1b0250375"
+          d=json.loads(control); receipt=json.loads(docs["control-receipt.json"])
+          assert d["source_sha"]=="cd43ba980721829578eda29e414f7a96618d21e4"
+          assert d["admission"]=="HELD" and d["provider_registered"] is False
+          assert d["native_registry_manifest"] is None and d["native_F2_F6"]=="NOT_RUN"
+          assert d["release_admitted"] is False and receipt["pack_sha256"]==sha(raw)
+          print("R081_CONTROL_BYTES_AND_SCOPE_VERIFIED",sha(raw))
+          PY
+          rm -f "$out/control.zip"
+      - name: Fetch and verify exact original public archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$GITHUB_REPOSITORY" = mark-e-deyoung/bitmagnet-concept-explorer
+          test "$(git -C foundry-r090 rev-parse HEAD)" = 0dfbd464c28a116b5d250b3c2f0ed38e69b001d4
+          test "$(git hash-object fixtures/concept-graph.synthetic.json)" = 26b8becc73351d9f320b97cac03d465747fe20a6
+          out="$RUNNER_TEMP/r090-runtime"
+          mkdir -p "$out"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48747679898" > "$out/run.json"
+          python3 - "$out/run.json" <<'PY'
+          import json,sys
+          r=json.load(open(sys.argv[1]))
+          assert r["id"]==48747679898 and r["head_sha"]=="cd43ba980721829578eda29e414f7a96618d21e4"
+          assert r["status"]=="completed" and r["conclusion"]=="success"
+          PY
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16501779123/zip" > "$out/artifact.zip"
+          printf '%s  %s\n' '9d2e7374aeff10792215f129b816015c6134453ae4ff98817feaa625d1c88b49' "$out/artifact.zip" | sha256sum -c -
+          python3 - "$out" <<'PY'
+          import pathlib,sys,zipfile
+          p=pathlib.Path(sys.argv[1])
+          with zipfile.ZipFile(p/"artifact.zip") as z:
+              members=[i for i in z.infolist() if i.filename=="bce-cqp-candidate-image.tar"]
+              assert len(members)==1 and members[0].file_size<=128*1024*1024
+              (p/"image.tar").write_bytes(z.read(members[0]))
+          PY
+          python3 tests/release/verify_native_archive.py "$out/image.tar" --out "$out/archive-receipt.json"
+          rm -f "$out/artifact.zip"
+      - name: Exercise actual kernel runtime across two owned process incarnations
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          out="$RUNNER_TEMP/r090-runtime"
+          image='sha256:2733250041752c4998994c232f0663962ae4d87b9a39febfdf166f63954f75d4'
+          name="rdte-bce-runtime-$GITHUB_RUN_ID"
+          if docker image inspect "$image" >/dev/null 2>&1 || docker container inspect "$name" >/dev/null 2>&1; then exit 1; fi
+          root=$(mktemp -d "$RUNNER_TEMP/bce-r090-fixture-XXXXXX")
+          loaded=0
+          cleanup() {
+            if docker container inspect "$name" --format '{{index .Config.Labels "org.sempersupra.rdte.run"}}' 2>/dev/null | grep -Fxq "$GITHUB_RUN_ID"; then
+              docker rm -fv "$name" >/dev/null || true
+            fi
+            if test "$loaded" = 1; then docker image rm -f "$image" >/dev/null 2>&1 || true; fi
+            sudo rm -f "$root/password" "$root/graph.json"
+            sudo rmdir "$root"
+            rm -f "$out/image.tar"
+          }
+          trap cleanup EXIT
+          sudo install -m 0400 -o 65532 -g 65532 fixtures/concept-graph.synthetic.json "$root/graph.json"
+          printf '%s\n' 'fixture-password-not-for-deployment' | sudo tee "$root/password" >/dev/null
+          sudo chmod 0400 "$root/password"
+          sudo chown 65532:65532 "$root/password"
+          sudo chmod 0700 "$root"
+          sudo chown 65532:65532 "$root"
+          loaded=1
+          docker load --input "$out/image.tar"
+          test "$(docker image inspect "$image" --format '{{.Id}}')" = "$image"
+          export FOUNDRY_ROOT="$GITHUB_WORKSPACE/foundry-r090" BCE_RUNTIME_ROOT="$root" BCE_RECEIPT="$out/runtime-receipt.json"
+          test "$(git hash-object tests/release/frozen_runtime_resource_observer.py)" = 210262b6aeae409d2d2fc6be727f45c71a363d8b
+          sudo -n env GITHUB_ACTIONS=true GITHUB_REPOSITORY="$GITHUB_REPOSITORY" GITHUB_RUN_ID="$GITHUB_RUN_ID" \
+            PYTHONDONTWRITEBYTECODE=1 FOUNDRY_ROOT="$FOUNDRY_ROOT" BCE_RUNTIME_ROOT="$BCE_RUNTIME_ROOT" BCE_RECEIPT="$BCE_RECEIPT" \
+            python3 tests/release/r090_kernel_runtime_witness.py
+          sudo chown "$(id -u):$(id -g)" "$out/runtime-receipt.json"
+          cleanup
+          trap - EXIT
+          if docker container inspect "$name" >/dev/null 2>&1 || docker image inspect "$image" >/dev/null 2>&1; then exit 1; fi
+          test ! -e "$root"
+          python3 - "$out/runtime-receipt.json" <<'PY'
+          import json,pathlib,sys
+          p=pathlib.Path(sys.argv[1])
+          result=json.loads(p.read_text())
+          result.update({"owned_image_absent":True,"owned_fixture_directory_absent":True})
+          p.write_text(json.dumps(result,sort_keys=True,indent=2)+"\n")
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r090-kernel-runtime-receipts
+          path: ${{ runner.temp }}/r090-runtime/*receipt.json
+          if-no-files-found: error
+          retention-days: 7
