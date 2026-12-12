@@ -1,0 +1,81 @@
+name: Direct source Wave Q O regression and OAI source witness
+on:
+  push:
+    branches: [qualification/direct-source-wave-q-witness-20261212]
+    paths:
+      - 'research/direct-source-bakeoff/wave-k/**'
+      - 'research/direct-source-bakeoff/wave-q/**'
+      - '.github/workflows/direct-source-wave-q.yml'
+permissions:
+  contents: read
+jobs:
+  qualify:
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [bootstrap, overlap, acquisition, witness, compatibility]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: audit
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: 3b1c6ab123a2f9782d4e4f2714c0027f7c14fdcc
+          path: predecessor
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: 98e4980fc27f977cab22bf5f3002fd8748986148
+          path: donor
+      - name: Exact owned source and recovery qualification
+        shell: bash
+        env:
+          LANE: ${{ matrix.lane }}
+          PYTHONDONTWRITEBYTECODE: '1'
+          NO_PROXY: 127.0.0.1,localhost
+        run: |
+          set -euo pipefail
+          test "$(git -C audit rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C predecessor rev-parse HEAD)" = 3b1c6ab123a2f9782d4e4f2714c0027f7c14fdcc
+          test "$(git -C donor rev-parse HEAD)" = 98e4980fc27f977cab22bf5f3002fd8748986148
+          mkdir -p /tmp/waveq-evidence
+          printf '%s\n' "$GITHUB_SHA" "$(git -C predecessor rev-parse HEAD)" "$(git -C donor rev-parse HEAD)" > /tmp/waveq-evidence/source.txt
+          test "$(git hash-object donor/research/direct-source-bakeoff/r4/fixture.py)" = 123b9aee9dd2789808943c1cc0a43368e1397e25
+          test "$(git hash-object predecessor/research/direct-source-bakeoff/wave-n/durable_window.py)" = b2d2e068a8963e8f9ca5a09edf2d6b54dd0af4e6
+          python3 -B donor/research/direct-source-bakeoff/r4/fixture.py /tmp/waveq-evidence/corpus.json
+          cd audit/research/direct-source-bakeoff
+          test "$(git hash-object wave-h/sqlite_lifecycle.py)" = 7bce549bdafbe34d6d52cc8771dff4f68c5c4ada
+          test "$(git hash-object wave-k/oai_pmh.py)" = d14561872328a955b3841b509e5ce0370c17fd43
+          test "$(git hash-object wave-n/durable_window.py)" = 59951d61d6d79d32d1ca57abaff42ce8d28b054d
+          test "$(git hash-object wave-o/recovery.py)" = 1d6e50421056dff0a1873135c1252a09d0da3f32
+          python3 --version > /tmp/waveq-evidence/python.txt
+          openssl version > /tmp/waveq-evidence/openssl.txt
+          sha256sum wave-h/fixture.py wave-h/sqlite_lifecycle.py wave-j/incremental_index.py wave-k/oai_pmh.py wave-l/window_guard.py wave-n/durable_window.py wave-o/recovery.py wave-q/source_witness.py /tmp/waveq-evidence/corpus.json > /tmp/waveq-evidence/hashes.txt
+          if [ "$LANE" = witness ]; then
+            timeout 150 python3 -B wave-q/source_witness.py /tmp/waveq-evidence/corpus.json /tmp/waveq-evidence/transcript.json | tee /tmp/waveq-evidence/results.jsonl
+            grep -F '"case": "wave_q_witness", "verdict": "PASS"' /tmp/waveq-evidence/results.jsonl
+          elif [ "$LANE" = compatibility ]; then
+            timeout 150 python3 -B wave-l/window_guard.py /tmp/waveq-evidence/corpus.json | tee /tmp/waveq-evidence/l.jsonl
+            grep -F '"WAVE_L_WINDOW_PASS": 1' /tmp/waveq-evidence/l.jsonl
+            for lane in genesis recovery; do
+              timeout 150 python3 -B wave-n/durable_window.py /tmp/waveq-evidence/corpus.json "$lane" | tee "/tmp/waveq-evidence/n-$lane.jsonl"
+              grep -F '"case": "wave_n", "verdict": "PASS"' "/tmp/waveq-evidence/n-$lane.jsonl"
+            done
+          else
+            timeout 150 python3 -B wave-o/recovery.py /tmp/waveq-evidence/corpus.json "$LANE" "$GITHUB_WORKSPACE/predecessor/research/direct-source-bakeoff/wave-n/durable_window.py" | tee /tmp/waveq-evidence/results.jsonl
+            grep -F '"case": "wave_o", "verdict": "PASS"' /tmp/waveq-evidence/results.jsonl
+          fi
+          rm /tmp/waveq-evidence/corpus.json
+          test -z "$(git -C "$GITHUB_WORKSPACE/audit" status --porcelain)"
+          test -z "$(git -C "$GITHUB_WORKSPACE/predecessor" status --porcelain)"
+          test -z "$(git -C "$GITHUB_WORKSPACE/donor" status --porcelain)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: waveq-${{ matrix.lane }}
+          path: /tmp/waveq-evidence
+          retention-days: 14

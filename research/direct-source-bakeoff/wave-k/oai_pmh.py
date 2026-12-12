@@ -126,6 +126,9 @@ def request(base,params):
     url=base+"?"+urllib.parse.urlencode(params)
     with urllib.request.urlopen(url,timeout=4) as res:
         raw=res.read(65537)
+    return parse_response(raw,base,params)
+def parse_response(raw,base,params):
+    """Existing bounded XML/request parser, separate from transport."""
     must(len(raw)<=65536 and b"<!DOCTYPE" not in raw.upper() and b"<!ENTITY" not in raw.upper(),"xml_bound_or_dtd")
     try: root=ET.fromstring(raw)
     except ET.ParseError as exc: raise Rejected("xml_shape") from exc
