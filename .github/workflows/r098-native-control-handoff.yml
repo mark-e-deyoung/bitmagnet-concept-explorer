@@ -1,0 +1,54 @@
+name: R098 exact original BCE control handoff
+on:
+  push:
+    branches: [qualification/bce-r098-native-control-handoff-20261213]
+    paths:
+      - tests/release/qualify_native_control_handoff.py
+      - .github/workflows/r098-native-control-handoff.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  handoff:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: SemperSupra/truenas-app-foundry
+          ref: f08882c715d9b7cd317abf144e86965d8297f855
+          path: foundry-r098
+          persist-credentials: false
+      - name: Recover only exact original public receipt and control artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          test "$GITHUB_REPOSITORY" = mark-e-deyoung/bitmagnet-concept-explorer
+          inputs="$RUNNER_TEMP/r098-originals"
+          mkdir "$inputs"
+          for id in 16509552216 16509363658 16512020748; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$inputs/$id.zip"
+          done
+          cd "$inputs"
+          printf '%s\n' \
+            '9fb45753c614d3136edf3030f842d20941cb0a23595b6a5d416a64825f5fc30b  16509552216.zip' \
+            '6e90b5e068ee186185aee9ffd3afd3060f68be480f684146d8717e79ff3c14d3  16509363658.zip' \
+            'dad08f4ab5f05437e099fcff2bc7da5920c7c74d59e741c9fa68bf69bd47c1a4  16512020748.zip' | sha256sum -c -
+      - name: Exercise existing producer and Foundry consumer without pin overrides
+        run: |
+          set -Eeuo pipefail
+          test "$(git -C foundry-r098 rev-parse HEAD)" = f08882c715d9b7cd317abf144e86965d8297f855
+          test "$(git -C foundry-r098 hash-object tests/consumers/bce/bce_native_control_input.py)" = 0f49e06db9890a0b218e6d0ee6cd1859805b2926
+          test "$(git -C foundry-r098 hash-object tests/consumers/bce/bce_native_transport_binding.py)" = 4f35a6d9c6d2edcd8c2646210c78ed6306ae9d78
+          test "$(git hash-object tests/release/build_native_control_pack.py)" = e01181e2e10485b034c6a04e1655b6d3a2492c08
+          inputs="$RUNNER_TEMP/r098-originals"
+          python3 -B tests/release/qualify_native_control_handoff.py --foundry foundry-r098 --inputs "$inputs" > "$inputs/ordinary.json"
+          python3 -OB tests/release/qualify_native_control_handoff.py --foundry foundry-r098 --inputs "$inputs" > "$inputs/optimized.json"
+          cmp "$inputs/ordinary.json" "$inputs/optimized.json"
+          cat "$inputs/ordinary.json"
+          sha256sum "$inputs/ordinary.json"
+          echo 'ORIGINAL_CONTROL_HANDOFF_PREPARED_ONLY; no native effect or admission'
