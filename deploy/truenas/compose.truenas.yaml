@@ -42,11 +42,11 @@ services:
       - "${BCE_HTTPS_PORT:-3443}:3443"
     volumes:
       - type: bind
-        source: ${BCE_TLS_DIR:-/mnt/Apps/bce-tls}/Caddyfile
+        source: ${BCE_TLS_DIR:-/mnt/Apps/sf-bitmagnet-concept-explorer/tls}/Caddyfile
         target: /etc/caddy/Caddyfile
         read_only: true
       - type: bind
-        source: ${BCE_TLS_DIR:-/mnt/Apps/bce-tls}
+        source: ${BCE_TLS_DIR:-/mnt/Apps/sf-bitmagnet-concept-explorer/tls}
         target: /etc/caddy/mtls
         read_only: true
     logging:

@@ -41,7 +41,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--tls-dir",
-        default=os.environ.get("BCE_TLS_DIR", "/mnt/Apps/bce-tls"),
+        default=os.environ.get("BCE_TLS_DIR", "/mnt/Apps/sf-bitmagnet-concept-explorer/tls"),
         help="Host directory containing Caddyfile, server.crt, server.key, and ca.crt",
     )
     args = parser.parse_args()
