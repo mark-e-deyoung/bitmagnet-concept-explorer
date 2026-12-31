@@ -68,7 +68,7 @@ jobs:
           if not svc.get("read_only") or svc.get("privileged"):
               raise SystemExit("candidate lost nonroot/read-only protection")
           resources = svc.get("deploy", {}).get("resources", {}).get("limits", {})
-          if str(resources.get("cpus")) not in ("2", "2.0") or resources.get("memory") != "1024M":
+          if str(resources.get("cpus")) not in ("1", "1.0") or resources.get("memory") != "512M":
               raise SystemExit("pinned iX library did not enforce fixture CPU/RAM controls")
           env = svc.get("environment", {})
           if isinstance(env, list):
