@@ -139,13 +139,13 @@ questions:
                 label: CPU Limit
                 schema:
                   type: int
-                  default: 2
+                  default: 1
                   min: 1
                   max: 8
               - variable: memory
                 label: Memory Limit (MiB)
                 schema:
                   type: int
-                  default: 1024
+                  default: 512
                   min: 256
                   max: 8192
