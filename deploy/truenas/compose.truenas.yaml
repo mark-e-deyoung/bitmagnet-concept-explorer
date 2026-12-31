@@ -10,6 +10,10 @@ services:
     user: "65532:65532"
     mem_limit: 512m
     cpus: 1.0
+    labels:
+      org.sempersupra.foundry.managed: "true"
+      org.sempersupra.foundry.visibility: "private"
+      org.sempersupra.foundry.source: "mark-e-deyoung/bitmagnet-concept-explorer"
     expose:
       - "3086"
     environment:
@@ -30,6 +34,10 @@ services:
       - explorer
     mem_limit: 256m
     cpus: 0.5
+    labels:
+      org.sempersupra.foundry.managed: "true"
+      org.sempersupra.foundry.visibility: "private"
+      org.sempersupra.foundry.source: "mark-e-deyoung/bitmagnet-concept-explorer"
     ports:
       - "${BCE_HTTPS_PORT:-3443}:3443"
     volumes:

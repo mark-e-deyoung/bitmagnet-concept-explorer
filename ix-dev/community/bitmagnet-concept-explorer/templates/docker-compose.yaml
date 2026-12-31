@@ -3,6 +3,9 @@
 
 {% do app.set_user(65532, 65532) %}
 {% do app.set_read_only(true) %}
+{% do app.labels.add_label("org.sempersupra.foundry.managed", "true") %}
+{% do app.labels.add_label("org.sempersupra.foundry.visibility", "private") %}
+{% do app.labels.add_label("org.sempersupra.foundry.source", "mark-e-deyoung/bitmagnet-concept-explorer") %}
 {% do app.healthcheck.use_built_in() %}
 {% do app.add_port(values.network.web_port, {"container_port": values.consts.internal_web_port}) %}
 {% do app.environment.add_env("BCE_LISTEN", "0.0.0.0:3086") %}
