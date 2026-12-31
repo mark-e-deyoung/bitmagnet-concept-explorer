@@ -194,7 +194,7 @@ func validateMetainfoRedirect(req *http.Request, via []*http.Request) error {
 		return errors.New("redirect budget")
 	}
 	host := req.URL.Hostname()
-	if host == "archive.org" || host == "releases.ubuntu.com" || host == "mirrors.edge.kernel.org" || host == "debian.nic.cz" || host == "archlinux.org" || host == "torrent.fedoraproject.org" || strings.HasSuffix(host, ".archive.org") {
+	if host == "archive.org" || host == "releases.ubuntu.com" || host == "mirrors.edge.kernel.org" || host == "debian.nic.cz" || host == "cdimage.debian.org" || host == "archlinux.org" || host == "torrent.fedoraproject.org" || strings.HasSuffix(host, ".archive.org") {
 		return nil
 	}
 	return errors.New("off-origin redirect")
@@ -204,7 +204,7 @@ func fetch(rawurl string, max int) ([]byte, error) {
 	if e != nil || u.Scheme != "https" {
 		return nil, errors.New("HTTPS mandatory")
 	}
-	if u.Hostname() != "archive.org" && u.Hostname() != "releases.ubuntu.com" && u.Hostname() != "mirrors.edge.kernel.org" && u.Hostname() != "debian.nic.cz" && u.Hostname() != "archlinux.org" && u.Hostname() != "torrent.fedoraproject.org" {
+	if u.Hostname() != "archive.org" && u.Hostname() != "releases.ubuntu.com" && u.Hostname() != "mirrors.edge.kernel.org" && u.Hostname() != "debian.nic.cz" && u.Hostname() != "cdimage.debian.org" && u.Hostname() != "archlinux.org" && u.Hostname() != "torrent.fedoraproject.org" {
 		return nil, errors.New("unapproved source")
 	}
 	client := &http.Client{Timeout: 30 * time.Second, CheckRedirect: validateMetainfoRedirect}
@@ -280,10 +280,13 @@ func collectDebian(out string, entries *[]map[string]any, events *[]string) {
 	const record = "debian-13.7.0-amd64-netinst.iso.torrent"
 	const sha = "690700ed8de8d0987fcf8c136507471b1588b996696ca34f9cf972ee09b849e0"
 	const hash = "7acf8fb590b2060dd9c3146ef770169d593433b0"
-	const base = "/debian-cd/current/amd64/bt-cd/"
-	mirrors := []string{"https://debian.nic.cz", "https://mirrors.edge.kernel.org"}
-	for _, origin := range mirrors {
-		link := origin + base + record
+	urls := []struct{ origin, link string }{
+		{"https://debian.nic.cz", "https://debian.nic.cz/debian-cd/current/amd64/bt-cd/" + record},
+		{"https://mirrors.edge.kernel.org", "https://mirrors.edge.kernel.org/debian-cd/current/amd64/bt-cd/" + record},
+		{"https://cdimage.debian.org", "https://cdimage.debian.org/mirror/cdimage/archive/13.7.0/amd64/bt-cd/" + record},
+	}
+	for _, u := range urls {
+		origin, link := u.origin, u.link
 		raw, err := fetch(link, 2<<20)
 		if err != nil {
 			*events = append(*events, "debian mirror fetch rejected "+origin+": "+err.Error())
