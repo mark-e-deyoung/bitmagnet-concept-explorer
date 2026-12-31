@@ -1,0 +1,12 @@
+{
+  "name": "sf-bitmagnet-concept-explorer",
+  "target": "app",
+  "visibility": "private",
+  "image": "ghcr.io/mark-e-deyoung/bitmagnet-concept-explorer@sha256:a9a117c5dddefbb5471a64ba98d2d1f262b4407f912ac21f0d45638cf418cd8d",
+  "memory_limit": "512m",
+  "cpus": "1.0",
+  "ports": ["3443:3443"],
+  "persistent_paths": ["/srv/sf-bitmagnet-concept-explorer/tls"],
+  "label_prefix": "org.foundry",
+  "source": "mark-e-deyoung/bitmagnet-concept-explorer"
+}
