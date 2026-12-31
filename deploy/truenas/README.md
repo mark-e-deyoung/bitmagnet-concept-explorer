@@ -13,7 +13,7 @@ TrueNAS App Foundry / `midclt` without losing resource limits or TLS wiring.
   mTLS assets and env vars (returns JSON receipt; exit `0` ready, `2` blocked).
 
 ## Prerequisites on TrueNAS Host
-1. Directory `${BCE_TLS_DIR:-/mnt/Apps/bce-tls}` containing:
+1. Directory `${BCE_TLS_DIR:-/mnt/Apps/sf-bitmagnet-concept-explorer/tls}` containing:
    - `Caddyfile` (copied from this directory)
    - `server.crt`
    - `server.key` (mode `0600`)
@@ -27,7 +27,7 @@ TrueNAS App Foundry / `midclt` without losing resource limits or TLS wiring.
 
 ## Lowering / Preflight Check
 ```bash
-BCE_AUTH_PASSWORD=... python3 deploy/truenas/lower-check.py --tls-dir /mnt/Apps/bce-tls
+BCE_AUTH_PASSWORD=... python3 deploy/truenas/lower-check.py --tls-dir /mnt/Apps/sf-bitmagnet-concept-explorer/tls
 ```
 
 The `ix-dev/community/bitmagnet-concept-explorer` chart remains single-purpose
