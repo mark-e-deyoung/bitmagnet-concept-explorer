@@ -5,7 +5,7 @@ A read-only Go application for exploring metadata indexed by Bitmagnet. It provi
 ## Security and network behavior
 
 - Network-facing routes require Basic Auth. Set `BCE_AUTH_USER` and `BCE_AUTH_PASSWORD` together; the password must contain at least 16 bytes.
-- Basic Auth does not encrypt traffic. Keep the app unexposed or access it through a TLS-terminating reverse proxy. The TrueNAS package exposes the port only for inter-app access and does not offer direct host-port publishing.
+- Basic Auth does not encrypt traffic. Keep the app unexposed or access it through a TLS-terminating reverse proxy. The TrueNAS chart defaults to inter-app exposure. Explicit host-port publishing is available, with a loopback host-IP default; remote Basic Auth access still requires a TLS-terminating reverse proxy.
 - The optional Bitmagnet GraphQL endpoint must use a literal private or loopback IP address or localhost. The app performs read-only queries.
 - SearXNG is an explicit opt-in; selected query terms may be forwarded by its configured engines to third parties.
 - The app runs as UID/GID 65532 with a read-only root filesystem in the TrueNAS package.
@@ -22,7 +22,7 @@ sha256sum ./graph.json
 # Mount the directory read-only at /data and restart with both settings.
 ```
 
-When updating the projection, replace the versioned file and update its digest together, then restart the app. A mismatch fails closed. The current TrueNAS package does not expose a projection file mount or these settings, so it cannot yet load an operator-provided graph from the catalog UI. No graph is bundled as policy data. A usable CPE projection must first be published and accepted by the upstream Concept Policy Engine authority.
+When updating the projection, replace the versioned file and update its digest together, then restart the app. A mismatch fails closed. The TrueNAS chart supports optional paired read-only graph and evidence mounts with pinned digests. The standalone wrapper does not currently expose the equivalent projection wiring. No graph is bundled as policy data. A usable CPE projection must first be published and accepted by the upstream Concept Policy Engine authority.
 
 ## Sweep time and admission
 
@@ -44,5 +44,9 @@ Build the container from this directory with `Containerfile`. The builder image 
 ## TrueNAS app package
 
 The source package is under `ix-dev/community/bitmagnet-concept-explorer/`. It is a candidate for Foundry lifecycle qualification and official catalog review; it is not represented as accepted or listed in the official catalog.
+
+The standalone custom-app wrapper in `deploy/truenas/` includes the stateless explorer and Caddy mTLS ingress. Its local prerequisite receipt checks staged assets only and never qualifies deployment. Use an immutable release image identity for qualification rather than the wrapper's mutable default tag.
+
+The external profile in `profiles/apps/sf-bitmagnet-concept-explorer.json` is inventory metadata, not an independently executable or accepted native lowering plan. Port 3443 is the proxy ingress, not the explorer listener (3086). Native materialization must reconcile both services, immutable image identity, resource limits, ingress, privately provisioned TLS assets and retained-path ownership, and obtain an accepted target-specific plan. The profile intentionally lacks a Compose `file` field; adding one to invoke generic Compose would not demonstrate native TrueNAS application lifecycle qualification.
 
 The latest published GitHub release is [v0.0.2](https://github.com/mark-e-deyoung/bitmagnet-concept-explorer/releases/tag/v0.0.2) (November 1, 2026). See [CHANGELOG.md](CHANGELOG.md) for recorded release boundaries. Release publication does not establish physical TrueNAS installation, official catalog acceptance or normative CPE promotion.
