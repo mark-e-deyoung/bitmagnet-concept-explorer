@@ -5,8 +5,13 @@
   "image": "ghcr.io/mark-e-deyoung/bitmagnet-concept-explorer@sha256:a9a117c5dddefbb5471a64ba98d2d1f262b4407f912ac21f0d45638cf418cd8d",
   "memory_limit": "512m",
   "cpus": "1.0",
-  "ports": ["3443:3443"],
-  "persistent_paths": ["/srv/sf-bitmagnet-concept-explorer/tls"],
+  "ports": [
+    "3443:3443"
+  ],
+  "persistent_paths": [
+    "/srv/sf-bitmagnet-concept-explorer/tls"
+  ],
   "label_prefix": "org.foundry",
-  "source": "mark-e-deyoung/bitmagnet-concept-explorer"
+  "source": "mark-e-deyoung/bitmagnet-concept-explorer",
+  "notes": "Inventory metadata only; not an executable or accepted native TrueNAS lowering plan. Port 3443 denotes Caddy mTLS ingress; explorer listens on 3086. Reconcile both services, immutable image identity, resource limits, ingress, private TLS assets and retained-path ownership in a target-specific accepted plan. The file field is intentionally absent; generic Compose execution is not native lifecycle qualification."
 }
