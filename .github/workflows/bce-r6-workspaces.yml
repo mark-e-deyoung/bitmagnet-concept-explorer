@@ -1,0 +1,36 @@
+name: BCE R6 discoverable workspaces visual qualification
+on:
+  push:
+    branches: [ux/discoverable-workspaces-r6-20261204]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          node web/query_state.test.mjs
+          node web/ux_contract.test.mjs
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium firefox webkit
+          npm run ux:manifest-check
+          npx playwright test --config playwright.crossbrowser.config.mjs
+          npx playwright test --config playwright.r4-compact.config.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: bce-r6-visual-${{ github.run_id }}
+          path: |
+            build/playwright-crossbrowser-results
+            build/playwright-crossbrowser-report
+            build/r4-compact
+            test-results
+            package-lock.json
+          if-no-files-found: warn
+          retention-days: 30

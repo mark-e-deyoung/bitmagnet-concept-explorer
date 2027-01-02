@@ -26,7 +26,7 @@ async function withFixture(page) {
     await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(result)});
   });
   await page.goto(url,{waitUntil:'domcontentloaded'});
-  await expect(page.getByRole('status').filter({hasText:'Read-only Bitmagnet execution configured'})).toBeVisible();
+  await expect(page.getByRole('status').filter({hasText:'Index ready · Read-only'})).toBeVisible();
 }
 const noHorizontalOverflow=async(page,label)=>{
   const width=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
@@ -49,6 +49,8 @@ for(const size of [{name:'desktop',width:1440,height:900},{name:'narrow',width:3
     await expect(page.locator('#concept article')).toHaveCount(1);
     await expect(page.locator('#overlap article')).toHaveCount(1);
     await expect(page.locator('#direct article dl dt').filter({hasText:'Seeders'})).toHaveCount(1);
+    await expect(page.locator('#direct article .hash-row code')).toBeHidden();
+    await page.locator('#direct article .record-details summary').click();
     await expect(page.locator('#direct article .hash-row code')).toHaveText('1111111111111111111111111111111111111111');
     await expect(page.locator('#native-facet-status')).toHaveText('Counts not requested for this search.');
     await expect(page.locator('#sweep-status')).toContainText('No sweep run for this search');
@@ -88,7 +90,7 @@ test('advanced filters are discoverable and native controls retain labeling',asy
  await withFixture(page);
  const details=page.locator('#advanced-settings');
  await expect(details).not.toHaveAttribute('open','');
- await page.getByText('Refine search · languages, concepts and filters').click();
+ await details.locator('summary').click();
  await expect(details).toHaveAttribute('open','');
  await page.getByLabel('Languages (comma separated IDs)').fill('en,de,th');
  await expect(page.getByLabel('Bitmagnet media type')).toBeVisible();

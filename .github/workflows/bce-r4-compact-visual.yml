@@ -1,0 +1,29 @@
+name: BCE R4 compact concept stage visual rep
+on:
+  push:
+    branches: [ux/compact-concept-stage-r4-20261203]
+permissions:
+  contents: read
+jobs:
+  compact-visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          node web/ux_contract.test.mjs
+          npx playwright test --config playwright.r4-compact.config.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: bce-r4-compact-${{ github.run_id }}
+          path: |
+            build/r4-compact
+            test-results
+          if-no-files-found: warn
+          retention-days: 30

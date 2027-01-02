@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -287,7 +288,7 @@ func TestSweepCLIEmitsSameJSONOutcome(t *testing.T) {
 	defer search.Close()
 	t.Setenv("BCE_SEARXNG_URL", search.URL+"/search")
 	t.Setenv("BCE_SEARXNG_SWEEP_ALLOWED", "true")
-	listener, err := net.Listen("tcp", "127.0.0.1:3086")
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -295,11 +296,15 @@ func TestSweepCLIEmitsSameJSONOutcome(t *testing.T) {
 	go func() { _ = srv.Serve(listener) }()
 	defer srv.Close()
 	bin := filepath.Join(t.TempDir(), "bce")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
+	serverURL := "http://" + listener.Addr().String()
 	build := exec.Command("go", "build", "-o", bin, "./cmd/bce")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build CLI: %v: %s", err, out)
 	}
-	cmd := exec.Command(bin, "-operation", "sweep", "-server", "http://127.0.0.1:3086", "-input", "-")
+	cmd := exec.Command(bin, "-operation", "sweep", "-server", serverURL, "-input", "-")
 	cmd.Stdin = strings.NewReader(`{"query":"animation","concept_ids":["media.animation"],"languages":["en","de","th"],"include_searxng":true,"external_consent":true,"max_searxng_queries":3}`)
 	cmd.Env = append(os.Environ(), "BCE_AUTH_USER=", "BCE_AUTH_PASSWORD=")
 	start := time.Now()
@@ -310,13 +315,13 @@ func TestSweepCLIEmitsSameJSONOutcome(t *testing.T) {
 	}
 	t.Logf("production-equivalent CLI full result: elapsed=%s", elapsed)
 	var got SweepResult
-	if err := json.Unmarshal(out, &got); err != nil || got.State != "complete" || len(got.External) != 3 || elapsed <= 25*time.Second || elapsed >= 45*time.Second || externalRequests.Load() != 3 {
+	if err := json.Unmarshal(out, &got); err != nil || got.State != "complete" || got.Plan.SubmittedQuery != "animation" || got.Bitmagnet == nil || len(got.Bitmagnet.Coverage) == 0 || got.Bitmagnet.Coverage[0].Returned != 0 || len(got.External) != 3 || elapsed <= 25*time.Second || elapsed >= 45*time.Second || externalRequests.Load() != 3 {
 		t.Fatalf("CLI did not preserve API JSON outcome: err=%v state=%s output=%s", err, got.State, out)
 	}
 	// The next CLI request receives an explicit partial JSON result because the
 	// endpoint's process-local quota has been exhausted; no automatic retry or
 	// extra provider request is allowed.
-	cmd = exec.Command(bin, "-operation", "sweep", "-server", "http://127.0.0.1:3086", "-input", "-")
+	cmd = exec.Command(bin, "-operation", "sweep", "-server", serverURL, "-input", "-")
 	cmd.Stdin = strings.NewReader(`{"query":"animation","concept_ids":["media.animation"],"languages":["en","de","th"],"include_searxng":true,"external_consent":true,"max_searxng_queries":3}`)
 	cmd.Env = append(os.Environ(), "BCE_AUTH_USER=", "BCE_AUTH_PASSWORD=")
 	out, err = cmd.CombinedOutput()

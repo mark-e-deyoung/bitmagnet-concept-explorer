@@ -56,8 +56,9 @@ async function setup(page){
    :{state:'complete',bitmagnet_queries:[],searxng_queries:[]};
   await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(response)});
  });
- await page.goto('/',{waitUntil:'domcontentloaded'});
+ await page.goto('/#all-tools',{waitUntil:'domcontentloaded'});
  await expect(page.locator('#concept-list button')).toHaveCount(2);
+ await page.locator('#concept-visual > summary').click();await page.locator('#observed-visual > summary').click();
 }
 async function search(page){
  await page.getByRole('textbox',{name:'Search phrase',exact:true}).fill('creative work');
@@ -104,7 +105,9 @@ test('both graph selections stay native, keyboard-accessible and visually theme-
  await nativeEdition.focus();
  await page.keyboard.press('Enter');
  await expect(nativeEdition,'re-created native selector must retain keyboard focus').toBeFocused();
- await expect(page.locator('#concept-detail')).toContainText('no query was executed');
+ await expect(page.locator('#concept-detail')).toContainText('Selected: Edition');
+ await expect(page.locator('#query')).toHaveValue('');
+ await expect(page.locator('#terms')).toHaveValue('');
  expect(endpointCalls.filter(p=>p==='/api/v1/query/execute')).toHaveLength(0);
  await page.screenshot({path:'build/playwright-results/r2-interactive-dark.png',fullPage:true});
  await testInfo.attach('dark-populated-provisional-graph',{path:'build/playwright-results/r2-interactive-dark.png',contentType:'image/png'});
@@ -151,7 +154,9 @@ test('full interactive graph, disclosures and source metadata pass WCAG axe at n
  expect(overflow,'320px no document overflow').toBeLessThanOrEqual(1);
  const scroller=page.getByRole('region',{name:'Scrollable observed evidence diagram'});
  const sizes=await scroller.evaluate(e=>({client:e.clientWidth,scroll:e.scrollWidth}));
- expect(sizes.scroll).toBeGreaterThan(sizes.client);
+ // The two-node fixture is sparse; the dense-scroll negative remains in the cross-browser matrix.
+ await expect(page.locator('#observed-graph')).toHaveAttribute('data-sparse','true');
+ expect(sizes.scroll).toBeLessThanOrEqual(sizes.client+1);
  const result=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22a','wcag22aa']).analyze();
  expect(result.violations,result.violations.map(x=>x.id).join(',')).toEqual([]);
 });

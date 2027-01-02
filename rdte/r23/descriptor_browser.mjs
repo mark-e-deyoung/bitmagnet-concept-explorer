@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import { chromium } from "@playwright/test";
+const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||"/usr/bin/google-chrome",headless:true,args:["--no-sandbox"]});
+try{
+ const page=await browser.newPage({viewport:{width:1280,height:1000},httpCredentials:{username:process.env.BCE_AUTH_USER,password:process.env.BCE_AUTH_PASSWORD}});
+ const posts=[],dialogs=[],errors=[];
+ page.on("request",r=>{if(r.method()==="POST"&&r.url().includes("/api/v1/inspection/sample"))posts.push(r.url())});
+ page.on("dialog",d=>{dialogs.push(d.message());d.dismiss()});
+ page.on("pageerror",e=>errors.push(String(e)));
+ await page.goto("http://127.0.0.1:3086/inspect");
+ await page.getByRole("button",{name:"Query cached and live manifest"}).click();
+ await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("Verified manifest ready"));
+ assert.equal(posts.length,0);
+ assert.match(await page.locator("#descriptor-candidates").textContent(),/study.NFO.*nfo.*FULL_DESCRIPTOR/);
+ assert.match(await page.locator("#descriptor-candidates").textContent(),/clip.wav.*FORMAT_AWARE_REQUIRED/);
+ await page.getByRole("button",{name:/Prepare.*study.NFO/}).click();
+ assert.equal(posts.length,0);
+ assert.equal(await page.locator("#length").inputValue(),process.env.R23_NFO_LENGTH);
+ assert.equal(await page.locator("#sample").isDisabled(),true);
+ await page.getByLabel("I intend this bounded acquisition, including required piece overhead.").check();
+ await page.getByRole("button",{name:"Acquire and verify sample"}).click();
+ await page.waitForFunction(()=>document.querySelector("#status").textContent==="Verified sample ready.");
+ assert.match(await page.locator("#descriptor-provenance").textContent(),/CP437_HEURISTIC.*FULL_DESCRIPTOR.*Source claims/);
+ assert.match(await page.locator("#descriptor-claims").textContent(),/Generated nature study/);
+ assert.match(await page.locator("#descriptor-text").textContent(),/╔═╗/);
+ assert.equal(await page.locator("#descriptor-text img").count(),0);
+ assert.equal(posts.length,1);assert.equal(dialogs.length,0);assert.equal(errors.length,0);
+ await page.screenshot({path:"evidence/r23-descriptor-desktop.png",fullPage:true});
+ await page.setViewportSize({width:390,height:844});
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+ await page.screenshot({path:"evidence/r23-descriptor-mobile.png",fullPage:true});
+ console.log("R23_BROWSER "+JSON.stringify({prepare_without_fetch:true,explicit_posts:1,cp437_box_art:true,source_claims:true,active_markup:0,dialogs:0,mobile_no_overflow:true}));
+}finally{await browser.close()}

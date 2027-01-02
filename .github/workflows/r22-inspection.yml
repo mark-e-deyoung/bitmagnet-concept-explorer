@@ -1,0 +1,54 @@
+name: R22 actual BCE inspection workspace
+on:
+  pull_request:
+    paths:
+      - 'btse_inspection.go'
+      - 'web/inspection.html'
+      - 'rdte/r22/**'
+      - '.github/workflows/r22-inspection.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspection:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: mark-e-deyoung/BTSE
+          ref: ad8d46afcad882a27481b4e295c8935ec426078d
+          path: btse-source
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - name: Build actual service and CLI
+        env:
+          GOTOOLCHAIN: local
+          GOPROXY: 'off'
+          GOSUMDB: 'off'
+          GOFLAGS: '-mod=readonly'
+        run: |
+          mkdir -p bin evidence
+          go build -o bin/bce .
+          go build -o bin/bce-cli ./cmd/bce
+          gofmt -l btse_inspection.go main.go cmd/bce/main.go | tee evidence/format.txt
+      - name: Install existing browser dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Exercise actual BCE with generated reference services
+        shell: bash
+        run: |
+          set -o pipefail
+          google-chrome --version
+          /usr/bin/python3 rdte/r22/inspection_fixture.py 2>&1 | tee evidence/result.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r22-inspection
+          path: evidence/
+          retention-days: 7

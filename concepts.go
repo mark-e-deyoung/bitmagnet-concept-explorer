@@ -20,6 +20,7 @@ type ConceptSnapshot struct {
 	Concepts      []ConceptNode `json:"concepts"`
 }
 type ConceptNode struct {
+	SearchForm      string            `json:"search_form,omitempty"`
 	ID              string            `json:"id"`
 	Label           string            `json:"label"`
 	Definition      string            `json:"definition,omitempty"`
@@ -27,9 +28,18 @@ type ConceptNode struct {
 	Relations       []ConceptRelation `json:"relations,omitempty"`
 }
 type Lexeme struct {
-	Language string `json:"language"`
-	Term     string `json:"term"`
+	SearchForm string `json:"search_form,omitempty"`
+	Language   string `json:"language"`
+	Term       string `json:"term"`
 }
+
+func preferredSearchForm(display, searchForm string) string {
+	if searchForm != "" {
+		return searchForm
+	}
+	return display
+}
+
 type ConceptRelation struct {
 	Predicate string `json:"predicate"`
 	TargetID  string `json:"target_id"`
@@ -85,7 +95,17 @@ func readConceptCatalog() (ConceptCatalog, error) {
 			return ConceptCatalog{}, errors.New("invalid or duplicated concept node")
 		}
 		seen[n.ID] = true
+		if n.SearchForm != "" {
+			if err := validateBitmagnetSafeLiteral(n.SearchForm); err != nil {
+				return ConceptCatalog{}, fmt.Errorf("invalid explicit search form for %q: %w", n.ID, err)
+			}
+		}
 		for _, l := range n.Lexicalizations {
+			if l.SearchForm != "" {
+				if err := validateBitmagnetSafeLiteral(l.SearchForm); err != nil {
+					return ConceptCatalog{}, fmt.Errorf("invalid explicit lexical search form for %q: %w", n.ID, err)
+				}
+			}
 			if l.Language == "" || len(l.Language) > 32 || l.Term == "" || len([]rune(l.Term)) > 256 {
 				return ConceptCatalog{}, errors.New("invalid lexicalization")
 			}

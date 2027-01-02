@@ -22,6 +22,12 @@ This draft stacks on the **existing #6 branch**, reuses without rewriting the **
 
 **Cross-cutting negative:** An invented `infoHash` from a book record is not a real torrent. The product should never issue or initiate peer interactions from these test identifiers, and may not label these as real torrents, validated sources, source rights or high-confidence concept assertions.
 
+## Routine and on-demand qualification
+
+Routine PR and scheduled runs seed the real Bitmagnet stack with four records from the checked-in CPE research pack. The manifest records the evidence file SHA-256, and the same native FTS assertion checks retrieval of eBook #62. Remote Gutenberg acquisition is paused for routine runs following repeated HTTP 503 responses.
+
+The bulk acquisition procedure above is available through the explicit `live_gutenberg` workflow input. It measures current feed availability and the larger stratified sample. A failure there leaves live source qualification open. The routine four-record run provides stack and anchor retrieval evidence.
+
 ## Reproducibility and disposition
 
 - Seeded extraction algorithm, immutable Bitmagnet and PostgreSQL OCI digests and small code/fixtures are public Git text. The exact source bulk catalog `sha256`, selected record identities, sample totals and native execution outcomes are recorded in the Actions job log and manifest on the ephemeral runner.

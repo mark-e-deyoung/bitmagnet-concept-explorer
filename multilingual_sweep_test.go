@@ -79,6 +79,24 @@ func TestExternalSweepRequiresConsentOperatorAndPrivateTarget(t *testing.T) {
 		}
 	}
 }
+func TestExternalSweepPrioritizesRequestedLocalesOverUnscopedLabels(t *testing.T) {
+	setupFixtureGraph(t, sweepFixture)
+	t.Setenv("BCE_SEARXNG_SWEEP_ALLOWED", "true")
+	t.Setenv("BCE_SEARXNG_URL", "http://127.0.0.1:8090/search")
+	plan, err := makeSweepPlan(SweepRequest{
+		Query: "animated works", ConceptIDs: []string{"media.animation", "media.movie"},
+		Languages: []string{"th", "de"}, IncludeSearxng: true, ExternalConsent: true,
+		MaxSearxngQueries: 3,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Searxng) != 3 || plan.Searxng[0].Term != "animated works" ||
+		plan.Searxng[1].Language != "th" || plan.Searxng[2].Language != "de" {
+		t.Fatalf("requested locale was starved by an unscoped label: %#v", plan.Searxng)
+	}
+}
+
 func TestSweepRejectsBangSyntaxAndUnsafeLanguages(t *testing.T) {
 	for _, term := range []string{"!!duckduckgo", "!google topic", ":de forced-language", "film\ninjection"} {
 		if safeExternalSweepTerm(term) {
@@ -221,5 +239,39 @@ func TestSearXNGRetryAfterLargerThanDefaultIsHonored(t *testing.T) {
 	searXNGPace.Unlock()
 	if d := time.Until(until); d < 59*time.Minute || d > 61*time.Minute {
 		t.Fatalf("longer Retry-After not honored: %v", d)
+	}
+}
+
+func TestSweepRetainsSubmittedQueryWhenPinnedLabelDuplicatesIt(t *testing.T) {
+	setupFixtureGraph(t, `{"schema_version":"bce-graph-preview-v1","snapshot_id":"duplicate-literal-fixture","concepts":[{"id":"fixture.cue","label":"A・B"}]}`)
+	plan, err := makeSweepPlan(SweepRequest{Query: " A・B ", ConceptIDs: []string{"fixture.cue"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.SubmittedQuery != " A・B " || len(plan.Bitmagnet) != 1 || plan.Bitmagnet[0].Term != "A・B" {
+		t.Fatalf("submitted query and executable term not retained: %+v", plan)
+	}
+}
+
+func TestSweepPlanSeparatesExpansionFromObservedView(t *testing.T) {
+	setupFixtureGraph(t, sweepFixture)
+	plan, err := makeSweepPlan(SweepRequest{
+		Query: "fixture", ConceptIDs: []string{"media.animation"},
+		ConceptView: &SweepConceptView{Include: []string{"media.animation"}, Exclude: []string{"media.movie"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, query := range plan.Bitmagnet {
+		if query.ConceptID == "media.movie" {
+			t.Fatalf("view exclusion added an expansion term: %+v", query)
+		}
+	}
+	if len(plan.conceptRules) != 2 || plan.ConceptView.Exclude[0] != "media.movie" {
+		t.Fatalf("separate view rules were lost: %+v", plan)
+	}
+	if keepSweepConcepts([]string{"media.animation", "media.movie"}, plan.ConceptView) ||
+		!keepSweepConcepts([]string{"media.animation"}, plan.ConceptView) {
+		t.Fatal("view criteria do not preserve explicit inclusion and exclusion")
 	}
 }

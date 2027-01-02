@@ -4,11 +4,13 @@ import (
 	"errors"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 // QueryFilters describes an exact, metadata-only view over the bounded returned
 // Bitmagnet page. It is NOT a policy decision or corpus-wide facet count.
 type QueryFilters struct {
+	Genres        []string `json:"genres,omitempty"`
 	Languages     []string `json:"languages,omitempty"`
 	ContentTypes  []string `json:"content_types,omitempty"`
 	MinSeeders    *int     `json:"min_seeders,omitempty"`
@@ -27,7 +29,7 @@ var knownMediaTypes = map[string]bool{
 }
 
 func validateView(q Request) error {
-	if len(q.Filters.Languages) > 16 || len(q.Filters.ContentTypes) > 9 {
+	if len(q.Filters.Languages) > 16 || len(q.Filters.ContentTypes) > 9 || len(q.Filters.Genres) > 8 {
 		return errors.New("too many facet selections")
 	}
 	for _, l := range q.Filters.Languages {
@@ -38,6 +40,11 @@ func validateView(q Request) error {
 	for _, v := range q.Filters.ContentTypes {
 		if !knownMediaTypes[v] {
 			return errors.New("unsupported native Bitmagnet media type")
+		}
+	}
+	for _, genre := range q.Filters.Genres {
+		if genre == "" || genre != strings.TrimSpace(genre) || len(genre) > 128 || strings.ContainsFunc(genre, unicode.IsControl) {
+			return errors.New("invalid native Bitmagnet genre value")
 		}
 	}
 	if q.Filters.MinSeeders != nil && (*q.Filters.MinSeeders < 0 || *q.Filters.MinSeeders > 100000000) {
@@ -57,12 +64,22 @@ func validateView(q Request) error {
 		return errors.New("invalid sort")
 	}
 	switch q.GroupBy {
-	case "", "none", "media_type", "language", "adult_metadata", "track":
+	case "", "none", "media_type", "language", "adult_metadata", "track", "availability":
 	default:
 		return errors.New("invalid grouping")
 	}
 	return nil
 }
+func observedAvailability(seeders *int) string {
+	if seeders == nil {
+		return "unknown"
+	}
+	if *seeders == 0 {
+		return "no_observed_seeders"
+	}
+	return "observed_seeders"
+}
+
 func metadataAdult(v *bool) string {
 	if v == nil {
 		return "unknown"
@@ -158,6 +175,8 @@ func viewResults(rows []Observation, q Request) ([]Observation, []ResultGroup) {
 			}
 		case "adult_metadata":
 			keys = []string{metadataAdult(r.AdultMetadata)}
+		case "availability":
+			keys = []string{observedAvailability(r.Seeders)}
 		case "track":
 			keys = append(keys, r.Tracks...)
 		}

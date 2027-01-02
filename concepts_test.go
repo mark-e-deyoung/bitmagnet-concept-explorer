@@ -91,3 +91,23 @@ func TestMultilingualConceptKeywordQuery(t *testing.T) {
 		t.Fatalf("bad search %d: %s", recorder.Code, recorder.Body.String())
 	}
 }
+
+func TestExplicitSearchFormsPreserveAuthorityLabels(t *testing.T) {
+	setupFixtureGraph(t, `{"schema_version":"bce-graph-preview-v1","snapshot_id":"fixture","concepts":[{"id":"topic","label":"Children's literature","search_form":"Children s literature","lexicalizations":[{"language":"fr","term":"littérature d'enfance","search_form":"littérature d enfance"}]}]}`)
+	catalog, err := readConceptCatalog()
+	if err != nil || catalog.Concepts[0].Label != "Children's literature" {
+		t.Fatalf("display label lost: %+v %v", catalog, err)
+	}
+	sweep, err := makeSweepPlan(SweepRequest{Query: "catalog", ConceptIDs: []string{"topic"}})
+	if err != nil || len(sweep.Bitmagnet) != 3 || sweep.Bitmagnet[1].Term != "Children s literature" || sweep.Bitmagnet[2].Term != "littérature d enfance" {
+		t.Fatalf("wrong sweep forms: %+v %v", sweep, err)
+	}
+	plan, err := makePlan(Request{Query: "catalog", ConceptIDs: []string{"topic"}})
+	if err != nil || len(plan.Tracks[1].Terms) != 2 || plan.Tracks[1].Terms[0] != "Children s literature" {
+		t.Fatalf("wrong search forms: %+v %v", plan, err)
+	}
+	setupFixtureGraph(t, `{"schema_version":"bce-graph-preview-v1","snapshot_id":"fixture","concepts":[{"id":"topic","label":"Fixture","search_form":"bad | generated"}]}`)
+	if _, err := readConceptCatalog(); err == nil {
+		t.Fatal("unsafe explicit search form accepted")
+	}
+}

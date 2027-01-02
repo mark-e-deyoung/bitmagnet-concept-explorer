@@ -1,0 +1,56 @@
+{
+  "schema_version": "bce-visual-task-v1",
+  "task_id": "bce-human-search-explore-visual-r1",
+  "source_parent": "9ff10708eee5507a6fcbd322e0d4e8174821b318",
+  "classification": "public synthetic fixture only",
+  "input": {
+    "screenshots": [
+      "r1-01-start.png",
+      "r1-02-results.png",
+      "r1-03-shared.png",
+      "r1-04-dark.png"
+    ],
+    "compare_to": "same viewport/theme/task on exact parent",
+    "required_widths": [
+      320,
+      390,
+      768,
+      1024,
+      1440
+    ]
+  },
+  "output": {
+    "scale": {
+      "0": "broken",
+      "1": "major issue",
+      "2": "minor issue",
+      "3": "pass"
+    },
+    "dimensions": [
+      "primary task discoverability",
+      "information hierarchy",
+      "reading density",
+      "clipping/reflow",
+      "visible focus",
+      "track and source scope",
+      "consent clarity",
+      "empty partial error recovery",
+      "multilingual legibility",
+      "consistency"
+    ],
+    "required_finding_fields": [
+      "screenshot_id",
+      "region",
+      "severity",
+      "observation",
+      "inference",
+      "confidence",
+      "corrective_action"
+    ]
+  },
+  "gate": {
+    "minimum": "no unresolved P0/P1; independent actual visual review plus functional checks; no pass from missing evidence",
+    "privacy": "no private data or protected screenshots to cloud VLM"
+  },
+  "status": "not-executed"
+}
